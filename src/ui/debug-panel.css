@@ -1,0 +1,92 @@
+.debug-panel {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 42rem);
+  max-width: none;
+  max-height: min(72vh, 40rem);
+  max-height: min(72dvh, 40rem);
+  margin: 0 auto;
+  padding: 0 0 env(safe-area-inset-bottom);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 18px 18px 0 0;
+  background: #151e2b;
+  color: #edf2fa;
+}
+
+.debug-panel[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.debug-panel::backdrop {
+  background: rgb(5 8 13 / 63%);
+}
+
+.debug-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.debug-heading h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.debug-heading p,
+.debug-empty {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.debug-close {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.debug-empty {
+  margin: 0;
+  padding: 16px;
+}
+
+.debug-entries {
+  min-height: 0;
+  margin: 0;
+  padding: 0 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.debug-entry {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.debug-entry:last-child {
+  border-bottom: 0;
+}
+
+.debug-entry-meta {
+  margin: 0 0 3px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.debug-error .debug-entry-meta {
+  color: #ff9ba8;
+}
+
+.debug-entry-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
