@@ -1,7 +1,7 @@
 import type { IChartApi, ISeriesApi, Logical } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import type { Timeframe } from '../data/instruments';
-import type { DrawingPoint } from './model';
+import type { DrawingPoint, MagnetMode } from './model';
 import { logicalToTime, timeToLogical } from './timeline';
 
 export interface Pixel {
@@ -10,6 +10,7 @@ export interface Pixel {
 }
 
 export const hitRadius = 14;
+const weakMagnetRadius = 14;
 
 export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
   let bars: readonly MoexCandle[] = [];
@@ -30,12 +31,12 @@ export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlesti
       return { x: x0 + timeToLogical(bars, frame, value.time) * spacing, y };
     }
 
-    function unproject(pixel: Pixel, magnet = false): DrawingPoint | undefined {
+    function unproject(pixel: Pixel, magnet: MagnetMode = 'off'): DrawingPoint | undefined {
       const logical = (pixel.x - x0) / spacing;
-      const candle = magnet && bars[Math.round(logical)];
+      const candle = magnet !== 'off' && bars[Math.round(logical)];
       if (candle) {
         let closest: DrawingPoint | undefined;
-        let radius = hitRadius;
+        let radius = magnet === 'strong' ? Infinity : weakMagnetRadius;
         for (const price of [candle.open, candle.high, candle.low, candle.close]) {
           const y = series.priceToCoordinate(price);
           if (y === null) continue;

@@ -3,6 +3,12 @@ export interface DrawingPoint {
   price: number;
 }
 
+export type MagnetMode = 'off' | 'weak' | 'strong';
+
+export function parseMagnetMode(value: string | null): MagnetMode {
+  return value === 'weak' || value === 'strong' ? value : 'off';
+}
+
 export interface LineStyle {
   color: string;
   width: number;

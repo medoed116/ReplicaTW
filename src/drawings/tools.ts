@@ -1,9 +1,9 @@
-import { drawingTools } from './model';
-import type { Drawing, DrawingTool, LineStyle } from './model';
+import { drawingTools, parseMagnetMode } from './model';
+import type { Drawing, DrawingTool, LineStyle, MagnetMode } from './model';
 
 interface Actions {
   toggle(): void;
-  toggleMagnet(): void;
+  setMagnet(mode: MagnetMode): void;
   undo(): void;
   redo(): void;
   remove(): void;
@@ -16,7 +16,7 @@ interface Actions {
 
 interface ToolState {
   available: boolean;
-  magnet: boolean;
+  magnet: MagnetMode;
   enabled: boolean;
   undo: boolean;
   redo: boolean;
@@ -67,7 +67,7 @@ export function installDrawingTools(actions: Actions) {
   const redo = get('drawing-redo');
   const menu = get('drawing-menu');
   const toolButton = get('drawing-tool');
-  const magnet = get('drawing-magnet');
+  const magnetOptions = get<HTMLFieldSetElement>('drawing-magnet').querySelectorAll('input');
   const picker = get<HTMLDialogElement>('drawing-picker');
   const list = get<HTMLElement>('drawing-tool-list');
   const lineActions = get<HTMLElement>('drawing-line-actions');
@@ -98,7 +98,9 @@ export function installDrawingTools(actions: Actions) {
   });
 
   activate(toggle, actions.toggle);
-  activate(magnet, actions.toggleMagnet);
+  for (const option of magnetOptions) {
+    option.addEventListener('change', () => actions.setMagnet(parseMagnetMode(option.value)));
+  }
   activate(undo, actions.undo);
   activate(redo, actions.redo);
   activate(menu, () => { if (!dialog.open) dialog.showModal(); });
@@ -142,7 +144,7 @@ export function installDrawingTools(actions: Actions) {
       toggle.disabled = !state.available;
       toggle.setAttribute('aria-pressed', String(state.enabled));
       toggle.title = state.available ? 'Режим рисования' : 'Рисование доступно на графике ReplicaTW';
-      magnet.setAttribute('aria-pressed', String(state.magnet));
+      for (const option of magnetOptions) option.checked = option.value === state.magnet;
       hud.hidden = !state.enabled;
       hint.textContent = state.hint;
       toolButton.title = drawingTools[state.tool];

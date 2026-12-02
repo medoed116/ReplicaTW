@@ -2,13 +2,13 @@ import type { IChartApi } from 'lightweight-charts';
 import { distance } from './geometry';
 import type { createProjection, Pixel } from './geometry';
 import { createDrawing } from './model';
-import type { Drawing, DrawingPoint, DrawingTool } from './model';
+import type { Drawing, DrawingPoint, DrawingTool, MagnetMode } from './model';
 import { pickShape, translateDrawing } from './shapes';
 import type { DrawingTarget, Transform } from './shapes';
 
 interface Actions {
   active(): boolean;
-  magnet(): boolean;
+  magnet(): MagnetMode;
   tool(): DrawingTool;
   canSelect(): boolean;
   lines(): readonly Drawing[];
@@ -119,8 +119,8 @@ export function installDrawingInput(
     const transform = projection.transform();
     if (transform && (gesture.moved || gesture.brush || distance(end, gesture.start) >= 4)) update(gesture, end, transform);
     else if (!gesture.brush) gesture.draft = undefined;
-    if (gesture.brush && gesture.draft && actions.magnet() && transform && inside(end)) {
-      const last = transform.unproject(end, true);
+    if (gesture.brush && gesture.draft && actions.magnet() !== 'off' && transform && inside(end)) {
+      const last = transform.unproject(end, actions.magnet());
       if (last) gesture.brush.points[gesture.brush.points.length - 1] = last;
     }
     const { moved, target, draft } = gesture;

@@ -69,18 +69,38 @@ test('Длинная и короткая позиции различают ри�
   }
 });
 
-test('Магнит выбирает O, H, L или C ближайшей свечи, вдали сохраняет свободную координату', () => {
+test('Слабый магнит выбирает OHLC в пределах 14 пикселей', () => {
   for (const price of [50, 90, 30, 65]) {
     const pixel = { x: 42, y: 300 - price * 2 + 3 };
-    expect(transform.unproject(pixel, true)).toEqual(point(2, price));
-    expect(transform.unproject(pixel, false)).not.toEqual(point(2, price));
+    expect(transform.unproject(pixel, 'weak')).toEqual(point(2, price));
+    expect(transform.unproject(pixel, 'off')).not.toEqual(point(2, price));
   }
   for (const pixel of [{ x: 42, y: 20 }, { x: 120, y: 200 }]) {
-    expect(transform.unproject(pixel, true)).toEqual(transform.unproject(pixel));
+    expect(transform.unproject(pixel, 'weak')).toEqual(transform.unproject(pixel));
   }
   const line = shape('trend-line', point(0, 50), point(1, 65));
-  const moved = translateDrawing({ shape: line, handle: 1 }, transform, 22, -47, true);
+  const moved = translateDrawing({ shape: line, handle: 1 }, transform, 22, -47, 'weak');
   expect(moved.points).toEqual([line.drawing.points[0], point(2, 90)]);
+});
+
+test('Сильный магнит привязывает точку к OHLC той же свечи при любом расстоянии по цене', () => {
+  const x = 42;
+  expect(transform.unproject({ x, y: 286 }, 'strong')).toEqual(point(2, 30));
+  expect(transform.unproject({ x, y: 20 }, 'strong')).toEqual(point(2, 90));
+  for (const price of [50, 90, 30, 65]) {
+    expect(transform.unproject({ x, y: 300 - price * 2 + 4 }, 'strong')).toEqual(point(2, price));
+  }
+  expect(transform.unproject({ x, y: 106 }, 'weak')).toEqual(point(2, 90));
+  expect(transform.unproject({ x, y: 105 }, 'weak')).toEqual(transform.unproject({ x, y: 105 }));
+  for (const pixel of [{ x: -20, y: 240 }, { x: 100, y: 120 }]) {
+    expect(transform.unproject(pixel, 'strong')).toEqual(transform.unproject(pixel, 'off'));
+  }
+  const line = shape('trend-line', point(0, 50), point(1, 65));
+  const handle = { shape: line, handle: 1 };
+  expect(translateDrawing(handle, transform, 22, -110, 'strong').points[1]).toEqual(point(2, 90));
+  expect(translateDrawing(handle, transform, 22, -110, 'weak').points[1]).not.toEqual(point(2, 90));
+  expect(translateDrawing({ shape: line }, transform, 2, 19, 'strong').points)
+    .toEqual(translateDrawing({ shape: line }, transform, 2, 19, 'off').points);
 });
 
 test('Ручку можно взять первым касанием, при выходе за график точка остаётся на границе', () => {
