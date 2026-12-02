@@ -1,8 +1,11 @@
 import { installDebugPanel } from './ui/debug-panel';
+import { installMoexCheck } from './ui/moex-check';
 import './ui/styles.css';
 import './ui/debug-panel.css';
+import './ui/moex-check.css';
 
 installDebugPanel();
+installMoexCheck();
 
 document.querySelector<HTMLSpanElement>('#version')!.textContent = __APP_VERSION__;
 const buildTime = document.querySelector<HTMLTimeElement>('#build-time')!;

@@ -1,17 +1,10 @@
+import { debugEntryLimit, getDebugEntries, onDebugEntry, recordDebugEntry } from '../debug-log';
+import type { DebugEntry } from '../debug-log';
 import { describeError, installNetworkLog } from './network-log';
 
-type EntryKind = 'error' | 'network';
-
-interface Entry {
-  kind: EntryKind;
-  message: string;
-  time: Date;
-}
-
-const limit = 50;
 const clock = new Intl.DateTimeFormat('ru-RU', { timeStyle: 'medium' });
 
-function renderEntry({ kind, message, time }: Entry): HTMLLIElement {
+function renderEntry({ kind, message, time }: DebugEntry): HTMLLIElement {
   const row = document.createElement('li');
   row.className = `debug-entry debug-${kind}`;
   const meta = document.createElement('p');
@@ -29,21 +22,16 @@ export function installDebugPanel(): void {
   const panel = document.querySelector<HTMLDialogElement>('#debug-panel')!;
   const list = document.querySelector<HTMLOListElement>('#debug-entries')!;
   const empty = document.querySelector<HTMLParagraphElement>('#debug-empty')!;
-  const entries: Entry[] = [];
-
-  function record(kind: EntryKind, message: string): void {
-    const entry = { kind, message, time: new Date() };
-    entries.unshift(entry);
-    if (entries.length > limit) entries.pop();
-
+  onDebugEntry((entry) => {
     if (panel.open) {
       empty.hidden = true;
       list.prepend(renderEntry(entry));
-      if (list.children.length > limit) list.lastElementChild?.remove();
+      if (list.children.length > debugEntryLimit) list.lastElementChild?.remove();
     }
-  }
+  });
 
   trigger.addEventListener('click', () => {
+    const entries = getDebugEntries();
     list.replaceChildren(...entries.map(renderEntry));
     list.scrollTop = 0;
     empty.hidden = entries.length > 0;
@@ -54,13 +42,13 @@ export function installDebugPanel(): void {
   window.onerror = (...args) => {
     const [message, source, line, column] = args;
     const location = source ? ` (${source}:${line ?? 0}:${column ?? 0})` : '';
-    record('error', `${typeof message === 'string' ? message : message.type}${location}`);
+    recordDebugEntry('error', `${typeof message === 'string' ? message : message.type}${location}`);
     return previous?.apply(window, args);
   };
 
   window.addEventListener('unhandledrejection', (event) => {
-    record('error', `Промис без обработчика · ${describeError(event.reason)}`);
+    recordDebugEntry('error', `Промис без обработчика · ${describeError(event.reason)}`);
   });
 
-  installNetworkLog((message) => record('network', message));
+  installNetworkLog((message) => recordDebugEntry('network', message));
 }

@@ -1,5 +1,6 @@
 import { CandlestickSeries, ColorType, createChart } from 'lightweight-charts';
 import { demoCandles } from '../data/demo';
+import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
 
 export function mountChart(container: HTMLElement): void {
   const chart = createChart(container, {
@@ -13,9 +14,15 @@ export function mountChart(container: HTMLElement): void {
       vertLines: { color: '#1d2837' },
       horzLines: { color: '#1d2837' },
     },
-    localization: { locale: 'ru-RU' },
+    localization: { locale: 'ru-RU', timeFormatter: formatMoscowCrosshair },
     rightPriceScale: { borderColor: '#2a3647' },
-    timeScale: { borderColor: '#2a3647', rightOffset: 3 },
+    timeScale: {
+      borderColor: '#2a3647',
+      rightOffset: 3,
+      timeVisible: true,
+      secondsVisible: false,
+      tickMarkFormatter: formatMoscowTick,
+    },
   });
 
   const candles = chart.addSeries(CandlestickSeries, {
