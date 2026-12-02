@@ -162,7 +162,40 @@
 }
 
 #drawing-magnet {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
   margin: 10px 12px 0;
+  padding: 0;
+  border: 0;
+}
+
+#drawing-magnet legend {
+  margin-bottom: 6px;
+}
+
+#drawing-magnet label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+#drawing-magnet input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+#drawing-magnet label:has(:checked) {
+  border-color: #285448;
+  background: #142d2c;
+  color: var(--accent);
 }
 
 .drawing-tool-list {

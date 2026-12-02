@@ -1,7 +1,7 @@
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
-import { readDrawings, saveDrawings } from '../storage/drawings';
+import { readDrawings, readMagnetMode, saveDrawings, saveMagnetMode } from '../storage/drawings';
 import { createProjection } from './geometry';
 import { mountHandleCrosshair } from './handle-crosshair';
 import { installDrawingInput } from './input';
@@ -33,7 +33,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
   let tool: DrawingTool = 'trend-line';
   let placing = false;
   let enabled = false;
-  let magnet = false;
+  let magnet = readMagnetMode();
 
   const drawing = createDrawingPrimitive(projection, () => {
     const lines = workspace?.document.lines ?? [];
@@ -49,8 +49,9 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
 
   const tools = installDrawingTools({
     toggle() { setMode(!enabled); },
-    toggleMagnet() {
-      magnet = !magnet;
+    setMagnet(mode) {
+      magnet = mode;
+      saveMagnetMode(mode);
       render();
     },
     undo() { history('undo'); },
@@ -144,7 +145,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     const line = activeLine();
     let hint = steps[tool][anchors.length];
     if (line) hint = line.locked ? 'Рисунок заблокирован' : 'Перетащите рисунок';
-    if (magnet) hint += ' · OHLC';
+    if (magnet !== 'off') hint += magnet === 'strong' ? ' · Сильный магнит' : ' · Слабый магнит';
     if (workspace?.saveFailed) hint = 'Рисунок в памяти. Сохранение недоступно.';
     tools.render({
       available: !!workspace?.ready, enabled, selected: line, hint, tool, magnet,

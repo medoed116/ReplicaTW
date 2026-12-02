@@ -1,4 +1,23 @@
-import type { DrawingDocument } from '../drawings/model';
+import { parseMagnetMode } from '../drawings/model';
+import type { DrawingDocument, MagnetMode } from '../drawings/model';
+
+const magnetKey = 'replicatw.drawings.magnet';
+
+export function readMagnetMode(): MagnetMode {
+  try {
+    return parseMagnetMode(localStorage.getItem(magnetKey));
+  } catch {
+    return 'off';
+  }
+}
+
+export function saveMagnetMode(mode: MagnetMode): void {
+  try {
+    localStorage.setItem(magnetKey, mode);
+  } catch {
+    // При недоступном хранилище настройка остаётся в памяти.
+  }
+}
 
 const store = 'by-ticker';
 let database: Promise<IDBDatabase | undefined> | undefined;

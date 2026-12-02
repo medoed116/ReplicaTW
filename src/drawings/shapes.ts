@@ -1,6 +1,6 @@
 import { distance, distanceToLine, hitRadius } from './geometry';
 import type { createProjection, Pixel } from './geometry';
-import type { Drawing } from './model';
+import type { Drawing, MagnetMode } from './model';
 import { measurement } from './measurements';
 import type { Overlay } from './measurements';
 import { validAnchors } from './placement';
@@ -164,7 +164,7 @@ export function pickShape(
 }
 
 export function translateDrawing(
-  { shape, handle }: DrawingTarget, transform: Transform, dx: number, dy: number, magnet = false,
+  { shape, handle }: DrawingTarget, transform: Transform, dx: number, dy: number, magnet: MagnetMode = 'off',
 ): Drawing {
   const { drawing, anchors } = shape;
   const points = drawing.points.map((point, index) => {
@@ -175,7 +175,7 @@ export function translateDrawing(
       pixel.x = Math.max(0, Math.min(transform.size.width - 1, pixel.x));
       pixel.y = Math.max(0, Math.min(transform.size.height - 1, pixel.y));
     }
-    const moved = transform.unproject(pixel, magnet && handle !== undefined);
+    const moved = transform.unproject(pixel, handle === undefined ? 'off' : magnet);
     if (!moved) return point;
     if (drawing.type === 'horizontal-line') return { time: point.time, price: moved.price };
     if (drawing.type === 'vertical-line') return { time: moved.time, price: point.price };
