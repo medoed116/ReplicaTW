@@ -35,10 +35,17 @@
         <div class="chart drawing-area" id="chart-area">
           <div id="chart" role="region" aria-label="Свечной график с объёмом"></div>
           <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
-            <p id="drawing-hint" role="status"></p>
-            <button type="button" id="drawing-undo" aria-label="Отменить" title="Отменить">↶</button>
-            <button type="button" id="drawing-redo" aria-label="Повторить" title="Повторить">↷</button>
-            <button type="button" id="drawing-menu" aria-haspopup="dialog" aria-controls="drawing-style">Линия</button>
+            <div class="drawing-hud-tools">
+              <p id="drawing-hint" role="status"></p>
+              <button type="button" id="drawing-undo" aria-label="Отменить" title="Отменить">↶</button>
+              <button type="button" id="drawing-redo" aria-label="Повторить" title="Повторить">↷</button>
+              <button type="button" id="drawing-menu" aria-haspopup="dialog" aria-controls="drawing-style">Стиль</button>
+            </div>
+            <div class="drawing-line-actions" id="drawing-line-actions" role="group" aria-label="Действия с выбранной линией" hidden>
+              <button id="drawing-duplicate" type="button">Дублировать</button>
+              <button id="drawing-lock" type="button" aria-pressed="false">Заблокировать</button>
+              <button id="drawing-delete" type="button">Удалить</button>
+            </div>
           </div>
         </div>
         <div class="chart velocity-chart" id="velocity-chart" role="region" aria-label="График Brent от Velocity Trade" hidden></div>
@@ -84,11 +91,6 @@
           <option value="dashed">Штрихи</option>
           <option value="dotted">Точки</option>
         </select></label>
-      </div>
-      <div class="drawing-style-actions">
-        <button id="drawing-lock" type="button" aria-pressed="false">Заблокировать</button>
-        <button id="drawing-duplicate" type="button">Дублировать</button>
-        <button id="drawing-delete" type="button">Удалить</button>
       </div>
     </dialog>
     <dialog class="ticker-search" id="ticker-search" aria-labelledby="ticker-search-title">

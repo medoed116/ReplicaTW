@@ -112,7 +112,8 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
   function render(): void {
     const line = activeLine();
     const hint = workspace?.saveFailed ? 'Рисунок в памяти. Сохранение недоступно.' : anchor ? 'Коснитесь конца линии'
-      : line?.locked ? 'Линия заблокирована' : line ? 'Перетащите линию или её ручку' : 'Коснитесь начала линии';
+      : line?.locked ? 'Линия заблокирована' : line ? 'Перетащите линию или её ручку'
+        : workspace?.document.lines.length ? 'Коснитесь линии или поставьте точку' : 'Коснитесь начала линии';
     tools.render({
       available: !!workspace?.ready, enabled, selected: line, hint,
       undo: !!workspace?.document.undo.length, redo: !!workspace?.document.redo.length,

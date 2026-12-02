@@ -11,8 +11,7 @@
 }
 
 .drawing-toggle,
-.drawing-hud button,
-.drawing-style-actions button {
+.drawing-hud button {
   min-height: 44px;
   padding: 0 11px;
   border: 1px solid var(--border);
@@ -30,7 +29,7 @@
 }
 
 .drawing-toggle[aria-pressed="true"],
-.drawing-style-actions [aria-pressed="true"] {
+.drawing-line-actions [aria-pressed="true"] {
   color: var(--accent);
   border-color: #285448;
   background: #142d2c;
@@ -67,14 +66,25 @@
   left: 8px;
   z-index: 1;
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  flex-direction: column;
   gap: 4px;
   pointer-events: none;
 }
 
 .drawing-hud[hidden] {
   display: none;
+}
+
+.drawing-hud-tools,
+.drawing-line-actions:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.drawing-line-actions button {
+  padding-inline: 6px;
 }
 
 .drawing-hud p {
@@ -110,8 +120,7 @@
   background: rgb(5 8 13 / 63%);
 }
 
-.drawing-style-fields,
-.drawing-style-actions {
+.drawing-style-fields {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -137,10 +146,6 @@
   font: inherit;
 }
 
-.drawing-style-actions {
-  border-top: 1px solid var(--border);
-}
-
 #drawing-delete {
   color: #ff9ba8;
 }
@@ -152,5 +157,16 @@
 
   .drawing-hud {
     bottom: 4px;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 40rem) {
+  .drawing-hud {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .drawing-hud-tools {
+    flex: 1;
   }
 }
