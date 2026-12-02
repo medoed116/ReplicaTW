@@ -1,4 +1,5 @@
 import type { IChartApi, ISeriesApi, Logical } from 'lightweight-charts';
+import type { MoexCandle } from '../data/moex';
 import type { Timeframe } from '../data/instruments';
 import type { DrawingPoint } from './model';
 import { logicalToTime, timeToLogical } from './timeline';
@@ -11,7 +12,7 @@ export interface Pixel {
 export const hitRadius = 14;
 
 export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
-  let bars: readonly { time: number }[] = [];
+  let bars: readonly MoexCandle[] = [];
   let frame: Timeframe = '1h';
 
   function transform() {
@@ -29,13 +30,34 @@ export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlesti
       return { x: x0 + timeToLogical(bars, frame, value.time) * spacing, y };
     }
 
-    function unproject(pixel: Pixel): DrawingPoint | undefined {
+    function unproject(pixel: Pixel, magnet = false): DrawingPoint | undefined {
+      const logical = (pixel.x - x0) / spacing;
+      const candle = magnet && bars[Math.round(logical)];
+      if (candle) {
+        let closest: DrawingPoint | undefined;
+        let radius = hitRadius;
+        for (const price of [candle.open, candle.high, candle.low, candle.close]) {
+          const y = series.priceToCoordinate(price);
+          if (y === null) continue;
+          const gap = Math.abs(y - pixel.y);
+          if (gap > radius) continue;
+          closest = { time: candle.time, price };
+          radius = gap;
+        }
+        if (closest) return closest;
+      }
       const price = series.coordinateToPrice(pixel.y);
       if (price === null || !Number.isFinite(price)) return undefined;
-      return { time: logicalToTime(bars, frame, (pixel.x - x0) / spacing), price };
+      return { time: logicalToTime(bars, frame, logical), price };
     }
 
-    return { point, unproject, size: chart.paneSize() };
+    function candleSpan(from: number, to: number) {
+      const index = (time: number) => Math.round(timeToLogical(bars, frame, time));
+      const estimated = Math.min(from, to) < bars[0].time || Math.max(from, to) > bars[bars.length - 1].time;
+      return { count: Math.abs(index(to) - index(from)), estimated };
+    }
+
+    return { point, unproject, candleSpan, size: chart.paneSize() };
   }
 
   return {

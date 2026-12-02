@@ -8,6 +8,7 @@ import type { DrawingTarget, Transform } from './shapes';
 
 interface Actions {
   active(): boolean;
+  magnet(): boolean;
   tool(): DrawingTool;
   canSelect(): boolean;
   lines(): readonly Drawing[];
@@ -64,7 +65,7 @@ export function installDrawingInput(
       brush.last = clamped;
       active.draft = brush.origin;
     } else if (target && !target.shape.drawing.locked) {
-      active.draft = translateDrawing(target, transform, point.x - active.start.x, point.y - active.start.y);
+      active.draft = translateDrawing(target, transform, point.x - active.start.x, point.y - active.start.y, actions.magnet());
     }
     if (active.draft) actions.preview(active.draft);
   }
@@ -92,7 +93,7 @@ export function installDrawingInput(
     if (target) {
       actions.select(target.shape.drawing.id);
     } else if (actions.tool() === 'brush') {
-      const point = transform.unproject(start);
+      const point = transform.unproject(start, actions.magnet());
       if (point) {
         const points = [point];
         gesture.brush = { origin: createDrawing('brush', points), points, last: start };
@@ -113,12 +114,16 @@ export function installDrawingInput(
     const transform = projection.transform();
     if (transform && (gesture.brush || distance(end, gesture.start) >= 4)) update(gesture, end, transform);
     else if (!gesture.brush) gesture.draft = undefined;
+    if (gesture.brush && gesture.draft && actions.magnet() && transform && inside(end)) {
+      const last = transform.unproject(end, true);
+      if (last) gesture.brush.points[gesture.brush.points.length - 1] = last;
+    }
     const { moved, target, draft } = gesture;
     cancel();
     if (draft) {
       actions.finish(draft);
     } else if (!moved && !target && inside(end)) {
-      const point = transform?.unproject(end);
+      const point = transform?.unproject(end, actions.magnet());
       if (point) actions.tap(point);
     }
   }, true);

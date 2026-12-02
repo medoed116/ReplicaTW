@@ -3,6 +3,7 @@ import type { Drawing, DrawingTool, LineStyle } from './model';
 
 interface Actions {
   toggle(): void;
+  toggleMagnet(): void;
   undo(): void;
   redo(): void;
   remove(): void;
@@ -15,6 +16,7 @@ interface Actions {
 
 interface ToolState {
   available: boolean;
+  magnet: boolean;
   enabled: boolean;
   undo: boolean;
   redo: boolean;
@@ -65,6 +67,7 @@ export function installDrawingTools(actions: Actions) {
   const redo = get('drawing-redo');
   const menu = get('drawing-menu');
   const toolButton = get('drawing-tool');
+  const magnet = get('drawing-magnet');
   const picker = get<HTMLDialogElement>('drawing-picker');
   const list = get<HTMLElement>('drawing-tool-list');
   const lineActions = get<HTMLElement>('drawing-line-actions');
@@ -95,6 +98,7 @@ export function installDrawingTools(actions: Actions) {
   });
 
   activate(toggle, actions.toggle);
+  activate(magnet, actions.toggleMagnet);
   activate(undo, actions.undo);
   activate(redo, actions.redo);
   activate(menu, () => { if (!dialog.open) dialog.showModal(); });
@@ -138,6 +142,7 @@ export function installDrawingTools(actions: Actions) {
       toggle.disabled = !state.available;
       toggle.setAttribute('aria-pressed', String(state.enabled));
       toggle.title = state.available ? 'Режим рисования' : 'Рисование доступно на графике ReplicaTW';
+      magnet.setAttribute('aria-pressed', String(state.magnet));
       hud.hidden = !state.enabled;
       hint.textContent = state.hint;
       toolButton.title = drawingTools[state.tool];

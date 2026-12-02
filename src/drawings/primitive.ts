@@ -1,6 +1,7 @@
 import type { IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive } from 'lightweight-charts';
 import type { createProjection, Pixel } from './geometry';
 import type { Drawing, DrawingPoint } from './model';
+import { paintOverlay } from './measurements';
 import { noteFont, noteLineHeight, notePadding, projectShape, shapeHandles } from './shapes';
 
 function handle(context: CanvasRenderingContext2D, point: Pixel, color: string): void {
@@ -16,7 +17,7 @@ function handle(context: CanvasRenderingContext2D, point: Pixel, color: string):
 interface DrawingScene {
   lines: readonly Drawing[];
   selected?: string;
-  anchor?: DrawingPoint;
+  anchors: readonly DrawingPoint[];
 }
 
 export function createDrawingPrimitive(projection: ReturnType<typeof createProjection>, scene: () => DrawingScene) {
@@ -26,7 +27,7 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
     draw(target) {
       const transform = projection.transform();
       if (!transform) return;
-      const { lines, selected, anchor } = scene();
+      const { lines, selected, anchors } = scene();
       const selectedLine = lines.find(line => line.id === selected);
       target.useMediaCoordinateSpace(({ context }) => {
         context.lineCap = 'round';
@@ -38,7 +39,9 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
           context.strokeStyle = color;
           context.lineWidth = width;
           context.setLineDash(dash === 'dashed' ? [width * 4, width * 3] : dash === 'dotted' ? [1, width * 3] : []);
-          if (note) {
+          if (projected.overlay) {
+            paintOverlay(context, projected.overlay, transform.size);
+          } else if (note) {
             const { x, y } = note.origin;
             context.fillStyle = '#151e2b';
             context.fillRect(x, y, note.width, note.height);
@@ -78,11 +81,17 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
             for (const point of shapeHandles(projected)) handle(context, point, line.locked ? '#9caac0' : color);
           }
         }
-        const marker = anchor && transform.point(anchor);
-        if (marker) {
-          context.setLineDash([]);
-          handle(context, marker, '#60dfbf');
+        const markers = anchors.map(transform.point).filter(point => point !== undefined);
+        context.setLineDash([]);
+        if (markers.length === 2) {
+          context.beginPath();
+          context.strokeStyle = '#60dfbf';
+          context.lineWidth = 1;
+          context.moveTo(markers[0].x, markers[0].y);
+          context.lineTo(markers[1].x, markers[1].y);
+          context.stroke();
         }
+        for (const marker of markers) handle(context, marker, '#60dfbf');
       });
     },
   };

@@ -1,0 +1,37 @@
+import type { DrawingPoint, DrawingTool } from './model';
+import type { Transform } from './shapes';
+
+export const steps: Record<DrawingTool, string[]> = {
+  'trend-line': ['Коснитесь начала линии', 'Коснитесь конца линии'],
+  'horizontal-line': ['Коснитесь нужного уровня цены'],
+  'vertical-line': ['Коснитесь нужного момента'],
+  ray: ['Коснитесь начала луча', 'Укажите направление луча'],
+  rectangle: ['Коснитесь первого угла', 'Коснитесь противоположного угла'],
+  'text-note': ['Коснитесь места для заметки'],
+  brush: ['Проведите пальцем по графику'],
+  'fib-retracement': ['Укажите начало движения', 'Укажите конец движения'],
+  'fib-extension': ['Укажите начало движения', 'Укажите конец движения', 'Укажите конец коррекции'],
+  channel: ['Укажите начало границы', 'Укажите конец границы', 'Укажите вторую границу'],
+  ruler: ['Укажите начало измерения', 'Укажите конец измерения'],
+  'long-position': ['Укажите цену входа', 'Укажите цель выше входа', 'Укажите стоп ниже входа'],
+  'short-position': ['Укажите цену входа', 'Укажите цель ниже входа', 'Укажите стоп выше входа'],
+};
+
+export function validAnchors(tool: DrawingTool, points: readonly DrawingPoint[], transform?: Transform): boolean {
+  const [a, b, c] = points;
+  if (!b) return true;
+  if (tool === 'long-position') return b.price > a.price && (!c || c.price < a.price);
+  if (tool === 'short-position') return b.price < a.price && (!c || c.price > a.price);
+  if (tool === 'fib-retracement' || tool === 'fib-extension') return a.price !== b.price;
+  if (tool === 'rectangle') return a.price !== b.price && a.time !== b.time;
+  if (tool === 'channel') {
+    if (a.time === b.time) return false;
+    if (c && transform) {
+      const p = transform.point(a), q = transform.point(b), r = transform.point(c);
+      if (!p || !q || !r) return false;
+      const offset = r.y - p.y - (q.y - p.y) * (r.x - p.x) / (q.x - p.x);
+      return Math.abs(offset) >= 1;
+    }
+  }
+  return a.price !== b.price || a.time !== b.time;
+}

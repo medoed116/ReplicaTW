@@ -17,6 +17,12 @@ export const drawingTools = {
   rectangle: 'Прямоугольник',
   'text-note': 'Текстовая заметка',
   brush: 'Кисть',
+  'fib-retracement': 'Коррекция Фибоначчи',
+  'fib-extension': 'Расширение Фибоначчи',
+  channel: 'Параллельный канал',
+  ruler: 'Линейка',
+  'long-position': 'Длинная позиция',
+  'short-position': 'Короткая позиция',
 } as const;
 
 export type DrawingTool = keyof typeof drawingTools;
