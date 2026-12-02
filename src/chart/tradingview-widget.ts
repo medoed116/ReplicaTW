@@ -1,10 +1,16 @@
 import type { EmbeddedInstrument, Timeframe } from '../data/instruments';
 import { moscowTimeZone } from '../data/moscow-time';
 
-const intervals: Record<Timeframe, string> = { '1m': '1', '10m': '10', '1h': '60', '4h': '240', D: 'D', W: 'W', M: 'M' };
+export type WidgetTimeframe = Exclude<Timeframe, '10m'>;
+
+const intervals: Record<WidgetTimeframe, string> = { '1m': '1', '1h': '60', '4h': '240', D: 'D', W: 'W', M: 'M' };
+
+export function supportsWidgetFrame(frame: string | undefined): frame is WidgetTimeframe {
+  return frame !== undefined && Object.hasOwn(intervals, frame);
+}
 
 export function mountTradingViewWidget(
-  host: HTMLElement, instrument: EmbeddedInstrument, frame: Timeframe, onError: () => void,
+  host: HTMLElement, instrument: EmbeddedInstrument, frame: WidgetTimeframe, onError: () => void,
 ): void {
   const container = document.createElement('div');
   container.className = 'tradingview-widget-container';

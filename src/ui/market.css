@@ -173,6 +173,11 @@
   color: var(--accent);
 }
 
+.timeframes button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .board-footer {
   align-items: center;
   gap: 7px;
