@@ -1,3 +1,4 @@
+import { installBackup } from './storage/backup';
 import { installDebugPanel } from './ui/debug-panel';
 import { installMarketScreen } from './ui/market-screen';
 import { installMoexCheck } from './ui/moex-check';
@@ -8,6 +9,7 @@ import './ui/market.css';
 import './ui/ticker-search.css';
 import './ui/drawings.css';
 
+installBackup();
 installDebugPanel();
 installMoexCheck();
 

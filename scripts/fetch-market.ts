@@ -59,7 +59,12 @@ async function collect(instrument: PublishedInstrument): Promise<{ history: Hist
     }
   }
 
-  if (data['1m']) data['15m'] = aggregateCandles(data['1m'], '15m');
+  const moexSessions = instrument.ticker === 'XAGUSD' ? undefined : instrument.ticker === 'SBER' ? 'shares' : 'futures';
+  if (data['1m']) {
+    data['5m'] = aggregateCandles(data['1m'], '5m', moexSessions);
+    data['15m'] = aggregateCandles(data['1m'], '15m', moexSessions);
+  }
+  if (data['10m']) data['30m'] = aggregateCandles(data['10m'], '30m', moexSessions);
   if (data['1h']) {
     data['3h'] = aggregateCandles(data['1h'], '3h');
     data['4h'] = aggregateCandles(data['1h'], '4h');

@@ -6,6 +6,8 @@ import type { MarketPage } from '../src/data/market';
 import type { MoexCandle } from '../src/data/moex';
 
 const frames = [
+  { source: '1m', frame: '5m', inputSeconds: 60, outputSeconds: 300 },
+  { source: '10m', frame: '30m', inputSeconds: 600, outputSeconds: 1800 },
   { source: '1m', frame: '15m', inputSeconds: 60, outputSeconds: 900 },
   { source: '1h', frame: '3h', inputSeconds: 3600, outputSeconds: 10800 },
 ] as const;
@@ -27,20 +29,26 @@ async function readHistory(dir: string): Promise<MarketPage> {
   return { ...first, candles: pages.reverse().flatMap(page => page.candles) };
 }
 
-function verifyCandles(candles: MoexCandle[], period: number, label: string): void {
+function verifyCandles(candles: MoexCandle[], period: number, label: string, aligned = true): void {
   let previous = -Infinity;
   for (const candle of candles) {
     const { time, open, high, low, close, volume } = candle;
-    assert.ok(Number.isSafeInteger(time) && time % period === 0 && time > previous, `${label} · время ${time}`);
+    assert.ok(Number.isSafeInteger(time) && (!aligned || time % period === 0) && time > previous, `${label} · время ${time}`);
     assert.ok([open, high, low, close, volume].every(Number.isFinite), `${label} · числа ${time}`);
     assert.ok(high >= Math.max(open, close) && low <= Math.min(open, close) && volume >= 0, `${label} · OHLCV ${time}`);
     previous = time;
   }
 }
 
-function startOfBar(time: number, period: number): number {
+function startOfBar(time: number, period: number, moexSessions: 'shares' | 'futures' | undefined): number {
   const moscow = new Date((time + 3 * 3600) * 1000);
   const secondsSinceMidnight = moscow.getUTCHours() * 3600 + moscow.getUTCMinutes() * 60 + moscow.getUTCSeconds();
+  if (moexSessions && period <= 1800) {
+    const minute = secondsSinceMidnight / 60;
+    const starts = moexSessions === 'futures' ? [0, 410, 590, 840, 845, 1125, 1145] : [0, 410, 590, 600, 1120, 1130];
+    const start = (starts.findLast(value => value <= minute) ?? 0) * 60;
+    return time - (secondsSinceMidnight - start) % period;
+  }
   return time - secondsSinceMidnight % period;
 }
 
@@ -57,9 +65,9 @@ for (const instrument of instruments) {
     const [input, output] = await Promise.all([readHistory(`${root}/${source}`), readHistory(`${root}/${frame}`)]);
     assert.equal(output.updatedAt, input.updatedAt, label);
     verifyCandles(input.candles, inputSeconds, `${instrument.ticker} ${source}`);
-    verifyCandles(output.candles, outputSeconds, label);
+    verifyCandles(output.candles, outputSeconds, label, instrument.ticker === 'XAGUSD' || outputSeconds > 1800);
 
-    const groups = Map.groupBy(input.candles, candle => startOfBar(candle.time, outputSeconds));
+    const groups = Map.groupBy(input.candles, candle => startOfBar(candle.time, outputSeconds, instrument.ticker === 'XAGUSD' ? undefined : instrument.ticker === 'SBER' ? 'shares' : 'futures'));
     assert.equal(output.candles.length, groups.size, label);
     for (const candle of output.candles) {
       const bars = groups.get(candle.time);
