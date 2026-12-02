@@ -48,6 +48,7 @@ export function installDrawingTools(actions: Actions) {
   const undo = get('drawing-undo');
   const redo = get('drawing-redo');
   const menu = get('drawing-menu');
+  const lineActions = get<HTMLElement>('drawing-line-actions');
   const dialog = get<HTMLDialogElement>('drawing-style');
   const color = get<HTMLInputElement>('drawing-color');
   const width = get<HTMLSelectElement>('drawing-width');
@@ -79,6 +80,7 @@ export function installDrawingTools(actions: Actions) {
       redo.disabled = !state.redo;
       const line = state.selected;
       menu.disabled = !line;
+      lineActions.hidden = !state.enabled || !line;
       if (!state.enabled || !line) {
         if (dialog.open) dialog.close();
         return;
