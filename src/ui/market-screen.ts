@@ -4,7 +4,9 @@ import type { mountChart } from '../chart/candlesticks';
 import { demoCandles } from '../data/demo';
 import { findInstrument, timeframes } from '../data/instruments';
 import type { EmbeddedInstrument, Instrument, Timeframe } from '../data/instruments';
-import { combineCandles, loadMarketPage } from '../data/market';
+import { combineCandles, firstChangedCandle, loadMarketPage } from '../data/market';
+import type { MarketPage } from '../data/market';
+import { createMarketPoller } from '../data/market-polling';
 import { readHistory, readPreferences, saveHistory, savePreferences } from '../data/market-storage';
 import type { CachedHistory } from '../data/market-storage';
 import { moscowTimeZone } from '../data/moscow-time';
@@ -15,6 +17,7 @@ const price = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 const delta = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4, signDisplay: 'exceptZero' });
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 const clock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, dateStyle: 'short', timeStyle: 'short' });
+const refreshError = 'Не удалось обновить свечи.';
 
 interface Selection {
   instrument: Instrument;
@@ -35,6 +38,9 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   const quote = $('market-price');
   const change = $('market-change');
   const updated = $<HTMLTimeElement>('market-updated');
+  const delayBadge = $('market-delay');
+  const closedBadge = $('market-closed');
+  const poll = createMarketPoller(error => setStatus(`${refreshError} ${describeError(error)}`));
   let requested: Selection | undefined;
   let displayed: Selection | undefined;
 
@@ -80,6 +86,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     updated.removeAttribute('datetime');
     updated.removeAttribute('title');
     updated.textContent = '';
+    delayBadge.hidden = closedBadge.hidden = true;
     $('market-volume').hidden = true;
     marketQuote.hidden = true;
     localChart.hidden = true;
@@ -88,6 +95,27 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     mountTradingViewWidget(velocityChart, instrument, frame, () => {
       if (requested === selection) setStatus('График Velocity Trade не загрузился. Откройте его по ссылке TradingView.');
     });
+  }
+
+  function updateQuote(selection: Selection, history: CachedHistory): void {
+    const last = history.candles.at(-1)!.close;
+    const previous = history.candles.at(-2)?.close;
+    quote.textContent = price.format(last);
+    change.className = previous === undefined ? '' : last > previous ? 'up' : last < previous ? 'down' : '';
+    change.textContent = previous === undefined ? '—' : delta.format(last - previous);
+    if (previous) change.textContent += ` (${percent.format((last - previous) / previous)})`;
+    change.title = `Изменение к закрытию предыдущей свечи · ${selection.frame}`;
+    const archived = selection.instrument.ticker === 'XAGUSD';
+    const date = archived
+      ? new Date(history.candles.at(-1)!.time * 1000)
+      : new Date(history.updatedAt);
+    updated.dateTime = date.toISOString();
+    updated.textContent = `${archived ? '' : 'Снимок '}${clock.format(date)} МСК`;
+    updated.title = archived ? 'Время последней свечи' : 'Время снимка GitHub Pages';
+    delayBadge.hidden = archived;
+    delayBadge.title = 'Задержка источника MOEX. История публикуется отдельными снимками.';
+    closedBadge.hidden = archived || history.closed !== true;
+    closedBadge.title = 'Статус торгов на момент снимка';
   }
 
   function show(selection: Selection, history: CachedHistory): void {
@@ -104,35 +132,37 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     }
     chart.show(history.candles, selection.frame, position >= 0 ? position : null);
     setHeading(selection.instrument);
-    const last = history.candles.at(-1)!.close;
-    const previous = history.candles.at(-2)?.close;
-    quote.textContent = price.format(last);
-    change.className = previous === undefined ? '' : last > previous ? 'up' : last < previous ? 'down' : '';
-    change.textContent = previous === undefined ? '—' : delta.format(last - previous);
-    if (previous) change.textContent += ` (${percent.format((last - previous) / previous)})`;
-    change.title = `Изменение к закрытию предыдущей свечи · ${selection.frame}`;
-    const archived = selection.instrument.ticker === 'XAGUSD';
-    const date = archived
-      ? new Date(history.candles.at(-1)!.time * 1000)
-      : new Date(history.updatedAt);
-    updated.dateTime = date.toISOString();
-    updated.textContent = `${clock.format(date)} МСК`;
-    updated.title = archived ? 'Время последней свечи' : 'Время обновления данных';
+    updateQuote(selection, history);
     setActiveFrame(selection.frame);
   }
 
-  async function refresh(selection: Selection): Promise<void> {
-    const first = await loadMarketPage(selection.instrument, selection.frame, 0);
-    if (requested !== selection) return;
+  function applySnapshot(selection: Selection, first: MarketPage): void {
     const current = selection.history;
-    if (current?.updatedAt === first.updatedAt) return;
-
-    const candles = current && current.candles.at(-1)!.time >= first.candles[0].time
-      ? combineCandles(current.candles.filter(candle => candle.time < first.candles[0].time), first.candles)
-      : first.candles;
-    const history = { ...first, candles, nextPage: 1 };
-    show(selection, history);
+    if (current && Date.parse(current.updatedAt) >= Date.parse(first.updatedAt)) return;
+    const history = { ...first, nextPage: 1 };
+    if (current && displayed === selection && current.candles.at(-1)!.time >= first.candles[0].time) {
+      const earliest = Math.max(current.candles[0].time, first.candles[0].time);
+      const offset = current.candles.findIndex(candle => candle.time >= earliest);
+      const tail = combineCandles(current.candles.slice(offset), first.candles.filter(candle => candle.time >= earliest));
+      history.candles = [...current.candles.slice(0, offset), ...tail];
+      const start = firstChangedCandle(current.candles, history.candles, offset);
+      if (start < history.candles.length) chart.updateTail(current.candles, history.candles, start);
+      selection.history = history;
+      updateQuote(selection, history);
+    } else {
+      show(selection, history);
+    }
     void saveHistory(selection.key, history);
+  }
+
+  async function refresh(selection: Selection, signal?: AbortSignal): Promise<void> {
+    const { instrument, frame, history } = selection;
+    let data = await loadMarketPage(instrument, frame, signal && history ? 'tail' : 0, signal);
+    if (signal && history && data.candles[0].time > history.candles.at(-1)!.time) {
+      data = await loadMarketPage(instrument, frame, 0, signal);
+    }
+    if (signal?.aborted) throw signal.reason;
+    if (requested === selection) applySnapshot(selection, data);
   }
 
   async function select(instrument: Instrument, frame: Timeframe): Promise<void> {
@@ -142,6 +172,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     if (requested?.key === key && requested.loading) return;
     if (requested?.key === key && displayed === requested && status.hidden) return;
 
+    poll();
     preferences.ticker = instrument.ticker;
     preferences.timeframe = effectiveFrame;
     savePreferences(preferences);
@@ -173,6 +204,17 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       setStatus(`${instrument.ticker} · ${frame}. ${describeError(error)}`);
     } finally {
       selection.loading = false;
+      if (requested === selection) poll(async signal => {
+        if (selection.loading) return;
+        const recovering = !selection.history;
+        selection.loading = true;
+        try {
+          await refresh(selection, signal);
+          if (recovering || status.textContent?.startsWith(refreshError)) setStatus('');
+        } finally {
+          selection.loading = false;
+        }
+      });
     }
   }
 

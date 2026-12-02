@@ -37,7 +37,7 @@ interface IssTable {
   data: unknown[][];
 }
 
-type IssTableName = 'candles' | 'securities' | 'series';
+type IssTableName = 'candles' | 'securities' | 'series' | 'marketdata';
 
 class MoexRequestError extends Error {
   constructor(message: string, readonly retryable = false) {
@@ -126,6 +126,21 @@ function readText(value: unknown, column: string): string {
   return value;
 }
 
+function boardPath(market: 'shares' | 'forts'): string {
+  return market === 'shares' ? 'stock/markets/shares/boards/TQBR' : 'futures/markets/forts/boards/RFUD';
+}
+
+export async function getMarketClosed(ticker: string, market: 'shares' | 'forts'): Promise<boolean | undefined> {
+  const url = new URL(`${baseUrl}/engines/${boardPath(market)}/securities/${encodeURIComponent(ticker)}.json`);
+  url.search = new URLSearchParams({
+    'iss.meta': 'off', 'iss.only': 'marketdata', 'marketdata.columns': 'TRADINGSTATUS',
+  }).toString();
+  const table = await fetchTable(url, 'marketdata');
+  const status = table.data[0]?.[table.columns.indexOf('TRADINGSTATUS')];
+  if (status === 'C' || status === 'N') return true;
+  if (status === 'T') return false;
+}
+
 export async function getCandles(
   ticker: string,
   interval: MoexInterval,
@@ -136,7 +151,7 @@ export async function getCandles(
   const symbol = ticker.trim().toUpperCase();
   if (!symbol || symbol === '.' || symbol === '..') throw new Error('Укажите тикер MOEX.');
 
-  const path = market === 'shares' ? 'stock/markets/shares/boards/TQBR' : 'futures/markets/forts/boards/RFUD';
+  const path = boardPath(market);
   const url = new URL(`${baseUrl}/engines/${path}/securities/${encodeURIComponent(symbol)}/candles.json`);
   url.search = new URLSearchParams({ 'iss.meta': 'off', interval: String(intervals[interval]), from, till }).toString();
 

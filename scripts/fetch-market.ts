@@ -5,7 +5,7 @@ import type { PublishedInstrument, Timeframe } from '../src/data/instruments';
 import { getMoscowDate, moscowTimeToUnixSeconds } from '../src/data/moscow-time';
 import type { MoexCandle } from '../src/data/moex';
 import { loadSilverSample } from './market-silver';
-import { findContracts, loadMoexHistory, shiftDate } from './market-moex';
+import { findContracts, loadMoexHistory, loadMoexSession, shiftDate } from './market-moex';
 
 const output = 'dist/data/market';
 const pageSize = 500;
@@ -17,8 +17,9 @@ type BaseTimeframe = '1m' | '10m' | '1h' | 'D';
 
 const lookback: Record<BaseTimeframe, number> = { '1m': 28, '10m': 38, '1h': 240, D: 1830 };
 
-async function collect(instrument: PublishedInstrument): Promise<History> {
+async function collect(instrument: PublishedInstrument): Promise<{ history: History; closed?: boolean }> {
   const data: History = {};
+  let closed: Promise<boolean | undefined> | undefined;
   const read = async (frame: BaseTimeframe, load: () => Promise<MoexCandle[]>) => {
     try {
       const candles = await load();
@@ -45,6 +46,7 @@ async function collect(instrument: PublishedInstrument): Promise<History> {
     }
   } else {
     const contracts = await findContracts(instrument);
+    closed = loadMoexSession(instrument, contracts, till);
     for (const frame of ['1m', '10m', '1h', 'D'] as const) {
       const interval = frame === 'D' ? '1D' : frame;
       await read(frame, () => loadMoexHistory(instrument, contracts, interval, shiftDate(till, -lookback[frame]), till));
@@ -60,13 +62,14 @@ async function collect(instrument: PublishedInstrument): Promise<History> {
     data.W = aggregateCandles(data.D, 'W');
     data.M = aggregateCandles(data.D, 'M');
   }
-  return data;
+  return { history: data, closed: await closed };
 }
 
 async function publish(instrument: PublishedInstrument): Promise<boolean> {
   let history: History;
+  let closed: boolean | undefined;
   try {
-    history = await collect(instrument);
+    ({ history, closed } = await collect(instrument));
   } catch (error) {
     console.warn(`${instrument.ticker}: ${error}`);
     history = {};
@@ -77,14 +80,19 @@ async function publish(instrument: PublishedInstrument): Promise<boolean> {
     const candles = history[frame]!;
     const dir = `${output}/${instrument.ticker}/${frame}`;
     const pages = Math.ceil(candles.length / pageSize);
+    const snapshot = { updatedAt, pages, closed };
     await mkdir(dir, { recursive: true });
     for (let page = 0; page < pages; page++) {
       const end = candles.length - page * pageSize;
       const start = Math.max(0, end - pageSize);
-      await writeFile(`${dir}/${page}.json`, JSON.stringify({ updatedAt, pages, candles: candles.slice(start, end) }));
+      await writeFile(`${dir}/${page}.json`, JSON.stringify({ ...snapshot, candles: candles.slice(start, end) }));
     }
+    await writeFile(`${dir}/tail.json`, JSON.stringify({ ...snapshot, candles: candles.slice(-16) }));
   }
   console.log(`${instrument.ticker}: опубликованы интервалы ${available.join(', ')}`);
+  if (instrument.ticker !== 'XAGUSD') {
+    console.log(`${instrument.ticker}: статус MOEX — ${closed === undefined ? 'неизвестен' : closed ? 'закрыто' : 'открыто'}`);
+  }
   if (instrument.ticker === 'XAGUSD' && available.length) {
     await copyFile('scripts/licenses/getdata.txt', `${output}/XAGUSD/LICENSE.txt`);
   }

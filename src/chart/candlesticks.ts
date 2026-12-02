@@ -7,6 +7,18 @@ import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
 const green = '#36c8a5';
 const red = '#ef7083';
 
+function candleBar(candle: MoexCandle) {
+  return { ...candle, time: candle.time as UTCTimestamp };
+}
+
+function volumeBar(candle: MoexCandle) {
+  return {
+    time: candle.time as UTCTimestamp,
+    value: candle.volume,
+    color: candle.close >= candle.open ? '#36c8a575' : '#ef708375',
+  };
+}
+
 export function mountChart(container: HTMLElement) {
   const chart = createChart(container, {
     autoSize: true,
@@ -49,17 +61,35 @@ export function mountChart(container: HTMLElement) {
       const scale = chart.timeScale();
       const range = prepend === null ? null : scale.getVisibleLogicalRange();
       scale.applyOptions({ timeVisible: timeframe !== 'D' && timeframe !== 'W' && timeframe !== 'M' });
-      candles.setData(data.map(candle => ({ ...candle, time: candle.time as UTCTimestamp })));
-      volume.setData(data.map(candle => ({
-        time: candle.time as UTCTimestamp,
-        value: candle.volume,
-        color: candle.close >= candle.open ? '#36c8a575' : '#ef708375',
-      })));
+      candles.setData(data.map(candleBar));
+      volume.setData(data.map(volumeBar));
 
       if (range && prepend !== null) {
         scale.setVisibleLogicalRange({ from: (range.from + prepend) as Logical, to: (range.to + prepend) as Logical });
       } else {
         scale.setVisibleLogicalRange({ from: Math.max(0, data.length - 65) as Logical, to: (data.length + 2) as Logical });
+      }
+    },
+    updateTail(previous: MoexCandle[], data: MoexCandle[], start: number): void {
+      const scale = chart.timeScale();
+      const range = scale.getVisibleLogicalRange();
+      const removed = previous.length - start;
+      const rewrite = removed > 1 || (removed === 1 && data[start]?.time !== previous[start].time);
+
+      if (rewrite) {
+        candles.pop(removed);
+        volume.pop(removed);
+      }
+      for (let i = start; i < data.length; i++) {
+        candles.update(candleBar(data[i]));
+        volume.update(volumeBar(data[i]));
+      }
+      if (rewrite && range) {
+        const atLatest = range.to >= previous.length - 1;
+        const anchor = Math.min(previous.length - 1, Math.max(0, Math.floor(range.from)));
+        const shift = atLatest ? data.length - previous.length :
+          Math.max(0, data.findIndex(candle => candle.time === previous[anchor].time) - anchor);
+        scale.setVisibleLogicalRange({ from: (range.from + shift) as Logical, to: (range.to + shift) as Logical });
       }
     },
     onNearStart(load: () => void): void {
