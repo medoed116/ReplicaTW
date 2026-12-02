@@ -138,23 +138,27 @@ function hitsShape(point: Pixel, shape: Shape): boolean {
 export function pickShape(
   drawings: readonly Drawing[], selected: string | undefined, point: Pixel, transform: Transform,
 ): DrawingTarget | undefined {
-  const shape = drawings.find(drawing => drawing.id === selected);
-  const current = shape && projectShape(shape, transform);
-  if (current) {
+  function hit(drawing: Drawing): DrawingTarget | undefined {
+    const shape = projectShape(drawing, transform);
+    if (!shape) return undefined;
     let best = hitRadius;
     let handle: number | undefined;
-    shapeHandles(current).forEach((anchor, index) => {
+    shapeHandles(shape).forEach((anchor, index) => {
       const radius = distance(anchor, point);
       if (radius > best) return;
       best = radius;
       handle = index;
     });
-    if (handle !== undefined) return { shape: current, handle };
-    if (hitsShape(point, current)) return { shape: current };
+    if (handle !== undefined || hitsShape(point, shape)) return { shape, handle };
   }
+
+  const current = drawings.find(drawing => drawing.id === selected);
+  const selectedHit = current && hit(current);
+  if (selectedHit) return selectedHit;
   for (let i = drawings.length - 1; i >= 0; i--) {
-    const candidate = projectShape(drawings[i], transform);
-    if (candidate && hitsShape(point, candidate)) return { shape: candidate };
+    if (drawings[i] === current) continue;
+    const target = hit(drawings[i]);
+    if (target) return target;
   }
   return undefined;
 }
@@ -166,7 +170,12 @@ export function translateDrawing(
   const points = drawing.points.map((point, index) => {
     if (handle !== undefined && handle !== index) return point;
     const anchor = anchors[index];
-    const moved = transform.unproject({ x: anchor.x + dx, y: anchor.y + dy }, magnet && handle !== undefined);
+    const pixel = { x: anchor.x + dx, y: anchor.y + dy };
+    if (handle !== undefined) {
+      pixel.x = Math.max(0, Math.min(transform.size.width - 1, pixel.x));
+      pixel.y = Math.max(0, Math.min(transform.size.height - 1, pixel.y));
+    }
+    const moved = transform.unproject(pixel, magnet && handle !== undefined);
     if (!moved) return point;
     if (drawing.type === 'horizontal-line') return { time: point.time, price: moved.price };
     if (drawing.type === 'vertical-line') return { time: moved.time, price: point.price };
