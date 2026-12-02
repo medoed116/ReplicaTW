@@ -2,7 +2,7 @@ import type { Timeframe } from '../data/instruments';
 
 const day = 86400;
 const seconds: Record<Timeframe, number> = {
-  '1m': 60, '10m': 600, '15m': 900, '1h': 3600, '3h': 10800, '4h': 14400, D: day, W: 7 * day, M: 30 * day,
+  '1m': 60, '5m': 300, '30m': 1800, '10m': 600, '15m': 900, '1h': 3600, '3h': 10800, '4h': 14400, D: day, W: 7 * day, M: 30 * day,
 };
 
 type Bars = readonly { time: number }[];

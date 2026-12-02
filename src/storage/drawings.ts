@@ -56,3 +56,32 @@ export async function saveDrawings(ticker: string, document: DrawingDocument): P
     write.onabort = write.onerror = () => resolve(false);
   }).catch(() => false);
 }
+
+export async function exportDrawings(): Promise<Record<string, DrawingDocument>> {
+  const db = await open();
+  if (!db) throw new Error('Хранилище рисунков недоступно');
+  return new Promise((resolve, reject) => {
+    const result: Record<string, DrawingDocument> = {};
+    const request = db.transaction(store).objectStore(store).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return resolve(result);
+      result[String(cursor.key)] = cursor.value as DrawingDocument;
+      cursor.continue();
+    };
+    request.onerror = () => reject(new Error('Не удалось прочитать рисунки'));
+  });
+}
+
+export async function replaceDrawings(documents: Record<string, DrawingDocument>): Promise<void> {
+  const db = await open();
+  if (!db) throw new Error('Хранилище рисунков недоступно');
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(store, 'readwrite');
+    const target = transaction.objectStore(store);
+    target.clear();
+    for (const [ticker, document] of Object.entries(documents)) target.put(document, ticker);
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = transaction.onerror = () => reject(new Error('Не удалось сохранить рисунки'));
+  });
+}

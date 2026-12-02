@@ -1,4 +1,4 @@
-export const timeframes = ['1m', '10m', '15m', '1h', '3h', '4h', 'D', 'W', 'M'] as const;
+export const timeframes = ['1m', '5m', '10m', '15m', '30m', '1h', '3h', '4h', 'D', 'W', 'M'] as const;
 export type Timeframe = typeof timeframes[number];
 
 export const instruments = [
