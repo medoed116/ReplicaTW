@@ -1,4 +1,5 @@
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
+import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { readDrawings, saveDrawings } from '../storage/drawings';
 import { createProjection } from './geometry';
@@ -7,10 +8,11 @@ import { createDrawing, editDocument, emptyDocument, stepHistory } from './model
 import type { Drawing, DrawingDocument, DrawingPoint, DrawingTool, LineStyle } from './model';
 import { createDrawingPrimitive } from './primitive';
 import { projectShape, translateDrawing } from './shapes';
+import { steps, validAnchors } from './placement';
 import { installDrawingTools } from './tools';
 
 type Ticker = Instrument['ticker'];
-type Bars = readonly { time: number }[];
+type Bars = readonly MoexCandle[];
 
 interface Workspace {
   ticker: Ticker;
@@ -19,32 +21,23 @@ interface Workspace {
   saveFailed?: boolean;
 }
 
-const firstHint: Record<DrawingTool, string> = {
-  'trend-line': 'Коснитесь начала линии',
-  'horizontal-line': 'Коснитесь нужного уровня цены',
-  'vertical-line': 'Коснитесь нужного момента',
-  ray: 'Коснитесь начала луча',
-  rectangle: 'Коснитесь первого угла',
-  'text-note': 'Коснитесь места для заметки',
-  brush: 'Проведите пальцем по графику',
-};
-
 export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
   const workspaces = new Map<Ticker, Workspace>();
   const projection = createProjection(chart, series);
   let workspace: Workspace | undefined;
   let currentFrame: Timeframe | undefined;
   let selected: string | undefined;
-  let anchor: DrawingPoint | undefined;
+  let anchors: DrawingPoint[] = [];
   let draft: Drawing | undefined;
   let tool: DrawingTool = 'trend-line';
   let placing = false;
   let enabled = false;
+  let magnet = false;
 
   const drawing = createDrawingPrimitive(projection, () => {
     const lines = workspace?.document.lines ?? [];
-    if (!draft) return { lines, selected, anchor };
-    return { lines: [...lines.filter(line => line.id !== draft?.id), draft], selected, anchor };
+    if (!draft) return { lines, selected, anchors };
+    return { lines: [...lines.filter(line => line.id !== draft?.id), draft], selected, anchors };
   });
   series.attachPrimitive(drawing.primitive);
 
@@ -54,12 +47,16 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
 
   const tools = installDrawingTools({
     toggle() { setMode(!enabled); },
+    toggleMagnet() {
+      magnet = !magnet;
+      render();
+    },
     undo() { history('undo'); },
     redo() { history('redo'); },
     choose(value) {
       input.cancel();
       tool = value;
-      anchor = undefined;
+      anchors = [];
       selected = undefined;
       placing = true;
       render();
@@ -100,12 +97,13 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
 
   const input = installDrawingInput(element, chart, projection, {
     active: () => enabled,
+    magnet: () => magnet,
     tool: () => tool,
-    canSelect: () => !placing && !anchor,
+    canSelect: () => !placing && !anchors.length,
     lines: () => workspace?.document.lines ?? [],
     selected: () => selected,
     select(id) {
-      anchor = undefined;
+      anchors = [];
       selected = id;
       render();
     },
@@ -118,19 +116,15 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
         });
         return;
       }
-      if (tool === 'horizontal-line' || tool === 'vertical-line') {
-        add(createDrawing(tool, [point]));
-        return;
-      }
-      if (!anchor) {
+      const points = [...anchors, point];
+      if (!validAnchors(tool, points, projection.transform())) return;
+      if (points.length === steps[tool].length) {
+        add(createDrawing(tool, points));
+      } else {
         selected = undefined;
-        anchor = point;
+        anchors = points;
         render();
-        return;
       }
-      if (point.time === anchor.time && point.price === anchor.price) return;
-      if (tool === 'rectangle' && (point.time === anchor.time || point.price === anchor.price)) return;
-      add(createDrawing(tool, [anchor, point]));
     },
     preview(line) {
       draft = line;
@@ -144,13 +138,12 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
 
   function render(): void {
     const line = activeLine();
-    let hint = firstHint[tool];
+    let hint = steps[tool][anchors.length];
     if (line) hint = line.locked ? 'Рисунок заблокирован' : 'Перетащите рисунок';
-    if (anchor) hint = tool === 'rectangle' ? 'Коснитесь противоположного угла'
-      : tool === 'ray' ? 'Укажите направление луча' : 'Коснитесь конца линии';
+    if (magnet) hint += ' · OHLC';
     if (workspace?.saveFailed) hint = 'Рисунок в памяти. Сохранение недоступно.';
     tools.render({
-      available: !!workspace?.ready, enabled, selected: line, hint, tool,
+      available: !!workspace?.ready, enabled, selected: line, hint, tool, magnet,
       undo: !!workspace?.document.undo.length, redo: !!workspace?.document.redo.length,
     });
     drawing.redraw();
@@ -162,7 +155,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     if (!enabled) {
       input.cancel();
       tools.closeNote();
-      anchor = undefined;
+      anchors = [];
       selected = undefined;
       placing = false;
     }
@@ -189,21 +182,21 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
 
   function add(line: Drawing): void {
     if (!workspace?.ready) return;
-    anchor = undefined;
+    anchors = [];
     placing = false;
     selected = line.id;
     commit([...workspace.document.lines, line]);
   }
 
   function replace(line: Drawing): void {
-    if (workspace) commit(workspace.document.lines.map(value => value.id === line.id ? line : value));
+    if (workspace && !workspace.document.lines.includes(line)) commit(workspace.document.lines.map(value => value.id === line.id ? line : value));
   }
 
   function history(direction: 'undo' | 'redo'): void {
     if (!workspace?.ready) return;
     input.cancel();
     tools.closeNote();
-    anchor = undefined;
+    anchors = [];
     placing = false;
     const next = stepHistory(workspace.document, direction);
     if (!next.lines.some(line => line.id === selected)) selected = undefined;
@@ -235,7 +228,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
       } else if (frame !== currentFrame) {
         input.cancel();
         tools.closeNote();
-        anchor = undefined;
+        anchors = [];
         placing = false;
       }
       currentFrame = frame;

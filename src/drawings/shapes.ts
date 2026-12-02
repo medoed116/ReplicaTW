@@ -1,6 +1,9 @@
 import { distance, distanceToLine, hitRadius } from './geometry';
 import type { createProjection, Pixel } from './geometry';
 import type { Drawing } from './model';
+import { measurement } from './measurements';
+import type { Overlay } from './measurements';
+import { validAnchors } from './placement';
 
 export type Transform = NonNullable<ReturnType<ReturnType<typeof createProjection>['transform']>>;
 
@@ -16,6 +19,7 @@ interface Shape {
   anchors: Pixel[];
   path: readonly Pixel[];
   note?: Note;
+  overlay?: Overlay;
 }
 
 export interface DrawingTarget {
@@ -77,6 +81,13 @@ export function projectShape(drawing: Drawing, transform: Transform): Shape | un
   const { width, height } = transform.size;
   const base = { drawing, anchors: points };
   switch (drawing.type) {
+    case 'fib-retracement':
+    case 'fib-extension':
+    case 'channel':
+    case 'ruler':
+    case 'long-position':
+    case 'short-position':
+      return { ...base, path: [], overlay: measurement(drawing, points, transform) };
     case 'horizontal-line':
       return { ...base, path: [{ x: 0, y: start.y }, { x: width, y: start.y }] };
     case 'vertical-line':
@@ -110,7 +121,18 @@ function hitsShape(point: Pixel, shape: Shape): boolean {
     if (point.x >= Math.min(a.x, b.x) && point.x <= Math.max(a.x, b.x)
       && point.y >= Math.min(a.y, b.y) && point.y <= Math.max(a.y, b.y)) return true;
   }
-  return path.some((end, index) => index > 0 && distanceToLine(point, path[index - 1], end) <= hitRadius);
+  const strokes = shape.overlay?.strokes ?? [path];
+  if (strokes.some(stroke => stroke.some((end, index) =>
+    index > 0 && distanceToLine(point, stroke[index - 1], end) <= hitRadius))) return true;
+  return shape.overlay?.fills.some(({ corners }) => {
+    let inside = false;
+    for (let i = 0, j = corners.length - 1; i < corners.length; j = i++) {
+      const a = corners[i], b = corners[j];
+      if ((a.y > point.y) !== (b.y > point.y)
+        && point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+    }
+    return inside;
+  }) ?? false;
 }
 
 export function pickShape(
@@ -138,17 +160,18 @@ export function pickShape(
 }
 
 export function translateDrawing(
-  { shape, handle }: DrawingTarget, transform: Transform, dx: number, dy: number,
+  { shape, handle }: DrawingTarget, transform: Transform, dx: number, dy: number, magnet = false,
 ): Drawing {
   const { drawing, anchors } = shape;
   const points = drawing.points.map((point, index) => {
     if (handle !== undefined && handle !== index) return point;
     const anchor = anchors[index];
-    const moved = transform.unproject({ x: anchor.x + dx, y: anchor.y + dy });
+    const moved = transform.unproject({ x: anchor.x + dx, y: anchor.y + dy }, magnet && handle !== undefined);
     if (!moved) return point;
     if (drawing.type === 'horizontal-line') return { time: point.time, price: moved.price };
     if (drawing.type === 'vertical-line') return { time: moved.time, price: point.price };
     return moved;
   });
+  if (handle !== undefined && !validAnchors(drawing.type, points, transform)) return drawing;
   return { ...drawing, points };
 }
