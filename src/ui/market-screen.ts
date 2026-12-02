@@ -91,6 +91,8 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     $('market-volume').hidden = true;
     marketQuote.hidden = true;
     localChart.hidden = true;
+    $<HTMLButtonElement>('indicators-toggle').disabled = true;
+    $('indicators-toggle').title = 'Индикаторы доступны на графике приложения';
     chart.disableDrawings();
     velocityChart.hidden = false;
     setStatus('');
@@ -134,6 +136,8 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       velocityChart.hidden = true;
       velocityChart.replaceChildren();
       localChart.hidden = false;
+      $<HTMLButtonElement>('indicators-toggle').disabled = false;
+      $('indicators-toggle').title = '';
       marketQuote.hidden = false;
       $('market-volume').hidden = false;
     }
