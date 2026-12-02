@@ -171,6 +171,18 @@
   white-space: normal;
 }
 
+@media (max-width: 23rem) {
+  .board-footer .build time {
+    display: block;
+    max-width: 8ch;
+    white-space: normal;
+  }
+
+  .board-footer .build > [aria-hidden] {
+    display: none;
+  }
+}
+
 @media (min-width: 48rem) {
   .market-header {
     gap: 18px;
