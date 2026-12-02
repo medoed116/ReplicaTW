@@ -3,6 +3,7 @@ import type { Logical, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { mountDrawingEngine } from '../drawings/engine';
+import { mountIndicators } from './indicators';
 import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
 
 const green = '#36c8a5';
@@ -56,6 +57,7 @@ export function mountChart(container: HTMLElement) {
   }, 1);
   chart.panes()[0].setStretchFactor(4);
   chart.panes()[1].setStretchFactor(1);
+  const indicators = mountIndicators(chart, candles);
   const drawings = mountDrawingEngine(container, chart, candles);
 
   return {
@@ -72,6 +74,7 @@ export function mountChart(container: HTMLElement) {
         scale.setVisibleLogicalRange({ from: Math.max(0, data.length - 65) as Logical, to: (data.length + 2) as Logical });
       }
       drawings.setMarket(data, timeframe, ticker);
+      indicators.setData(data);
     },
     updateTail(previous: MoexCandle[], data: MoexCandle[], start: number): void {
       const scale = chart.timeScale();
@@ -95,6 +98,7 @@ export function mountChart(container: HTMLElement) {
         scale.setVisibleLogicalRange({ from: (range.from + shift) as Logical, to: (range.to + shift) as Logical });
       }
       drawings.updateData(data);
+      indicators.setData(data);
     },
     disableDrawings(): void { drawings.setMarket([]); },
     onNearStart(load: () => void): void {

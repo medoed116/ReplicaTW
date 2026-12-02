@@ -258,3 +258,8 @@
     padding-block: 2px;
   }
 }
+
+.indicator-list { padding: 16px; display: grid; gap: 16px; }
+.indicator-list label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.indicator-list input[type="number"] { width: 72px; padding: 8px; color: inherit; background: #101721; border: 1px solid #34445b; border-radius: 6px; }
+.indicator-note { padding: 0 16px 16px; color: #9caac0; font-size: 14px; }
