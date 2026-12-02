@@ -130,8 +130,8 @@ function boardPath(market: 'shares' | 'forts'): string {
   return market === 'shares' ? 'stock/markets/shares/boards/TQBR' : 'futures/markets/forts/boards/RFUD';
 }
 
-export async function getMarketClosed(ticker: string, market: 'shares' | 'forts'): Promise<boolean | undefined> {
-  const url = new URL(`${baseUrl}/engines/${boardPath(market)}/securities/${encodeURIComponent(ticker)}.json`);
+export async function getMarketClosed(ticker: string): Promise<boolean | undefined> {
+  const url = new URL(`${baseUrl}/engines/${boardPath('shares')}/securities/${encodeURIComponent(ticker)}.json`);
   url.search = new URLSearchParams({
     'iss.meta': 'off', 'iss.only': 'marketdata', 'marketdata.columns': 'TRADINGSTATUS',
   }).toString();

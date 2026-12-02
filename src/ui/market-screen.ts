@@ -7,6 +7,7 @@ import type { EmbeddedInstrument, Instrument, Timeframe } from '../data/instrume
 import { combineCandles, firstChangedCandle, loadMarketPage } from '../data/market';
 import type { MarketPage } from '../data/market';
 import { createMarketPoller } from '../data/market-polling';
+import { moexClosure } from '../data/market-session';
 import { readHistory, readPreferences, saveHistory, savePreferences } from '../data/market-storage';
 import type { CachedHistory } from '../data/market-storage';
 import { moscowTimeZone } from '../data/moscow-time';
@@ -114,8 +115,13 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     updated.title = archived ? 'Время последней свечи' : 'Время снимка GitHub Pages';
     delayBadge.hidden = archived;
     delayBadge.title = 'Задержка источника MOEX. История публикуется отдельными снимками.';
-    closedBadge.hidden = archived || history.closed !== true;
-    closedBadge.title = 'Статус торгов на момент снимка';
+    updateSession(selection, history);
+  }
+
+  function updateSession(selection: Selection, history: CachedHistory): void {
+    const closure = selection.instrument.ticker === 'XAGUSD' ? undefined : moexClosure(history.updatedAt, history.closed);
+    closedBadge.hidden = !closure;
+    closedBadge.title = closure === 'hours' ? 'По московскому расписанию торгов' : 'Статус торгов на момент снимка';
   }
 
   function show(selection: Selection, history: CachedHistory): void {
@@ -213,6 +219,9 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
           if (recovering || status.textContent?.startsWith(refreshError)) setStatus('');
         } finally {
           selection.loading = false;
+          if (requested === selection && displayed === selection && selection.history) {
+            updateSession(selection, selection.history);
+          }
         }
       });
     }

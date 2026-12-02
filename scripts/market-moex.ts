@@ -1,4 +1,4 @@
-import { fetchTable, getCandles, getMarketClosed } from '../src/data/moex';
+import { fetchTable, getCandles } from '../src/data/moex';
 import type { MoexCandle, MoexInterval } from '../src/data/moex';
 import { getMoscowDate } from '../src/data/moscow-time';
 import type { PublishedInstrument } from '../src/data/instruments';
@@ -77,16 +77,4 @@ export async function loadMoexHistory(
     next = shiftDate(end, 1);
   }
   return candles;
-}
-
-export function loadMoexSession(
-  instrument: PublishedInstrument, contracts: Contract[], date: string,
-): Promise<boolean | undefined> | undefined {
-  const code = 'series' in instrument ? contracts.find(contract => contract.first <= date && contract.last >= date)?.code
-    : instrument.contract;
-  if (!code) return undefined;
-  return getMarketClosed(code, instrument.ticker === 'SBER' ? 'shares' : 'forts').catch(error => {
-    console.warn(`${instrument.ticker}: статус торгов недоступен (${error})`);
-    return undefined;
-  });
 }

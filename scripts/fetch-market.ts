@@ -3,9 +3,10 @@ import { aggregateCandles } from '../src/data/aggregate';
 import { instruments, timeframes } from '../src/data/instruments';
 import type { PublishedInstrument, Timeframe } from '../src/data/instruments';
 import { getMoscowDate, moscowTimeToUnixSeconds } from '../src/data/moscow-time';
+import { getMarketClosed } from '../src/data/moex';
 import type { MoexCandle } from '../src/data/moex';
 import { loadSilverSample } from './market-silver';
-import { findContracts, loadMoexHistory, loadMoexSession, shiftDate } from './market-moex';
+import { findContracts, loadMoexHistory, shiftDate } from './market-moex';
 
 const output = 'dist/data/market';
 const pageSize = 500;
@@ -46,7 +47,12 @@ async function collect(instrument: PublishedInstrument): Promise<{ history: Hist
     }
   } else {
     const contracts = await findContracts(instrument);
-    closed = loadMoexSession(instrument, contracts, till);
+    if (instrument.ticker === 'SBER') {
+      closed = getMarketClosed(instrument.contract).catch(error => {
+        console.warn(`${instrument.ticker}: статус торгов недоступен (${error})`);
+        return undefined;
+      });
+    }
     for (const frame of ['1m', '10m', '1h', 'D'] as const) {
       const interval = frame === 'D' ? '1D' : frame;
       await read(frame, () => loadMoexHistory(instrument, contracts, interval, shiftDate(till, -lookback[frame]), till));
@@ -90,7 +96,7 @@ async function publish(instrument: PublishedInstrument): Promise<boolean> {
     await writeFile(`${dir}/tail.json`, JSON.stringify({ ...snapshot, candles: candles.slice(-16) }));
   }
   console.log(`${instrument.ticker}: опубликованы интервалы ${available.join(', ')}`);
-  if (instrument.ticker !== 'XAGUSD') {
+  if (instrument.ticker === 'SBER') {
     console.log(`${instrument.ticker}: статус MOEX — ${closed === undefined ? 'неизвестен' : closed ? 'закрыто' : 'открыто'}`);
   }
   if (instrument.ticker === 'XAGUSD' && available.length) {
