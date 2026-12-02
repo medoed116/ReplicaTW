@@ -3,15 +3,16 @@ import { getMoscowDate, moscowTimeToUnixSeconds } from './moscow-time';
 import type { Timeframe } from './instruments';
 
 const secondsPerDay = 86400;
+type AggregationFrame = Exclude<Timeframe, '1m'>;
+const intradaySeconds: Partial<Record<AggregationFrame, number>> = {
+  '10m': 600, '15m': 900, '1h': 3600, '3h': 10800, '4h': 14400,
+};
 
-function bucket(time: number, frame: '10m' | '1h' | '4h' | 'D' | 'W' | 'M'): number {
-  if (frame === '10m') return Math.floor(time / 600) * 600;
-  if (frame === '1h') return Math.floor(time / 3600) * 3600;
-
-  // Четырёхчасовая история охватывает только период с действующим смещением МСК +03:00.
-  if (frame === '4h') {
+function bucket(time: number, frame: AggregationFrame): number {
+  const duration = intradaySeconds[frame];
+  if (duration) {
+    // Внутридневные интервалы начинаются от полуночи в действующей зоне МСК +03:00.
     const offset = 3 * 3600;
-    const duration = 4 * 3600;
     return Math.floor((time + offset) / duration) * duration - offset;
   }
 
@@ -22,7 +23,7 @@ function bucket(time: number, frame: '10m' | '1h' | '4h' | 'D' | 'W' | 'M'): num
   return moscowTimeToUnixSeconds(date.toISOString().slice(0, 10) + ' 00:00:00');
 }
 
-export function aggregateCandles(candles: readonly MoexCandle[], frame: Extract<Timeframe, '10m' | '1h' | '4h' | 'D' | 'W' | 'M'>): MoexCandle[] {
+export function aggregateCandles(candles: readonly MoexCandle[], frame: AggregationFrame): MoexCandle[] {
   const result: MoexCandle[] = [];
 
   for (const candle of candles) {

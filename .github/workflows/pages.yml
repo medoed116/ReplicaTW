@@ -34,6 +34,8 @@ jobs:
         run: bun scripts/fetch-market.ts
         env:
           NODE_EXTRA_CA_CERTS: scripts/certificates/russian-trusted-root.crt
+      - name: Сверить свечи 15m и 3h с исходной историей
+        run: bun scripts/verify-market-frames.ts
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

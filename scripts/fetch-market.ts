@@ -2,7 +2,7 @@ import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { aggregateCandles } from '../src/data/aggregate';
 import { instruments, timeframes } from '../src/data/instruments';
 import type { PublishedInstrument, Timeframe } from '../src/data/instruments';
-import { getMoscowDate } from '../src/data/moscow-time';
+import { getMoscowDate, moscowTimeToUnixSeconds } from '../src/data/moscow-time';
 import type { MoexCandle } from '../src/data/moex';
 import { loadSilverSample } from './market-silver';
 import { findContracts, loadMoexHistory, shiftDate } from './market-moex';
@@ -15,7 +15,7 @@ const updatedAt = now.toISOString();
 type History = Partial<Record<Timeframe, MoexCandle[]>>;
 type BaseTimeframe = '1m' | '10m' | '1h' | 'D';
 
-const lookback: Record<BaseTimeframe, number> = { '1m': 10, '10m': 38, '1h': 240, D: 1830 };
+const lookback: Record<BaseTimeframe, number> = { '1m': 28, '10m': 38, '1h': 240, D: 1830 };
 
 async function collect(instrument: PublishedInstrument): Promise<History> {
   const data: History = {};
@@ -36,7 +36,9 @@ async function collect(instrument: PublishedInstrument): Promise<History> {
     const last = minutes?.at(-1);
     if (minutes && last) {
       const since = (days: number) => last.time - days * 86400;
-      data['1m'] = minutes.filter(candle => candle.time >= since(lookback['1m']));
+      const firstDate = shiftDate(getMoscowDate(new Date(last.time * 1000)), -lookback['1m']);
+      const firstMinute = moscowTimeToUnixSeconds(firstDate + ' 00:00:00');
+      data['1m'] = minutes.filter(candle => candle.time >= firstMinute);
       data['10m'] = aggregateCandles(minutes.filter(candle => candle.time >= since(lookback['10m'])), '10m');
       data['1h'] = aggregateCandles(minutes, '1h');
       data.D = aggregateCandles(minutes, 'D');
@@ -49,7 +51,11 @@ async function collect(instrument: PublishedInstrument): Promise<History> {
     }
   }
 
-  if (data['1h']) data['4h'] = aggregateCandles(data['1h'], '4h');
+  if (data['1m']) data['15m'] = aggregateCandles(data['1m'], '15m');
+  if (data['1h']) {
+    data['3h'] = aggregateCandles(data['1h'], '3h');
+    data['4h'] = aggregateCandles(data['1h'], '4h');
+  }
   if (data.D) {
     data.W = aggregateCandles(data.D, 'W');
     data.M = aggregateCandles(data.D, 'M');

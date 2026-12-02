@@ -3,7 +3,9 @@ import { moscowTimeZone } from '../data/moscow-time';
 
 export type WidgetTimeframe = Exclude<Timeframe, '10m'>;
 
-const intervals: Record<WidgetTimeframe, string> = { '1m': '1', '1h': '60', '4h': '240', D: 'D', W: 'W', M: 'M' };
+const intervals: Record<WidgetTimeframe, string> = {
+  '1m': '1', '15m': '15', '1h': '60', '3h': '180', '4h': '240', D: 'D', W: 'W', M: 'M',
+};
 
 export function supportsWidgetFrame(frame: string | undefined): frame is WidgetTimeframe {
   return frame !== undefined && Object.hasOwn(intervals, frame);
