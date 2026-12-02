@@ -3,9 +3,10 @@ import type { Instrument, Timeframe } from '../data/instruments';
 import { readDrawings, saveDrawings } from '../storage/drawings';
 import { createProjection } from './geometry';
 import { installDrawingInput } from './input';
-import { defaultStyle, editDocument, emptyDocument, stepHistory } from './model';
-import type { DrawingDocument, DrawingPoint, LineStyle, TrendLine } from './model';
+import { createDrawing, editDocument, emptyDocument, stepHistory } from './model';
+import type { Drawing, DrawingDocument, DrawingPoint, DrawingTool, LineStyle } from './model';
 import { createDrawingPrimitive } from './primitive';
+import { projectShape, translateDrawing } from './shapes';
 import { installDrawingTools } from './tools';
 
 type Ticker = Instrument['ticker'];
@@ -18,6 +19,16 @@ interface Workspace {
   saveFailed?: boolean;
 }
 
+const firstHint: Record<DrawingTool, string> = {
+  'trend-line': 'Коснитесь начала линии',
+  'horizontal-line': 'Коснитесь нужного уровня цены',
+  'vertical-line': 'Коснитесь нужного момента',
+  ray: 'Коснитесь начала луча',
+  rectangle: 'Коснитесь первого угла',
+  'text-note': 'Коснитесь места для заметки',
+  brush: 'Проведите пальцем по графику',
+};
+
 export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
   const workspaces = new Map<Ticker, Workspace>();
   const projection = createProjection(chart, series);
@@ -25,17 +36,19 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
   let currentFrame: Timeframe | undefined;
   let selected: string | undefined;
   let anchor: DrawingPoint | undefined;
-  let draft: TrendLine | undefined;
+  let draft: Drawing | undefined;
+  let tool: DrawingTool = 'trend-line';
+  let placing = false;
   let enabled = false;
 
   const drawing = createDrawingPrimitive(projection, () => {
     const lines = workspace?.document.lines ?? [];
-    const preview = draft;
-    return { lines: preview ? lines.map(line => line.id === preview.id ? preview : line) : lines, selected, anchor };
+    if (!draft) return { lines, selected, anchor };
+    return { lines: [...lines.filter(line => line.id !== draft?.id), draft], selected, anchor };
   });
   series.attachPrimitive(drawing.primitive);
 
-  function activeLine(): TrendLine | undefined {
+  function activeLine(): Drawing | undefined {
     return workspace?.document.lines.find(line => line.id === selected);
   }
 
@@ -43,6 +56,21 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     toggle() { setMode(!enabled); },
     undo() { history('undo'); },
     redo() { history('redo'); },
+    choose(value) {
+      input.cancel();
+      tool = value;
+      anchor = undefined;
+      selected = undefined;
+      placing = true;
+      render();
+    },
+    editNote() {
+      const note = activeLine();
+      if (note?.type !== 'text-note' || note.locked) return;
+      tools.note(note.text, text => {
+        if (text !== note.text && activeLine() === note) replace({ ...note, text });
+      });
+    },
     remove() {
       const line = activeLine();
       if (!workspace || !line || line.locked) return;
@@ -53,16 +81,9 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
       const line = activeLine();
       if (!workspace || !line) return;
       const transform = projection.transform();
-      const segment = transform?.line(line)?.segment;
-      const copyPoint = (index: 0 | 1) => {
-        const point = segment?.[index];
-        return (point && transform?.unproject({ x: point.x + 18, y: point.y + 18 })) ?? line.points[index];
-      };
-      const copy: TrendLine = {
-        ...line, id: crypto.randomUUID(), locked: false, points: [copyPoint(0), copyPoint(1)],
-      };
-      selected = copy.id;
-      commit([...workspace.document.lines, copy]);
+      const shape = transform && projectShape(line, transform);
+      const copy = shape && transform ? translateDrawing({ shape }, transform, 18, 18) : line;
+      add({ ...copy, id: crypto.randomUUID(), locked: false });
     },
     lock() {
       const line = activeLine();
@@ -79,6 +100,8 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
 
   const input = installDrawingInput(element, chart, projection, {
     active: () => enabled,
+    tool: () => tool,
+    canSelect: () => !placing && !anchor,
     lines: () => workspace?.document.lines ?? [],
     selected: () => selected,
     select(id) {
@@ -87,7 +110,18 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
       render();
     },
     tap(point) {
-      if (!workspace?.ready) return;
+      if (!workspace?.ready || tool === 'brush') return;
+      if (tool === 'text-note') {
+        const origin = workspace;
+        tools.note('', text => {
+          if (workspace === origin && enabled) add(createDrawing('text-note', [point], text));
+        });
+        return;
+      }
+      if (tool === 'horizontal-line' || tool === 'vertical-line') {
+        add(createDrawing(tool, [point]));
+        return;
+      }
       if (!anchor) {
         selected = undefined;
         anchor = point;
@@ -95,27 +129,28 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
         return;
       }
       if (point.time === anchor.time && point.price === anchor.price) return;
-      const line: TrendLine = {
-        id: crypto.randomUUID(), type: 'trend-line', points: [anchor, point], style: defaultStyle, locked: false,
-      };
-      anchor = undefined;
-      selected = line.id;
-      commit([...workspace.document.lines, line]);
+      if (tool === 'rectangle' && (point.time === anchor.time || point.price === anchor.price)) return;
+      add(createDrawing(tool, [anchor, point]));
     },
     preview(line) {
       draft = line;
       drawing.redraw();
     },
-    move: replace,
+    finish(line) {
+      if (workspace?.document.lines.some(value => value.id === line.id)) replace(line);
+      else add(line);
+    },
   });
 
   function render(): void {
     const line = activeLine();
-    const hint = workspace?.saveFailed ? 'Рисунок в памяти. Сохранение недоступно.' : anchor ? 'Коснитесь конца линии'
-      : line?.locked ? 'Линия заблокирована' : line ? 'Перетащите линию или её ручку'
-        : workspace?.document.lines.length ? 'Коснитесь линии или поставьте точку' : 'Коснитесь начала линии';
+    let hint = firstHint[tool];
+    if (line) hint = line.locked ? 'Рисунок заблокирован' : 'Перетащите рисунок';
+    if (anchor) hint = tool === 'rectangle' ? 'Коснитесь противоположного угла'
+      : tool === 'ray' ? 'Укажите направление луча' : 'Коснитесь конца линии';
+    if (workspace?.saveFailed) hint = 'Рисунок в памяти. Сохранение недоступно.';
     tools.render({
-      available: !!workspace?.ready, enabled, selected: line, hint,
+      available: !!workspace?.ready, enabled, selected: line, hint, tool,
       undo: !!workspace?.document.undo.length, redo: !!workspace?.document.redo.length,
     });
     drawing.redraw();
@@ -126,8 +161,10 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     enabled = value;
     if (!enabled) {
       input.cancel();
+      tools.closeNote();
       anchor = undefined;
       selected = undefined;
+      placing = false;
     }
     element.classList.toggle('is-drawing', enabled);
     chart.applyOptions({ handleScroll: { horzTouchDrag: !enabled, pressedMouseMove: !enabled } });
@@ -146,18 +183,28 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     });
   }
 
-  function commit(lines: readonly TrendLine[]): void {
+  function commit(lines: readonly Drawing[]): void {
     if (workspace?.ready) save(editDocument(workspace.document, lines));
   }
 
-  function replace(line: TrendLine): void {
+  function add(line: Drawing): void {
+    if (!workspace?.ready) return;
+    anchor = undefined;
+    placing = false;
+    selected = line.id;
+    commit([...workspace.document.lines, line]);
+  }
+
+  function replace(line: Drawing): void {
     if (workspace) commit(workspace.document.lines.map(value => value.id === line.id ? line : value));
   }
 
   function history(direction: 'undo' | 'redo'): void {
     if (!workspace?.ready) return;
     input.cancel();
+    tools.closeNote();
     anchor = undefined;
+    placing = false;
     const next = stepHistory(workspace.document, direction);
     if (!next.lines.some(line => line.id === selected)) selected = undefined;
     if (next !== workspace.document) save(next);
@@ -187,7 +234,9 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
         setMode(false);
       } else if (frame !== currentFrame) {
         input.cancel();
+        tools.closeNote();
         anchor = undefined;
+        placing = false;
       }
       currentFrame = frame;
       render();

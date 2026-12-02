@@ -1,6 +1,7 @@
 import type { IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive } from 'lightweight-charts';
 import type { createProjection, Pixel } from './geometry';
-import type { DrawingPoint, TrendLine } from './model';
+import type { Drawing, DrawingPoint } from './model';
+import { noteFont, noteLineHeight, notePadding, projectShape, shapeHandles } from './shapes';
 
 function handle(context: CanvasRenderingContext2D, point: Pixel, color: string): void {
   context.beginPath();
@@ -13,7 +14,7 @@ function handle(context: CanvasRenderingContext2D, point: Pixel, color: string):
 }
 
 interface DrawingScene {
-  lines: readonly TrendLine[];
+  lines: readonly Drawing[];
   selected?: string;
   anchor?: DrawingPoint;
 }
@@ -30,21 +31,51 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
       target.useMediaCoordinateSpace(({ context }) => {
         context.lineCap = 'round';
         for (const line of [...lines.filter(line => line !== selectedLine), ...(selectedLine ? [selectedLine] : [])]) {
-          const projected = transform.line(line);
+          const projected = projectShape(line, transform);
           if (!projected) continue;
-          const [a, b] = projected.segment;
+          const { note, path } = projected;
           const { color, width, dash } = line.style;
-          context.beginPath();
           context.strokeStyle = color;
           context.lineWidth = width;
           context.setLineDash(dash === 'dashed' ? [width * 4, width * 3] : dash === 'dotted' ? [1, width * 3] : []);
-          context.moveTo(a.x, a.y);
-          context.lineTo(b.x, b.y);
-          context.stroke();
+          if (note) {
+            const { x, y } = note.origin;
+            context.fillStyle = '#151e2b';
+            context.fillRect(x, y, note.width, note.height);
+            context.strokeRect(x, y, note.width, note.height);
+            context.fillStyle = '#edf2fa';
+            context.font = noteFont;
+            context.textBaseline = 'top';
+            note.rows.forEach((row, index) => {
+              context.fillText(row, x + notePadding, y + notePadding + index * noteLineHeight);
+            });
+          } else if (path.length > 1) {
+            context.beginPath();
+            context.moveTo(path[0].x, path[0].y);
+            const corners = line.type === 'rectangle' ? path.slice(1, -1) : path.slice(1);
+            for (const point of corners) context.lineTo(point.x, point.y);
+            if (line.type === 'rectangle') {
+              context.closePath();
+              context.save();
+              context.globalAlpha = 0.12;
+              context.fillStyle = color;
+              context.fill();
+              context.restore();
+            }
+            if (line.type === 'brush' && line === selectedLine) {
+              context.save();
+              context.globalAlpha = 0.5;
+              context.strokeStyle = line.locked ? '#9caac0' : '#60dfbf';
+              context.lineWidth = width + 4;
+              context.setLineDash([]);
+              context.stroke();
+              context.restore();
+            }
+            context.stroke();
+          }
           if (line === selectedLine) {
             context.setLineDash([]);
-            handle(context, a, line.locked ? '#9caac0' : color);
-            handle(context, b, line.locked ? '#9caac0' : color);
+            for (const point of shapeHandles(projected)) handle(context, point, line.locked ? '#9caac0' : color);
           }
         }
         const marker = anchor && transform.point(anchor);
