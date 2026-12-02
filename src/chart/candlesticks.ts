@@ -1,7 +1,8 @@
 import { CandlestickSeries, ColorType, HistogramSeries, createChart } from 'lightweight-charts';
 import type { Logical, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
-import type { Timeframe } from '../data/instruments';
+import type { Instrument, Timeframe } from '../data/instruments';
+import { mountDrawingEngine } from '../drawings/engine';
 import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
 
 const green = '#36c8a5';
@@ -55,9 +56,10 @@ export function mountChart(container: HTMLElement) {
   }, 1);
   chart.panes()[0].setStretchFactor(4);
   chart.panes()[1].setStretchFactor(1);
+  const drawings = mountDrawingEngine(container, chart, candles);
 
   return {
-    show(data: MoexCandle[], timeframe: Timeframe, prepend: number | null): void {
+    show(data: MoexCandle[], timeframe: Timeframe, prepend: number | null, ticker?: Instrument['ticker']): void {
       const scale = chart.timeScale();
       const range = prepend === null ? null : scale.getVisibleLogicalRange();
       scale.applyOptions({ timeVisible: timeframe !== 'D' && timeframe !== 'W' && timeframe !== 'M' });
@@ -69,6 +71,7 @@ export function mountChart(container: HTMLElement) {
       } else {
         scale.setVisibleLogicalRange({ from: Math.max(0, data.length - 65) as Logical, to: (data.length + 2) as Logical });
       }
+      drawings.setMarket(data, timeframe, ticker);
     },
     updateTail(previous: MoexCandle[], data: MoexCandle[], start: number): void {
       const scale = chart.timeScale();
@@ -91,7 +94,9 @@ export function mountChart(container: HTMLElement) {
           Math.max(0, data.findIndex(candle => candle.time === previous[anchor].time) - anchor);
         scale.setVisibleLogicalRange({ from: (range.from + shift) as Logical, to: (range.to + shift) as Logical });
       }
+      drawings.updateData(data);
     },
+    disableDrawings(): void { drawings.setMarket([]); },
     onNearStart(load: () => void): void {
       chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
         if (range && range.from < 50) load();

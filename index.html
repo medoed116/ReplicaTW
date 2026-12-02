@@ -32,9 +32,22 @@
           <span id="market-volume">Объём</span>
         </header>
         <p class="market-status" id="market-status" role="status" hidden></p>
-        <div class="chart" id="chart" role="region" aria-label="Свечной график с объёмом"></div>
+        <div class="chart drawing-area" id="chart-area">
+          <div id="chart" role="region" aria-label="Свечной график с объёмом"></div>
+          <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
+            <p id="drawing-hint" role="status"></p>
+            <button type="button" id="drawing-undo" aria-label="Отменить" title="Отменить">↶</button>
+            <button type="button" id="drawing-redo" aria-label="Повторить" title="Повторить">↷</button>
+            <button type="button" id="drawing-menu" aria-haspopup="dialog" aria-controls="drawing-style">Линия</button>
+          </div>
+        </div>
         <div class="chart velocity-chart" id="velocity-chart" role="region" aria-label="График Brent от Velocity Trade" hidden></div>
-        <div id="timeframes" class="timeframes" role="group" aria-label="Таймфрейм"></div>
+        <div class="chart-navigation">
+          <button class="drawing-toggle" id="drawing-toggle" type="button" aria-label="Режим рисования" aria-pressed="false" disabled>
+            Рисование
+          </button>
+          <div id="timeframes" class="timeframes" role="group" aria-label="Таймфрейм"></div>
+        </div>
         <footer class="board-footer">
           <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">Проверить MOEX</button>
           <small class="attribution">
@@ -52,6 +65,32 @@
         <ul class="moex-check-candles" id="moex-check-candles"></ul>
       </section>
     </div>
+    <dialog class="drawing-style" id="drawing-style" aria-labelledby="drawing-style-title">
+      <header class="debug-heading">
+        <h2 id="drawing-style-title">Трендовая линия</h2>
+        <button class="debug-close" id="drawing-close" type="button" aria-label="Закрыть настройки линии">×</button>
+      </header>
+      <div class="drawing-style-fields">
+        <label>Цвет<input id="drawing-color" type="color" value="#f8bc62" aria-label="Цвет линии"></label>
+        <label>Толщина<select id="drawing-width" aria-label="Толщина линии">
+          <option value="1">1 px</option>
+          <option value="2" selected>2 px</option>
+          <option value="3">3 px</option>
+          <option value="4">4 px</option>
+          <option value="5">5 px</option>
+        </select></label>
+        <label>Пунктир<select id="drawing-dash" aria-label="Начертание линии">
+          <option value="solid">Сплошная</option>
+          <option value="dashed">Штрихи</option>
+          <option value="dotted">Точки</option>
+        </select></label>
+      </div>
+      <div class="drawing-style-actions">
+        <button id="drawing-lock" type="button" aria-pressed="false">Заблокировать</button>
+        <button id="drawing-duplicate" type="button">Дублировать</button>
+        <button id="drawing-delete" type="button">Удалить</button>
+      </div>
+    </dialog>
     <dialog class="ticker-search" id="ticker-search" aria-labelledby="ticker-search-title">
       <header class="debug-heading">
         <h2 id="ticker-search-title">Инструменты</h2>
