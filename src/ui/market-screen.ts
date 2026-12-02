@@ -1,0 +1,186 @@
+import { demoCandles } from '../data/demo';
+import { findInstrument, timeframes } from '../data/instruments';
+import type { Instrument, Timeframe } from '../data/instruments';
+import { combineCandles, loadMarketPage } from '../data/market';
+import { readHistory, readPreferences, saveHistory, savePreferences } from '../data/market-storage';
+import type { CachedHistory } from '../data/market-storage';
+import { moscowTimeZone } from '../data/moscow-time';
+import type { mountChart } from '../chart/candlesticks';
+import { describeError } from './network-log';
+import { installTickerSearch } from './ticker-search';
+
+const price = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
+const delta = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4, signDisplay: 'exceptZero' });
+const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+const clock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, dateStyle: 'short', timeStyle: 'short' });
+
+interface Selection {
+  instrument: Instrument;
+  frame: Timeframe;
+  key: string;
+  history?: CachedHistory;
+  loading: boolean;
+}
+
+export function installMarketScreen(chart: ReturnType<typeof mountChart>): void {
+  const preferences = readPreferences();
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
+  const frames = $<HTMLDivElement>('timeframes');
+  const status = $<HTMLParagraphElement>('market-status');
+  const quote = $('market-price');
+  const change = $('market-change');
+  const updated = $<HTMLTimeElement>('market-updated');
+  let requested: Selection | undefined;
+  let displayed: Selection | undefined;
+
+  function setStatus(message: string): void {
+    status.textContent = message;
+    status.hidden = !message;
+  }
+
+  function setHeading(instrument: Instrument): void {
+    $('current-ticker').textContent = instrument.ticker;
+    $('instrument-name').textContent = instrument.name;
+    const source = $('market-source');
+    source.textContent = instrument.source;
+    if ('attribution' in instrument) {
+      const link = document.createElement('a');
+      link.href = instrument.attribution;
+      link.textContent = instrument.source;
+      source.replaceChildren(link);
+    }
+    $('market-volume').textContent = instrument.ticker === 'XAGUSD' ? 'Тиковый объём' : 'Объём';
+  }
+
+  function show(selection: Selection, history: CachedHistory): void {
+    const previousFirst = displayed === selection ? selection.history?.candles[0]?.time : undefined;
+    const position = previousFirst === undefined ? -1 : history.candles.findIndex(candle => candle.time === previousFirst);
+    selection.history = history;
+    displayed = selection;
+
+    chart.show(history.candles, selection.frame, position >= 0 ? position : null);
+    setHeading(selection.instrument);
+    const last = history.candles.at(-1)!.close;
+    const previous = history.candles.at(-2)?.close;
+    quote.textContent = price.format(last);
+    change.className = previous === undefined ? '' : last > previous ? 'up' : last < previous ? 'down' : '';
+    change.textContent = previous === undefined ? '—' : delta.format(last - previous);
+    if (previous) change.textContent += ` (${percent.format((last - previous) / previous)})`;
+    change.title = `Изменение к закрытию предыдущей свечи · ${selection.frame}`;
+    const archived = selection.instrument.ticker === 'XAGUSD';
+    const date = archived
+      ? new Date(history.candles.at(-1)!.time * 1000)
+      : new Date(history.updatedAt);
+    updated.dateTime = date.toISOString();
+    updated.textContent = `${clock.format(date)} МСК`;
+    updated.title = archived ? 'Время последней свечи' : 'Время обновления данных';
+    for (const button of frames.querySelectorAll('button')) {
+      const active = button.dataset.frame === selection.frame;
+      button.setAttribute('aria-pressed', String(active));
+      if (active) {
+        if (button.offsetLeft < frames.scrollLeft) frames.scrollLeft = button.offsetLeft;
+        const right = button.offsetLeft + button.offsetWidth;
+        if (right > frames.scrollLeft + frames.clientWidth) frames.scrollLeft = right - frames.clientWidth;
+      }
+    }
+  }
+
+  async function refresh(selection: Selection): Promise<void> {
+    const first = await loadMarketPage(selection.instrument, selection.frame, 0);
+    if (requested !== selection) return;
+    const current = selection.history;
+    if (current?.updatedAt === first.updatedAt) return;
+
+    const candles = current && current.candles.at(-1)!.time >= first.candles[0].time
+      ? combineCandles(current.candles.filter(candle => candle.time < first.candles[0].time), first.candles)
+      : first.candles;
+    const history = { ...first, candles, nextPage: 1 };
+    show(selection, history);
+    void saveHistory(selection.key, history);
+  }
+
+  async function select(instrument: Instrument, frame: Timeframe): Promise<void> {
+    const key = `${instrument.ticker}/${frame}`;
+    if (requested?.key === key && requested.loading) return;
+    if (requested?.key === key && displayed === requested && status.hidden) return;
+
+    preferences.ticker = instrument.ticker;
+    preferences.timeframe = frame;
+    savePreferences(preferences);
+    const selection: Selection = { instrument, frame, key, loading: true };
+    requested = selection;
+    if (!displayed) setHeading(instrument);
+    setStatus(`Загрузка ${instrument.ticker} · ${frame}…`);
+
+    try {
+      const cached = await readHistory(key);
+      if (requested !== selection) return;
+      if (cached?.candles.length) {
+        show(selection, cached);
+        setStatus('');
+      }
+      await refresh(selection);
+      if (requested === selection) setStatus('');
+    } catch (error) {
+      if (requested !== selection) return;
+      if (!displayed) {
+        chart.show(demoCandles.map(candle => ({ ...candle, volume: 0 })), 'D', null);
+        $('market-source').textContent = 'Демо-данные · МСК';
+      }
+      setStatus(`${instrument.ticker} · ${frame}. ${describeError(error)}`);
+    } finally {
+      selection.loading = false;
+    }
+  }
+
+  async function loadEarlier(): Promise<void> {
+    const selection = requested;
+    let history = selection?.history;
+    if (!selection || selection !== displayed || selection.loading || !history || history.nextPage >= history.pages) return;
+    selection.loading = true;
+    setStatus('Загрузка ранних свечей…');
+
+    try {
+      const firstTime = history.candles[0].time;
+      while (history.nextPage < history.pages) {
+        const page = await loadMarketPage(selection.instrument, selection.frame, history.nextPage);
+        if (requested !== selection) return;
+        if (page.updatedAt !== history.updatedAt) {
+          await refresh(selection);
+          break;
+        }
+
+        history = {
+          ...history,
+          nextPage: history.nextPage + 1,
+          candles: combineCandles(page.candles, history.candles),
+        };
+        if (history.candles[0].time < firstTime) break;
+      }
+      if (requested !== selection) return;
+      if (history.updatedAt === selection.history?.updatedAt) {
+        show(selection, history);
+        void saveHistory(selection.key, history);
+      }
+      setStatus('');
+    } catch (error) {
+      if (requested === selection) setStatus(describeError(error));
+    } finally {
+      selection.loading = false;
+    }
+  }
+
+  for (const frame of timeframes) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = frame;
+    button.dataset.frame = frame;
+    button.setAttribute('aria-pressed', String(frame === preferences.timeframe));
+    button.addEventListener('click', () => void select(findInstrument(preferences.ticker)!, frame));
+    frames.append(button);
+  }
+
+  installTickerSearch(preferences, instrument => void select(instrument, preferences.timeframe), () => savePreferences(preferences));
+  chart.onNearStart(() => void loadEarlier());
+  void select(findInstrument(preferences.ticker)!, preferences.timeframe);
+}

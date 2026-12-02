@@ -8,30 +8,32 @@
   </head>
   <body>
     <div class="shell">
-      <header class="topbar">
-        <p class="brand"><span class="brand-mark" aria-hidden="true"></span>ReplicaTW</p>
-        <div class="topbar-actions">
-          <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">
-            Проверить MOEX
-          </button>
-          <button class="debug-toggle" type="button" aria-label="Открыть отладку" aria-haspopup="dialog"
-            aria-controls="debug-panel" id="debug-toggle">🐞</button>
+      <header class="market-header">
+        <button class="ticker-button" id="ticker-button" type="button" aria-label="Выбрать тикер"
+          aria-haspopup="dialog" aria-controls="ticker-search">
+          <span class="ticker-name"><span id="current-ticker">IRUS.P</span><span class="ticker-caret" aria-hidden="true"></span></span>
+          <span class="instrument-name" id="instrument-name">Индекс Мосбиржи</span>
+        </button>
+        <div class="market-quote" aria-label="Цена и изменение">
+          <strong id="market-price">—</strong>
+          <span id="market-change">—</span>
         </div>
+        <button class="debug-toggle" type="button" aria-label="Открыть отладку" aria-haspopup="dialog"
+          aria-controls="debug-panel" id="debug-toggle">🐞</button>
       </header>
-      <section class="moex-check" id="moex-check" aria-label="Проверка MOEX" hidden>
-        <p class="moex-check-status" id="moex-check-status" role="status"></p>
-        <ul class="moex-check-candles" id="moex-check-candles"></ul>
-      </section>
       <main class="board">
-        <header class="board-heading">
-          <div>
-            <h1>Свечной график</h1>
-            <p class="chart-caption">Дневные свечи · МСК</p>
+        <header class="chart-header">
+          <div class="chart-source">
+            <span id="market-source">MOEX · IMOEXF</span>
+            <time id="market-updated"></time>
           </div>
-          <span class="demo-label">Демо-данные</span>
+          <span id="market-volume">Объём</span>
         </header>
-        <div class="chart" id="chart" role="region" aria-label="Демонстрационный свечной график"></div>
+        <p class="market-status" id="market-status" role="status" hidden></p>
+        <div class="chart" id="chart" role="region" aria-label="Свечной график с объёмом"></div>
+        <div id="timeframes" class="timeframes" role="group" aria-label="Таймфрейм"></div>
         <footer class="board-footer">
+          <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">Проверить MOEX</button>
           <small class="attribution">
             <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>
             <span>Copyright (с) 2025 TradingView, Inc.</span>
@@ -41,6 +43,23 @@
         </footer>
       </main>
     </div>
+    <div class="diagnostics">
+      <section class="moex-check" id="moex-check" aria-label="Проверка MOEX" hidden>
+        <p class="moex-check-status" id="moex-check-status" role="status"></p>
+        <ul class="moex-check-candles" id="moex-check-candles"></ul>
+      </section>
+    </div>
+    <dialog class="ticker-search" id="ticker-search" aria-labelledby="ticker-search-title">
+      <header class="debug-heading">
+        <h2 id="ticker-search-title">Инструменты</h2>
+        <form method="dialog">
+          <button class="debug-close" type="submit" aria-label="Закрыть поиск">×</button>
+        </form>
+      </header>
+      <input type="search" id="ticker-query" placeholder="Тикер или название" aria-label="Тикер или название" autofocus />
+      <button class="favorite-filter" type="button" id="favorite-filter" aria-pressed="true">Избранное</button>
+      <ul class="ticker-results" id="ticker-results" aria-label="Инструменты"></ul>
+    </dialog>
     <dialog class="debug-panel" id="debug-panel" aria-labelledby="debug-title">
       <header class="debug-heading">
         <div>

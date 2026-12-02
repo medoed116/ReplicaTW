@@ -1,0 +1,89 @@
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { aggregateCandles } from '../src/data/aggregate';
+import { instruments, timeframes } from '../src/data/instruments';
+import type { Instrument, Timeframe } from '../src/data/instruments';
+import { getMoscowDate } from '../src/data/moscow-time';
+import type { MoexCandle } from '../src/data/moex';
+import { loadSilverSample } from './market-silver';
+import { findContracts, loadMoexHistory, shiftDate } from './market-moex';
+
+const output = 'dist/data/market';
+const pageSize = 500;
+const now = new Date();
+const till = getMoscowDate(now);
+const updatedAt = now.toISOString();
+type History = Partial<Record<Timeframe, MoexCandle[]>>;
+type BaseTimeframe = '1m' | '10m' | '1h' | 'D';
+
+const lookback: Record<BaseTimeframe, number> = { '1m': 10, '10m': 38, '1h': 240, D: 1830 };
+
+async function collect(instrument: Instrument): Promise<History> {
+  const data: History = {};
+  const read = async (frame: BaseTimeframe, load: () => Promise<MoexCandle[]>) => {
+    try {
+      const candles = await load();
+      const ordered = new Map(candles.map(candle => [candle.time, candle]));
+      data[frame] = [...ordered.values()].sort((a, b) => a.time - b.time);
+      console.log(`${instrument.ticker} ${frame}: ${ordered.size} свечей`);
+    } catch (error) {
+      console.warn(`${instrument.ticker} ${frame}: ${error}`);
+    }
+  };
+
+  if (instrument.ticker === 'XAGUSD') {
+    await read('1m', loadSilverSample);
+    const minutes = data['1m'];
+    const last = minutes?.at(-1);
+    if (minutes && last) {
+      const since = (days: number) => last.time - days * 86400;
+      data['1m'] = minutes.filter(candle => candle.time >= since(lookback['1m']));
+      data['10m'] = aggregateCandles(minutes.filter(candle => candle.time >= since(lookback['10m'])), '10m');
+      data['1h'] = aggregateCandles(minutes, '1h');
+      data.D = aggregateCandles(minutes, 'D');
+    }
+  } else {
+    const contracts = await findContracts(instrument);
+    for (const frame of ['1m', '10m', '1h', 'D'] as const) {
+      const interval = frame === 'D' ? '1D' : frame;
+      await read(frame, () => loadMoexHistory(instrument, contracts, interval, shiftDate(till, -lookback[frame]), till));
+    }
+  }
+
+  if (data['1h']) data['4h'] = aggregateCandles(data['1h'], '4h');
+  if (data.D) {
+    data.W = aggregateCandles(data.D, 'W');
+    data.M = aggregateCandles(data.D, 'M');
+  }
+  return data;
+}
+
+async function publish(instrument: Instrument): Promise<boolean> {
+  let history: History;
+  try {
+    history = await collect(instrument);
+  } catch (error) {
+    console.warn(`${instrument.ticker}: ${error}`);
+    history = {};
+  }
+
+  const available = timeframes.filter(frame => history[frame]?.length);
+  for (const frame of available) {
+    const candles = history[frame]!;
+    const dir = `${output}/${instrument.ticker}/${frame}`;
+    const pages = Math.ceil(candles.length / pageSize);
+    await mkdir(dir, { recursive: true });
+    for (let page = 0; page < pages; page++) {
+      const end = candles.length - page * pageSize;
+      const start = Math.max(0, end - pageSize);
+      await writeFile(`${dir}/${page}.json`, JSON.stringify({ updatedAt, pages, candles: candles.slice(start, end) }));
+    }
+  }
+  console.log(`${instrument.ticker}: опубликованы интервалы ${available.join(', ')}`);
+  if (instrument.ticker === 'XAGUSD' && available.length) {
+    await copyFile('scripts/licenses/getdata.txt', `${output}/XAGUSD/LICENSE.txt`);
+  }
+  return instrument.ticker === 'XAGUSD' || available.length === timeframes.length;
+}
+
+const results = await Promise.all(instruments.map(publish));
+if (results.some(result => !result)) throw new Error('MOEX вернула неполный набор истории. Сохраняем текущую публикацию.');

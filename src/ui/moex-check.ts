@@ -48,6 +48,7 @@ export function installMoexCheck(): void {
   button.addEventListener('click', async () => {
     button.disabled = true;
     card.hidden = false;
+    card.scrollIntoView({ block: 'nearest' });
     status.classList.remove('moex-error');
     status.textContent = 'Запрашиваем часовые свечи SBER…';
     details.replaceChildren();
