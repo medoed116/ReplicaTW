@@ -71,6 +71,10 @@
   pointer-events: none;
 }
 
+#chart.is-dragging-handle + .drawing-hud {
+  visibility: hidden;
+}
+
 .drawing-hud[hidden] {
   display: none;
 }

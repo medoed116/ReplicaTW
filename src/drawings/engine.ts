@@ -3,6 +3,7 @@ import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { readDrawings, saveDrawings } from '../storage/drawings';
 import { createProjection } from './geometry';
+import { mountHandleCrosshair } from './handle-crosshair';
 import { installDrawingInput } from './input';
 import { createDrawing, editDocument, emptyDocument, stepHistory } from './model';
 import type { Drawing, DrawingDocument, DrawingPoint, DrawingTool, LineStyle } from './model';
@@ -40,6 +41,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     return { lines: [...lines.filter(line => line.id !== draft?.id), draft], selected, anchors };
   });
   series.attachPrimitive(drawing.primitive);
+  const showHandleCrosshair = mountHandleCrosshair(chart, series, projection);
 
   function activeLine(): Drawing | undefined {
     return workspace?.document.lines.find(line => line.id === selected);
@@ -126,8 +128,10 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
         render();
       }
     },
-    preview(line) {
+    preview(line, handlePoint) {
       draft = line;
+      showHandleCrosshair(handlePoint);
+      element.classList.toggle('is-dragging-handle', !!handlePoint);
       drawing.redraw();
     },
     finish(line) {

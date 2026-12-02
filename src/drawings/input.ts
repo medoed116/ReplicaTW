@@ -15,7 +15,7 @@ interface Actions {
   selected(): string | undefined;
   select(id: string): void;
   tap(point: DrawingPoint): void;
-  preview(drawing?: Drawing): void;
+  preview(drawing?: Drawing, handlePoint?: DrawingPoint): void;
   finish(drawing: Drawing): void;
 }
 
@@ -67,7 +67,10 @@ export function installDrawingInput(
     } else if (target && !target.shape.drawing.locked) {
       active.draft = translateDrawing(target, transform, point.x - active.start.x, point.y - active.start.y, actions.magnet());
     }
-    if (active.draft) actions.preview(active.draft);
+    if (active.draft) {
+      const handle = target?.handle;
+      actions.preview(active.draft, handle === undefined ? undefined : active.draft.points[handle]);
+    }
   }
 
   element.addEventListener('touchstart', event => {
@@ -91,7 +94,9 @@ export function installDrawingInput(
     const target = actions.canSelect() ? pickShape(actions.lines(), actions.selected(), start, transform) : undefined;
     gesture = { id: event.pointerId, start, moved: false, target };
     if (target) {
-      actions.select(target.shape.drawing.id);
+      const { drawing } = target.shape;
+      actions.select(drawing.id);
+      if (target.handle !== undefined && !drawing.locked) actions.preview(undefined, drawing.points[target.handle]);
     } else if (actions.tool() === 'brush') {
       const point = transform.unproject(start, actions.magnet());
       if (point) {
@@ -112,7 +117,7 @@ export function installDrawingInput(
     if (!gesture || gesture.id !== event.pointerId) return;
     const end = pixel(event);
     const transform = projection.transform();
-    if (transform && (gesture.brush || distance(end, gesture.start) >= 4)) update(gesture, end, transform);
+    if (transform && (gesture.moved || gesture.brush || distance(end, gesture.start) >= 4)) update(gesture, end, transform);
     else if (!gesture.brush) gesture.draft = undefined;
     if (gesture.brush && gesture.draft && actions.magnet() && transform && inside(end)) {
       const last = transform.unproject(end, true);
@@ -133,5 +138,9 @@ export function installDrawingInput(
       if ((event as PointerEvent).pointerId === gesture?.id) cancel();
     }, true);
   }
+  window.addEventListener('blur', cancel);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancel();
+  });
   return { cancel };
 }

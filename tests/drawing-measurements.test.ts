@@ -3,7 +3,7 @@ import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import { createProjection } from '../src/drawings/geometry';
 import { createDrawing } from '../src/drawings/model';
 import type { DrawingPoint, DrawingTool } from '../src/drawings/model';
-import { projectShape, translateDrawing } from '../src/drawings/shapes';
+import { pickShape, projectShape, translateDrawing } from '../src/drawings/shapes';
 import { validAnchors } from '../src/drawings/placement';
 
 const friday = Date.UTC(2026, 10, 27, 15) / 1000;
@@ -81,4 +81,16 @@ test('Магнит выбирает O, H, L или C ближайшей свеч
   const line = shape('trend-line', point(0, 50), point(1, 65));
   const moved = translateDrawing({ shape: line, handle: 1 }, transform, 22, -47, true);
   expect(moved.points).toEqual([line.drawing.points[0], point(2, 90)]);
+});
+
+test('Ручку можно взять первым касанием, при выходе за график точка остаётся на границе', () => {
+  const line = shape('trend-line', point(0, 50), point(1, 65));
+  const end = line.anchors[1];
+  const target = pickShape([line.drawing], undefined, { x: end.x + 9, y: end.y }, transform);
+  expect(target?.handle).toBe(1);
+  const moved = translateDrawing(target!, transform, 400, -400);
+  expect(moved.points[0]).toEqual(line.drawing.points[0]);
+  const pixel = transform.point(moved.points[1])!;
+  expect(pixel.x).toBeCloseTo(transform.size.width - 1);
+  expect(pixel.y).toBeCloseTo(0);
 });
