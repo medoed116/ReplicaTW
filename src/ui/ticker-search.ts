@@ -14,7 +14,8 @@ export function installTickerSearch(preferences: Preferences, select: (instrumen
     const query = input.value.trim().toLocaleLowerCase('ru-RU');
     filter.setAttribute('aria-pressed', String(favoritesOnly));
     const rows = instruments.filter(instrument => {
-      if (query) return [instrument.ticker, instrument.name, instrument.source]
+      const symbol = 'widgetSymbol' in instrument ? instrument.widgetSymbol : instrument.ticker;
+      if (query) return [symbol, instrument.name, instrument.source]
         .some(value => value.toLocaleLowerCase('ru-RU').includes(query));
       return !favoritesOnly || preferences.favorites.includes(instrument.ticker);
     }).map(instrument => {

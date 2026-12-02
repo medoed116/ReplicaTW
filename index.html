@@ -14,7 +14,7 @@
           <span class="ticker-name"><span id="current-ticker">IRUS.P</span><span class="ticker-caret" aria-hidden="true"></span></span>
           <span class="instrument-name" id="instrument-name">Индекс Мосбиржи</span>
         </button>
-        <div class="market-quote" aria-label="Цена и изменение">
+        <div class="market-quote" id="market-quote" aria-label="Цена и изменение">
           <strong id="market-price">—</strong>
           <span id="market-change">—</span>
         </div>
@@ -31,6 +31,7 @@
         </header>
         <p class="market-status" id="market-status" role="status" hidden></p>
         <div class="chart" id="chart" role="region" aria-label="Свечной график с объёмом"></div>
+        <div class="chart velocity-chart" id="velocity-chart" role="region" aria-label="График Brent от Velocity Trade" hidden></div>
         <div id="timeframes" class="timeframes" role="group" aria-label="Таймфрейм"></div>
         <footer class="board-footer">
           <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">Проверить MOEX</button>

@@ -1,7 +1,7 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { aggregateCandles } from '../src/data/aggregate';
 import { instruments, timeframes } from '../src/data/instruments';
-import type { Instrument, Timeframe } from '../src/data/instruments';
+import type { PublishedInstrument, Timeframe } from '../src/data/instruments';
 import { getMoscowDate } from '../src/data/moscow-time';
 import type { MoexCandle } from '../src/data/moex';
 import { loadSilverSample } from './market-silver';
@@ -17,7 +17,7 @@ type BaseTimeframe = '1m' | '10m' | '1h' | 'D';
 
 const lookback: Record<BaseTimeframe, number> = { '1m': 10, '10m': 38, '1h': 240, D: 1830 };
 
-async function collect(instrument: Instrument): Promise<History> {
+async function collect(instrument: PublishedInstrument): Promise<History> {
   const data: History = {};
   const read = async (frame: BaseTimeframe, load: () => Promise<MoexCandle[]>) => {
     try {
@@ -57,7 +57,7 @@ async function collect(instrument: Instrument): Promise<History> {
   return data;
 }
 
-async function publish(instrument: Instrument): Promise<boolean> {
+async function publish(instrument: PublishedInstrument): Promise<boolean> {
   let history: History;
   try {
     history = await collect(instrument);
@@ -85,5 +85,5 @@ async function publish(instrument: Instrument): Promise<boolean> {
   return instrument.ticker === 'XAGUSD' || available.length === timeframes.length;
 }
 
-const results = await Promise.all(instruments.map(publish));
+const results = await Promise.all(instruments.filter(instrument => !('widgetSymbol' in instrument)).map(publish));
 if (results.some(result => !result)) throw new Error('MOEX вернула неполный набор истории. Сохраняем текущую публикацию.');
