@@ -1,8 +1,11 @@
 import { installDebugPanel } from './ui/debug-panel';
+import { installMarketScreen } from './ui/market-screen';
 import { installMoexCheck } from './ui/moex-check';
 import './ui/styles.css';
 import './ui/debug-panel.css';
 import './ui/moex-check.css';
+import './ui/market.css';
+import './ui/ticker-search.css';
 
 installDebugPanel();
 installMoexCheck();
@@ -16,5 +19,5 @@ buildTime.textContent = new Intl.DateTimeFormat('ru-RU', {
 }).format(new Date(__BUILD_TIME__));
 
 void import('./chart/candlesticks').then(({ mountChart }) => {
-  mountChart(document.querySelector<HTMLElement>('#chart')!);
+  installMarketScreen(mountChart(document.querySelector<HTMLElement>('#chart')!));
 });

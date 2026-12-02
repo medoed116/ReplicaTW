@@ -4,8 +4,9 @@ import type { Timeframe } from './instruments';
 
 const secondsPerDay = 86400;
 
-function bucket(time: number, frame: '10m' | '4h' | 'W' | 'M'): number {
+function bucket(time: number, frame: '10m' | '1h' | '4h' | 'D' | 'W' | 'M'): number {
   if (frame === '10m') return Math.floor(time / 600) * 600;
+  if (frame === '1h') return Math.floor(time / 3600) * 3600;
 
   // Четырёхчасовая история охватывает только период с действующим смещением МСК +03:00.
   if (frame === '4h') {
@@ -17,11 +18,11 @@ function bucket(time: number, frame: '10m' | '4h' | 'W' | 'M'): number {
   const day = getMoscowDate(new Date(time * 1000));
   const date = new Date(day + 'T00:00:00Z');
   if (frame === 'M') date.setUTCDate(1);
-  else date.setTime(date.getTime() - ((date.getUTCDay() + 6) % 7) * secondsPerDay * 1000);
+  if (frame === 'W') date.setTime(date.getTime() - ((date.getUTCDay() + 6) % 7) * secondsPerDay * 1000);
   return moscowTimeToUnixSeconds(date.toISOString().slice(0, 10) + ' 00:00:00');
 }
 
-export function aggregateCandles(candles: readonly MoexCandle[], frame: Extract<Timeframe, '10m' | '4h' | 'W' | 'M'>): MoexCandle[] {
+export function aggregateCandles(candles: readonly MoexCandle[], frame: Extract<Timeframe, '10m' | '1h' | '4h' | 'D' | 'W' | 'M'>): MoexCandle[] {
   const result: MoexCandle[] = [];
 
   for (const candle of candles) {

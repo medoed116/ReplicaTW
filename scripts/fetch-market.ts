@@ -1,9 +1,10 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { aggregateCandles } from '../src/data/aggregate';
 import { instruments, timeframes } from '../src/data/instruments';
 import type { Instrument, Timeframe } from '../src/data/instruments';
 import { getMoscowDate } from '../src/data/moscow-time';
 import type { MoexCandle } from '../src/data/moex';
+import { loadSilverSample } from './market-silver';
 import { findContracts, loadMoexHistory, shiftDate } from './market-moex';
 
 const output = 'dist/data/market';
@@ -15,16 +16,6 @@ type History = Partial<Record<Timeframe, MoexCandle[]>>;
 type BaseTimeframe = '1m' | '10m' | '1h' | 'D';
 
 const lookback: Record<BaseTimeframe, number> = { '1m': 10, '10m': 38, '1h': 240, D: 1830 };
-
-async function loadSilver(period: string, days: number): Promise<MoexCandle[]> {
-  const process = Bun.spawn(['python3', 'scripts/dukascopy.py', period, shiftDate(till, -days)], {
-    stdout: 'pipe',
-    stderr: 'inherit',
-  });
-  const [body, code] = await Promise.all([new Response(process.stdout).text(), process.exited]);
-  if (code !== 0) throw new Error(`Dukascopy завершилась с кодом ${code}`);
-  return JSON.parse(body) as MoexCandle[];
-}
 
 async function collect(instrument: Instrument): Promise<History> {
   const data: History = {};
@@ -40,13 +31,15 @@ async function collect(instrument: Instrument): Promise<History> {
   };
 
   if (instrument.ticker === 'XAGUSD') {
-    await read('1m', () => loadSilver('min', lookback['10m']));
-    await read('1h', () => loadSilver('hour', lookback['1h']));
-    await read('D', () => loadSilver('day', lookback.D));
-    if (data['1m']) {
-      data['10m'] = aggregateCandles(data['1m'], '10m');
-      const cutoff = Date.parse(shiftDate(till, -lookback['1m'])) / 1000;
-      data['1m'] = data['1m'].filter(candle => candle.time >= cutoff);
+    await read('1m', loadSilverSample);
+    const minutes = data['1m'];
+    const last = minutes?.at(-1);
+    if (minutes && last) {
+      const since = (days: number) => last.time - days * 86400;
+      data['1m'] = minutes.filter(candle => candle.time >= since(lookback['1m']));
+      data['10m'] = aggregateCandles(minutes.filter(candle => candle.time >= since(lookback['10m'])), '10m');
+      data['1h'] = aggregateCandles(minutes, '1h');
+      data.D = aggregateCandles(minutes, 'D');
     }
   } else {
     const contracts = await findContracts(instrument);
@@ -86,8 +79,11 @@ async function publish(instrument: Instrument): Promise<boolean> {
     }
   }
   console.log(`${instrument.ticker}: опубликованы интервалы ${available.join(', ')}`);
-  return available.length > 0;
+  if (instrument.ticker === 'XAGUSD' && available.length) {
+    await copyFile('scripts/licenses/getdata.txt', `${output}/XAGUSD/LICENSE.txt`);
+  }
+  return instrument.ticker === 'XAGUSD' || available.length === timeframes.length;
 }
 
 const results = await Promise.all(instruments.map(publish));
-if (!results.some(Boolean)) throw new Error('Ни один источник не вернул свечи.');
+if (results.some(result => !result)) throw new Error('MOEX вернула неполный набор истории. Сохраняем текущую публикацию.');

@@ -7,7 +7,7 @@ export const instruments = [
   { ticker: 'BRENT', name: 'Нефть Brent', source: 'MOEX · фьючерсы BR', contract: 'BR', series: 'BR' },
   { ticker: 'GD1', name: 'Золото', source: 'MOEX · фьючерсы GOLD', contract: 'GD', series: 'GOLD' },
   { ticker: 'NG1', name: 'Природный газ', source: 'MOEX · фьючерсы NG', contract: 'NG', series: 'NG' },
-  { ticker: 'XAGUSD', name: 'Серебро / доллар США', source: 'Dukascopy · Bid', contract: '' },
+  { ticker: 'XAGUSD', name: 'Серебро / доллар США', source: 'GetData · архив', contract: '', attribution: 'https://github.com/getdata-finance/xagusd-1m-ohlcv-metals-historical-data' },
   { ticker: 'SBER', name: 'Сбербанк', source: 'MOEX · акции', contract: 'SBER' },
 ] as const;
 
