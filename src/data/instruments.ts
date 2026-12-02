@@ -1,0 +1,19 @@
+export const timeframes = ['1m', '10m', '1h', '4h', 'D', 'W', 'M'] as const;
+export type Timeframe = typeof timeframes[number];
+
+export const instruments = [
+  { ticker: 'IRUS.P', name: 'Индекс Мосбиржи', source: 'MOEX · IMOEXF', contract: 'IMOEXF' },
+  { ticker: 'USDRUB.P', name: 'Доллар США / рубль', source: 'MOEX · USDRUBF', contract: 'USDRUBF' },
+  { ticker: 'BRENT', name: 'Нефть Brent', source: 'MOEX · фьючерсы BR', contract: 'BR', series: 'BR' },
+  { ticker: 'GD1', name: 'Золото', source: 'MOEX · фьючерсы GOLD', contract: 'GD', series: 'GOLD' },
+  { ticker: 'NG1', name: 'Природный газ', source: 'MOEX · фьючерсы NG', contract: 'NG', series: 'NG' },
+  { ticker: 'XAGUSD', name: 'Серебро / доллар США', source: 'Dukascopy · Bid', contract: '' },
+  { ticker: 'SBER', name: 'Сбербанк', source: 'MOEX · акции', contract: 'SBER' },
+] as const;
+
+export type Instrument = typeof instruments[number];
+export const defaultFavorites = instruments.slice(0, 6).map(({ ticker }) => ticker);
+
+export function findInstrument(ticker: unknown): Instrument | undefined {
+  return instruments.find(instrument => instrument.ticker === ticker);
+}

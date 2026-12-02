@@ -37,7 +37,7 @@ interface IssTable {
   data: unknown[][];
 }
 
-type IssTableName = 'candles' | 'securities';
+type IssTableName = 'candles' | 'securities' | 'series';
 
 class MoexRequestError extends Error {
   constructor(message: string, readonly retryable = false) {
@@ -98,7 +98,7 @@ async function requestTable(url: URL, name: IssTableName, attempt: number): Prom
   }
 }
 
-async function fetchTable(url: URL, name: IssTableName): Promise<IssTable> {
+export async function fetchTable(url: URL, name: IssTableName): Promise<IssTable> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await requestTable(url, name, attempt);
@@ -131,11 +131,13 @@ export async function getCandles(
   interval: MoexInterval,
   from: string,
   till: string,
+  market: 'shares' | 'forts' = 'shares',
 ): Promise<MoexCandle[]> {
   const symbol = ticker.trim().toUpperCase();
   if (!symbol || symbol === '.' || symbol === '..') throw new Error('Укажите тикер MOEX.');
 
-  const url = new URL(`${baseUrl}/engines/stock/markets/shares/boards/TQBR/securities/${encodeURIComponent(symbol)}/candles.json`);
+  const path = market === 'shares' ? 'stock/markets/shares/boards/TQBR' : 'futures/markets/forts/boards/RFUD';
+  const url = new URL(`${baseUrl}/engines/${path}/securities/${encodeURIComponent(symbol)}/candles.json`);
   url.search = new URLSearchParams({ 'iss.meta': 'off', interval: String(intervals[interval]), from, till }).toString();
 
   const candles = new Map<number, MoexCandle>();
