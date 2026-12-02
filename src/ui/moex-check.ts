@@ -1,6 +1,5 @@
-import { getCandles } from '../data/moex';
 import type { MoexCandle } from '../data/moex';
-import { getMoscowDate, moscowTimeZone } from '../data/moscow-time';
+import { moscowTimeZone } from '../data/moscow-time';
 import { describeError } from './network-log';
 
 const candleTime = new Intl.DateTimeFormat('ru-RU', {
@@ -54,13 +53,15 @@ export function installMoexCheck(): void {
     details.replaceChildren();
 
     try {
-      const till = getMoscowDate(new Date());
-      const firstDay = new Date(till + 'T00:00:00Z');
-      firstDay.setUTCDate(firstDay.getUTCDate() - 4);
-      const from = firstDay.toISOString().slice(0, 10);
-
-      const candles = await getCandles('SBER', '1h', from, till);
-      status.textContent = `SBER · 1 ч · Получено свечей — ${candles.length}`;
+      const response = await fetch(`${import.meta.env.BASE_URL}data/sber-1h.json`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`Данные MOEX недоступны (HTTP ${response.status}).`);
+      const data = await response.json() as { updatedAt: string; candles: MoexCandle[] };
+      if (!Array.isArray(data.candles) || !Number.isFinite(Date.parse(data.updatedAt))) {
+        throw new Error('Некорректный файл данных MOEX.');
+      }
+      const candles = data.candles;
+      const updatedAt = candleTime.format(new Date(data.updatedAt));
+      status.textContent = `SBER · 1 ч · Получено свечей — ${candles.length}. Обновлено ${updatedAt} МСК`;
 
       const first = candles[0];
       const last = candles.at(-1);

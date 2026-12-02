@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
 
 concurrency:
   group: github-pages
@@ -24,11 +26,16 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bun run build
+      - name: Загрузить свечи MOEX
+        run: bun scripts/fetch-moex.ts
+        env:
+          NODE_EXTRA_CA_CERTS: scripts/certificates/russian-trusted-root.crt
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
