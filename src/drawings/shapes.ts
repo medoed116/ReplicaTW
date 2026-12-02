@@ -1,0 +1,154 @@
+import { distance, distanceToLine, hitRadius } from './geometry';
+import type { createProjection, Pixel } from './geometry';
+import type { Drawing } from './model';
+
+export type Transform = NonNullable<ReturnType<ReturnType<typeof createProjection>['transform']>>;
+
+interface Note {
+  origin: Pixel;
+  width: number;
+  height: number;
+  rows: string[];
+}
+
+interface Shape {
+  drawing: Drawing;
+  anchors: Pixel[];
+  path: readonly Pixel[];
+  note?: Note;
+}
+
+export interface DrawingTarget {
+  shape: Shape;
+  handle?: number;
+}
+
+export const noteFont = '13px system-ui, sans-serif';
+export const noteLineHeight = 17;
+export const notePadding = 7;
+let noteContext: CanvasRenderingContext2D | null;
+
+function layoutNote(anchor: Pixel, text: string, size: Transform['size']): Note {
+  noteContext ??= document.createElement('canvas').getContext('2d');
+  if (noteContext) noteContext.font = noteFont;
+  const measure = (line: string) => noteContext?.measureText(line).width ?? line.length * 8;
+  const rows: string[] = [];
+  for (const paragraph of text.split('\n')) {
+    let row = '';
+    for (const character of paragraph) {
+      if (row && measure(row + character) > 150) {
+        rows.push(row);
+        row = '';
+      }
+      row += character;
+    }
+    rows.push(row);
+  }
+  if (rows.length > 6) rows.splice(5, rows.length - 5, '…');
+  const width = Math.ceil(Math.max(...rows.map(measure))) + 2 * notePadding;
+  const height = rows.length * noteLineHeight + 2 * notePadding;
+  let x = anchor.x + 8;
+  let y = anchor.y - 8;
+  if (anchor.x >= 0 && anchor.x <= size.width && anchor.y >= 0 && anchor.y <= size.height) {
+    if (x + width > size.width) x = Math.max(0, anchor.x - width - 8);
+    y = Math.max(0, Math.min(size.height - height, y));
+  }
+  return {
+    origin: { x, y }, width, height, rows,
+  };
+}
+
+function rayEnd(start: Pixel, end: Pixel, width: number, height: number): Pixel {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const xExit = dx ? ((dx > 0 ? width : 0) - start.x) / dx : Infinity;
+  const yExit = dy ? ((dy > 0 ? height : 0) - start.y) / dy : Infinity;
+  const limit = Math.min(xExit, yExit);
+  if (!Number.isFinite(limit) || limit <= 1) return end;
+  return { x: start.x + dx * limit, y: start.y + dy * limit };
+}
+
+export function projectShape(drawing: Drawing, transform: Transform): Shape | undefined {
+  const anchors = drawing.points.map(transform.point);
+  if (anchors.some(point => point === undefined)) return undefined;
+  const points = anchors.filter(point => point !== undefined);
+  const [start, end] = points;
+  if (!start) return undefined;
+  const { width, height } = transform.size;
+  const base = { drawing, anchors: points };
+  switch (drawing.type) {
+    case 'horizontal-line':
+      return { ...base, path: [{ x: 0, y: start.y }, { x: width, y: start.y }] };
+    case 'vertical-line':
+      return { ...base, path: [{ x: start.x, y: 0 }, { x: start.x, y: height }] };
+    case 'ray':
+      return end ? { ...base, path: [start, rayEnd(start, end, width, height)] } : undefined;
+    case 'rectangle':
+      return end ? {
+        ...base, path: [start, { x: end.x, y: start.y }, end, { x: start.x, y: end.y }, start],
+      } : undefined;
+    case 'text-note':
+      return { ...base, path: [], note: layoutNote(start, drawing.text, transform.size) };
+    default:
+      return { ...base, path: points };
+  }
+}
+
+export function shapeHandles(shape: Shape): readonly Pixel[] {
+  return shape.drawing.type === 'brush' ? [] : shape.anchors;
+}
+
+function hitsShape(point: Pixel, shape: Shape): boolean {
+  const { path, note } = shape;
+  if (note) {
+    const dx = point.x - note.origin.x;
+    const dy = point.y - note.origin.y;
+    return dx >= -hitRadius && dx <= note.width + hitRadius && dy >= -hitRadius && dy <= note.height + hitRadius;
+  }
+  if (shape.drawing.type === 'rectangle') {
+    const [a, b] = shape.anchors;
+    if (point.x >= Math.min(a.x, b.x) && point.x <= Math.max(a.x, b.x)
+      && point.y >= Math.min(a.y, b.y) && point.y <= Math.max(a.y, b.y)) return true;
+  }
+  return path.some((end, index) => index > 0 && distanceToLine(point, path[index - 1], end) <= hitRadius);
+}
+
+export function pickShape(
+  drawings: readonly Drawing[], selected: string | undefined, point: Pixel, transform: Transform,
+): DrawingTarget | undefined {
+  const shape = drawings.find(drawing => drawing.id === selected);
+  const current = shape && projectShape(shape, transform);
+  if (current) {
+    let best = hitRadius;
+    let handle: number | undefined;
+    shapeHandles(current).forEach((anchor, index) => {
+      const radius = distance(anchor, point);
+      if (radius > best) return;
+      best = radius;
+      handle = index;
+    });
+    if (handle !== undefined) return { shape: current, handle };
+    if (hitsShape(point, current)) return { shape: current };
+  }
+  for (let i = drawings.length - 1; i >= 0; i--) {
+    const candidate = projectShape(drawings[i], transform);
+    if (candidate && hitsShape(point, candidate)) return { shape: candidate };
+  }
+  return undefined;
+}
+
+export function translateDrawing(
+  { shape, handle }: DrawingTarget, transform: Transform, dx: number, dy: number,
+): Drawing {
+  const { drawing, anchors } = shape;
+  const points = drawing.points.map((point, index) => {
+    if (handle !== undefined && handle !== index) return point;
+    const anchor = anchors[index];
+    const moved = transform.unproject({ x: anchor.x + dx, y: anchor.y + dy });
+    if (!moved) return point;
+    if (drawing.type === 'horizontal-line') return { time: point.time, price: moved.price };
+    if (drawing.type === 'vertical-line') return { time: moved.time, price: point.price };
+    return moved;
+  });
+  return { ...drawing, points };
+}

@@ -1,4 +1,5 @@
-import type { LineStyle, TrendLine } from './model';
+import { drawingTools } from './model';
+import type { Drawing, DrawingTool, LineStyle } from './model';
 
 interface Actions {
   toggle(): void;
@@ -8,6 +9,8 @@ interface Actions {
   duplicate(): void;
   lock(): void;
   style(value: Partial<LineStyle>): void;
+  choose(tool: DrawingTool): void;
+  editNote(): void;
 }
 
 interface ToolState {
@@ -15,15 +18,19 @@ interface ToolState {
   enabled: boolean;
   undo: boolean;
   redo: boolean;
-  selected?: TrendLine;
+  selected?: Drawing;
+  tool: DrawingTool;
   hint: string;
 }
 
 function activate(button: HTMLButtonElement, action: () => void): void {
   let touch: PointerEvent | undefined;
   let handledAt = -Infinity;
+  let suppressClick = false;
   button.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'touch') touch = event;
+    if (event.pointerType !== 'touch') return;
+    touch = event;
+    suppressClick = false;
   });
   button.addEventListener('pointerup', event => {
     if (!touch || touch.pointerId !== event.pointerId) return;
@@ -31,9 +38,18 @@ function activate(button: HTMLButtonElement, action: () => void): void {
     touch = undefined;
     if (button.disabled || movement > 10) return;
     handledAt = performance.now();
+    suppressClick = true;
     action();
   });
-  button.addEventListener('pointercancel', () => { touch = undefined; });
+  button.addEventListener('touchend', event => {
+    // После открытия диалога браузер может отправить синтетический клик уже его кнопке.
+    if (suppressClick) event.preventDefault();
+    suppressClick = false;
+  }, { passive: false });
+  button.addEventListener('pointercancel', () => {
+    touch = undefined;
+    suppressClick = false;
+  });
   button.addEventListener('click', event => {
     if (event.detail && performance.now() - handledAt < 700) return;
     action();
@@ -48,6 +64,9 @@ export function installDrawingTools(actions: Actions) {
   const undo = get('drawing-undo');
   const redo = get('drawing-redo');
   const menu = get('drawing-menu');
+  const toolButton = get('drawing-tool');
+  const picker = get<HTMLDialogElement>('drawing-picker');
+  const list = get<HTMLElement>('drawing-tool-list');
   const lineActions = get<HTMLElement>('drawing-line-actions');
   const dialog = get<HTMLDialogElement>('drawing-style');
   const color = get<HTMLInputElement>('drawing-color');
@@ -56,31 +75,79 @@ export function installDrawingTools(actions: Actions) {
   const remove = get('drawing-delete');
   const duplicate = get('drawing-duplicate');
   const lock = get('drawing-lock');
+  const editNote = get('drawing-edit-note');
+  const note = get<HTMLDialogElement>('drawing-note');
+  const form = get<HTMLFormElement>('drawing-note-form');
+  const textarea = get<HTMLTextAreaElement>('drawing-note-text');
+  const noteSave = get('drawing-note-save');
+  let onNoteSave: ((text: string) => void) | undefined;
+  const choices = (Object.keys(drawingTools) as DrawingTool[]).map(tool => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'drawing-dialog-button';
+    button.textContent = drawingTools[tool];
+    activate(button, () => {
+      picker.close();
+      actions.choose(tool);
+    });
+    list.append(button);
+    return { tool, button };
+  });
 
   activate(toggle, actions.toggle);
   activate(undo, actions.undo);
   activate(redo, actions.redo);
   activate(menu, () => { if (!dialog.open) dialog.showModal(); });
+  activate(toolButton, () => { if (!picker.open) picker.showModal(); });
   activate(get('drawing-close'), () => dialog.close());
   activate(remove, actions.remove);
   activate(duplicate, actions.duplicate);
   activate(lock, actions.lock);
+  activate(editNote, () => {
+    dialog.close();
+    actions.editNote();
+  });
+  activate(get('drawing-note-cancel'), () => note.close());
+  textarea.addEventListener('input', () => { noteSave.disabled = !textarea.value.trim(); });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const text = textarea.value.trim();
+    if (!text || !note.open) return;
+    const save = onNoteSave;
+    onNoteSave = undefined;
+    note.close();
+    save?.(text);
+  });
   color.addEventListener('change', () => actions.style({ color: color.value }));
   width.addEventListener('change', () => actions.style({ width: Number(width.value) }));
   dash.addEventListener('change', () => actions.style({ dash: dash.value as LineStyle['dash'] }));
 
   return {
+    note(text: string, save: (value: string) => void): void {
+      if (note.open) return;
+      onNoteSave = save;
+      textarea.value = text;
+      noteSave.disabled = !text;
+      note.showModal();
+    },
+    closeNote(): void {
+      onNoteSave = undefined;
+      if (note.open) note.close();
+    },
     render(state: ToolState): void {
       toggle.disabled = !state.available;
       toggle.setAttribute('aria-pressed', String(state.enabled));
       toggle.title = state.available ? 'Режим рисования' : 'Рисование доступно на графике ReplicaTW';
       hud.hidden = !state.enabled;
       hint.textContent = state.hint;
+      toolButton.title = drawingTools[state.tool];
+      choices.forEach(({ tool, button }) => button.setAttribute('aria-pressed', String(tool === state.tool)));
       undo.disabled = !state.undo;
       redo.disabled = !state.redo;
       const line = state.selected;
       menu.disabled = !line;
       lineActions.hidden = !state.enabled || !line;
+      if (!state.enabled && picker.open) picker.close();
       if (!state.enabled || !line) {
         if (dialog.open) dialog.close();
         return;
@@ -88,6 +155,9 @@ export function installDrawingTools(actions: Actions) {
       lock.textContent = line.locked ? 'Разблокировать' : 'Заблокировать';
       lock.setAttribute('aria-pressed', String(line.locked));
       remove.disabled = width.disabled = dash.disabled = color.disabled = line.locked;
+      get('drawing-style-title').textContent = drawingTools[line.type];
+      editNote.hidden = line.type !== 'text-note';
+      editNote.disabled = line.locked;
       color.value = line.style.color;
       width.value = String(line.style.width);
       dash.value = line.style.dash;

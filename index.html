@@ -37,11 +37,12 @@
           <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
             <div class="drawing-hud-tools">
               <p id="drawing-hint" role="status"></p>
+              <button type="button" id="drawing-tool" aria-haspopup="dialog" aria-controls="drawing-picker">Инструмент</button>
               <button type="button" id="drawing-undo" aria-label="Отменить" title="Отменить">↶</button>
               <button type="button" id="drawing-redo" aria-label="Повторить" title="Повторить">↷</button>
               <button type="button" id="drawing-menu" aria-haspopup="dialog" aria-controls="drawing-style">Стиль</button>
             </div>
-            <div class="drawing-line-actions" id="drawing-line-actions" role="group" aria-label="Действия с выбранной линией" hidden>
+            <div class="drawing-line-actions" id="drawing-line-actions" role="group" aria-label="Действия с выбранным рисунком" hidden>
               <button id="drawing-duplicate" type="button">Дублировать</button>
               <button id="drawing-lock" type="button" aria-pressed="false">Заблокировать</button>
               <button id="drawing-delete" type="button">Удалить</button>
@@ -75,7 +76,7 @@
     <dialog class="drawing-style" id="drawing-style" aria-labelledby="drawing-style-title">
       <header class="debug-heading">
         <h2 id="drawing-style-title">Трендовая линия</h2>
-        <button class="debug-close" id="drawing-close" type="button" aria-label="Закрыть настройки линии">×</button>
+        <button class="debug-close" id="drawing-close" type="button" aria-label="Закрыть настройки рисунка">×</button>
       </header>
       <div class="drawing-style-fields">
         <label>Цвет<input id="drawing-color" type="color" value="#f8bc62" aria-label="Цвет линии"></label>
@@ -91,7 +92,30 @@
           <option value="dashed">Штрихи</option>
           <option value="dotted">Точки</option>
         </select></label>
+        <button class="drawing-dialog-button" id="drawing-edit-note" type="button" hidden>Изменить текст</button>
       </div>
+    </dialog>
+    <dialog class="drawing-style" id="drawing-picker" aria-labelledby="drawing-picker-title">
+      <header class="debug-heading">
+        <h2 id="drawing-picker-title">Инструмент рисования</h2>
+        <form method="dialog">
+          <button class="debug-close" type="submit" aria-label="Закрыть выбор инструмента">×</button>
+        </form>
+      </header>
+      <div class="drawing-tool-list" id="drawing-tool-list"></div>
+    </dialog>
+    <dialog class="drawing-style" id="drawing-note" aria-labelledby="drawing-note-title">
+      <header class="debug-heading">
+        <h2 id="drawing-note-title">Текстовая заметка</h2>
+      </header>
+      <form class="drawing-note-form" id="drawing-note-form">
+        <label for="drawing-note-text">Текст</label>
+        <textarea id="drawing-note-text" rows="4" maxlength="160" required autofocus></textarea>
+        <div class="drawing-note-actions">
+          <button class="drawing-dialog-button" type="button" id="drawing-note-cancel">Отмена</button>
+          <button class="drawing-dialog-button" type="submit" id="drawing-note-save">Сохранить</button>
+        </div>
+      </form>
     </dialog>
     <dialog class="ticker-search" id="ticker-search" aria-labelledby="ticker-search-title">
       <header class="debug-heading">

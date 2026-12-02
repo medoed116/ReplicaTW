@@ -1,29 +1,30 @@
 import type { IChartApi } from 'lightweight-charts';
-import { distance, distanceToLine, hitRadius } from './geometry';
-import type { createProjection, Pixel, ProjectedLine } from './geometry';
-import type { DrawingPoint, TrendLine } from './model';
+import { distance } from './geometry';
+import type { createProjection, Pixel } from './geometry';
+import { createDrawing } from './model';
+import type { Drawing, DrawingPoint, DrawingTool } from './model';
+import { pickShape, translateDrawing } from './shapes';
+import type { DrawingTarget, Transform } from './shapes';
 
 interface Actions {
   active(): boolean;
-  lines(): readonly TrendLine[];
+  tool(): DrawingTool;
+  canSelect(): boolean;
+  lines(): readonly Drawing[];
   selected(): string | undefined;
   select(id: string): void;
   tap(point: DrawingPoint): void;
-  preview(line?: TrendLine): void;
-  move(line: TrendLine): void;
-}
-
-interface Drag {
-  target: ProjectedLine;
-  handle?: 0 | 1;
+  preview(drawing?: Drawing): void;
+  finish(drawing: Drawing): void;
 }
 
 interface Gesture {
   id: number;
   start: Pixel;
-  drag?: Drag;
+  target?: DrawingTarget;
   moved: boolean;
-  draft?: TrendLine;
+  draft?: Drawing;
+  brush?: { origin: Drawing; points: DrawingPoint[]; last: Pixel };
 }
 
 export function installDrawingInput(
@@ -49,9 +50,30 @@ export function installDrawingInput(
     actions.preview();
   }
 
+  function update(active: Gesture, point: Pixel, transform: Transform): void {
+    if (!active.moved && distance(point, active.start) < 4) return;
+    active.moved = true;
+    const { brush, target } = active;
+    if (brush) {
+      const { width, height } = transform.size;
+      const clamped = { x: Math.max(0, Math.min(width, point.x)), y: Math.max(0, Math.min(height, point.y)) };
+      if (distance(clamped, brush.last) < 3) return;
+      const value = transform.unproject(clamped);
+      if (!value) return;
+      brush.points.push(value);
+      brush.last = clamped;
+      active.draft = brush.origin;
+    } else if (target && !target.shape.drawing.locked) {
+      active.draft = translateDrawing(target, transform, point.x - active.start.x, point.y - active.start.y);
+    }
+    if (active.draft) actions.preview(active.draft);
+  }
+
   element.addEventListener('touchstart', event => {
     // Одиночным касанием управляет редактор. Два пальца остаются у шкалы графика.
-    if (actions.active() && event.touches.length === 1) event.stopPropagation();
+    if (!actions.active()) return;
+    if (event.touches.length === 1) event.stopPropagation();
+    else cancel();
   }, { capture: true, passive: true });
 
   element.addEventListener('pointerdown', event => {
@@ -65,53 +87,38 @@ export function installDrawingInput(
     if (!inside(start)) return;
     const transform = projection.transform();
     if (!transform) return;
-    const visible = actions.lines().map(line => transform.line(line)).filter(line => line !== undefined);
-    const selected = visible.find(target => target.line.id === actions.selected());
-    let handle: 0 | 1 | undefined;
-    if (selected) {
-      const first = distance(start, selected.segment[0]);
-      const last = distance(start, selected.segment[1]);
-      if (Math.min(first, last) <= hitRadius) handle = first <= last ? 0 : 1;
+    const target = actions.canSelect() ? pickShape(actions.lines(), actions.selected(), start, transform) : undefined;
+    gesture = { id: event.pointerId, start, moved: false, target };
+    if (target) {
+      actions.select(target.shape.drawing.id);
+    } else if (actions.tool() === 'brush') {
+      const point = transform.unproject(start);
+      if (point) {
+        const points = [point];
+        gesture.brush = { origin: createDrawing('brush', points), points, last: start };
+      }
     }
-
-    const target = handle !== undefined ? selected :
-      [selected, ...visible.reverse()].find(line => line && distanceToLine(start, line.segment) <= hitRadius);
-    if (target) actions.select(target.line.id);
-    gesture = { id: event.pointerId, start, moved: false, drag: target ? { target, handle } : undefined };
     element.setPointerCapture(event.pointerId);
   }, true);
 
   element.addEventListener('pointermove', event => {
     if (!gesture || gesture.id !== event.pointerId) return;
-    const point = pixel(event);
-    if (!gesture.moved && distance(point, gesture.start) < 4) return;
-    gesture.moved = true;
-
-    const drag = gesture.drag;
     const transform = projection.transform();
-    if (!drag || drag.target.line.locked || !transform) return;
-    const { line, segment } = drag.target;
-    const dx = point.x - gesture.start.x;
-    const dy = point.y - gesture.start.y;
-    const translate = (index: 0 | 1) => {
-      if (drag.handle !== undefined && drag.handle !== index) return line.points[index];
-      return transform.unproject({ x: segment[index].x + dx, y: segment[index].y + dy });
-    };
-    const first = translate(0);
-    const last = translate(1);
-    if (!first || !last) return;
-    gesture.draft = { ...line, points: [first, last] };
-    actions.preview(gesture.draft);
+    if (transform) update(gesture, pixel(event), transform);
   }, true);
 
   element.addEventListener('pointerup', event => {
     if (!gesture || gesture.id !== event.pointerId) return;
-    const { moved, drag, draft, start } = gesture;
+    const end = pixel(event);
+    const transform = projection.transform();
+    if (transform && (gesture.brush || distance(end, gesture.start) >= 4)) update(gesture, end, transform);
+    else if (!gesture.brush) gesture.draft = undefined;
+    const { moved, target, draft } = gesture;
     cancel();
     if (draft) {
-      actions.move(draft);
-    } else if (!moved && !drag && distance(pixel(event), start) < 4 && inside(pixel(event))) {
-      const point = projection.transform()?.unproject(pixel(event));
+      actions.finish(draft);
+    } else if (!moved && !target && inside(end)) {
+      const point = transform?.unproject(end);
       if (point) actions.tap(point);
     }
   }, true);

@@ -9,24 +9,46 @@ export interface LineStyle {
   dash: 'solid' | 'dashed' | 'dotted';
 }
 
-export interface TrendLine {
+export const drawingTools = {
+  'trend-line': 'Трендовая линия',
+  'horizontal-line': 'Горизонтальная линия',
+  'vertical-line': 'Вертикальная линия',
+  ray: 'Луч',
+  rectangle: 'Прямоугольник',
+  'text-note': 'Текстовая заметка',
+  brush: 'Кисть',
+} as const;
+
+export type DrawingTool = keyof typeof drawingTools;
+
+interface DrawingObject {
   id: string;
-  type: 'trend-line';
-  points: readonly [DrawingPoint, DrawingPoint];
+  points: readonly DrawingPoint[];
   style: LineStyle;
   locked: boolean;
 }
 
+export type Drawing = DrawingObject & (
+  { type: Exclude<DrawingTool, 'text-note'> } | { type: 'text-note'; text: string }
+);
+
 export interface DrawingDocument {
-  lines: readonly TrendLine[];
-  undo: readonly (readonly TrendLine[])[];
-  redo: readonly (readonly TrendLine[])[];
+  lines: readonly Drawing[];
+  undo: readonly (readonly Drawing[])[];
+  redo: readonly (readonly Drawing[])[];
 }
 
 export const defaultStyle: LineStyle = { color: '#f8bc62', width: 2, dash: 'solid' };
 export const emptyDocument: DrawingDocument = { lines: [], undo: [], redo: [] };
 
-export function editDocument(document: DrawingDocument, lines: readonly TrendLine[]): DrawingDocument {
+export function createDrawing(type: Exclude<DrawingTool, 'text-note'>, points: readonly DrawingPoint[]): Drawing;
+export function createDrawing(type: 'text-note', points: readonly DrawingPoint[], text: string): Drawing;
+export function createDrawing(type: DrawingTool, points: readonly DrawingPoint[], text = ''): Drawing {
+  const base = { id: crypto.randomUUID(), points, style: defaultStyle, locked: false };
+  return type === 'text-note' ? { ...base, type, text } : { ...base, type };
+}
+
+export function editDocument(document: DrawingDocument, lines: readonly Drawing[]): DrawingDocument {
   return { lines, undo: [...document.undo.slice(-49), document.lines], redo: [] };
 }
 
