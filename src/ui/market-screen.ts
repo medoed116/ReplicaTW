@@ -33,7 +33,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
   const frames = $<HTMLDivElement>('timeframes');
   const status = $<HTMLParagraphElement>('market-status');
-  const localChart = $('chart');
+  const localChart = $('chart-area');
   const velocityChart = $('velocity-chart');
   const marketQuote = $('market-quote');
   const quote = $('market-price');
@@ -91,6 +91,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     $('market-volume').hidden = true;
     marketQuote.hidden = true;
     localChart.hidden = true;
+    chart.disableDrawings();
     velocityChart.hidden = false;
     setStatus('');
     mountTradingViewWidget(velocityChart, instrument, frame, () => {
@@ -136,7 +137,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       marketQuote.hidden = false;
       $('market-volume').hidden = false;
     }
-    chart.show(history.candles, selection.frame, position >= 0 ? position : null);
+    chart.show(history.candles, selection.frame, position >= 0 ? position : null, selection.instrument.ticker);
     setHeading(selection.instrument);
     updateQuote(selection, history);
     setActiveFrame(selection.frame);

@@ -6,6 +6,7 @@ import './ui/debug-panel.css';
 import './ui/moex-check.css';
 import './ui/market.css';
 import './ui/ticker-search.css';
+import './ui/drawings.css';
 
 installDebugPanel();
 installMoexCheck();
