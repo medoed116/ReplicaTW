@@ -1,0 +1,86 @@
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.moex-check-button {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #285448;
+  border-radius: 10px;
+  background: #142d2c;
+  color: #8ce8d1;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.moex-check-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.moex-check {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 0.8125rem;
+}
+
+.moex-check-status {
+  margin: 0;
+  color: #edf2fa;
+}
+
+.moex-error {
+  color: #ff9ba8;
+}
+
+.moex-check-candles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moex-check-candles:empty {
+  display: none;
+}
+
+.moex-check-candles li {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.moex-check-candles h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.moex-check-candles time {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.moex-check-candles dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 12px;
+  margin: 8px 0 0;
+}
+
+.moex-check-candles dt {
+  color: var(--muted);
+}
+
+.moex-check-candles dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

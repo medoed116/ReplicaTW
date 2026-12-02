@@ -10,14 +10,23 @@
     <div class="shell">
       <header class="topbar">
         <p class="brand"><span class="brand-mark" aria-hidden="true"></span>ReplicaTW</p>
-        <button class="debug-toggle" type="button" aria-label="Открыть отладку" aria-haspopup="dialog"
-          aria-controls="debug-panel" id="debug-toggle">🐞</button>
+        <div class="topbar-actions">
+          <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">
+            Проверить MOEX
+          </button>
+          <button class="debug-toggle" type="button" aria-label="Открыть отладку" aria-haspopup="dialog"
+            aria-controls="debug-panel" id="debug-toggle">🐞</button>
+        </div>
       </header>
+      <section class="moex-check" id="moex-check" aria-label="Проверка MOEX" hidden>
+        <p class="moex-check-status" id="moex-check-status" role="status"></p>
+        <ul class="moex-check-candles" id="moex-check-candles"></ul>
+      </section>
       <main class="board">
         <header class="board-heading">
           <div>
             <h1>Свечной график</h1>
-            <p class="chart-caption">Дневные свечи</p>
+            <p class="chart-caption">Дневные свечи · МСК</p>
           </div>
           <span class="demo-label">Демо-данные</span>
         </header>
