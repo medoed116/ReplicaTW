@@ -72,6 +72,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   }
 
   function updateQuote(selection: Selection, history: CachedHistory): void {
+    chart.setTapeMarket(selection.instrument.ticker, selection.frame, history.updatedAt);
     const last = history.candles.at(-1)!;
     const selected = selection.selectedCandle === undefined ? undefined : history.candles.find(candle => candle.time === selection.selectedCandle);
     selection.selectedCandle = selected?.time;
@@ -201,6 +202,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       if (requested !== selection) return;
       if (!displayed) {
         demo = true;
+        chart.setTapeMarket(undefined, 'D');
         chart.show(demoHistory, 'D', null);
         const last = demoHistory.at(-1)!;
         legend.showCandle(last);

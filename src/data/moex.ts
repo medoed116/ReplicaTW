@@ -37,12 +37,18 @@ interface IssTable {
   data: unknown[][];
 }
 
-type IssTableName = 'candles' | 'securities' | 'series' | 'marketdata';
+type IssTableName = 'candles' | 'securities' | 'series' | 'marketdata' | 'trades';
 
 class MoexRequestError extends Error {
   constructor(message: string, readonly retryable = false) {
     super(message);
   }
+}
+
+// ISS передаёт длинные номера сделок фьючерсов числами. Сохраняем исходные цифры до JSON.parse.
+export function parseTradeJson(text: string): unknown {
+  const tokens = /"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  return JSON.parse(text.replace(tokens, token => /^-?\d{16,}$/.test(token) ? JSON.stringify(token) : token));
 }
 
 function readTable(payload: unknown, name: IssTableName): IssTable {
@@ -73,7 +79,8 @@ async function requestTable(url: URL, name: IssTableName, attempt: number): Prom
       throw new MoexRequestError(`MOEX ISS вернула ошибку HTTP ${status}.`, retryable);
     }
 
-    const table = readTable(await response.json(), name);
+    const payload = name === 'trades' ? parseTradeJson(await response.text()) : await response.json();
+    const table = readTable(payload, name);
     rowCount = table.data.length;
     return table;
   } catch (error) {
@@ -126,7 +133,7 @@ function readText(value: unknown, column: string): string {
   return value;
 }
 
-function boardPath(market: 'shares' | 'forts'): string {
+export function boardPath(market: 'shares' | 'forts'): string {
   return market === 'shares' ? 'stock/markets/shares/boards/TQBR' : 'futures/markets/forts/boards/RFUD';
 }
 

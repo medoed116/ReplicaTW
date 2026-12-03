@@ -33,6 +33,8 @@
             <div><dt><abbr title="Закрытие">Закр</abbr></dt><dd id="candle-close">—</dd></div>
           </dl>
           <div class="chart-source">
+            <span class="market-badge" id="footprint-info" role="status" hidden></span>
+            <button class="market-refresh" id="footprint-latest" type="button" hidden>К сделкам</button>
             <span id="market-source">MOEX · IMOEXF</span>
             <button class="market-refresh" id="market-refresh" type="button" disabled>Обновить</button>
             <span id="market-refresh-status" role="status"></span>
@@ -81,6 +83,9 @@
               </button>
             </div>
             <div class="toolbar-actions">
+              <button id="chart-type-button" type="button" aria-label="Тип графика" aria-haspopup="dialog" aria-controls="chart-types">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16m-2-9h2m0 4h3m4-12v14m-3-8h3m0-3h3m4-1v16m-3-8h3m0 4h3"/></svg>
+              </button>
               <button id="drawing-toggle" type="button" aria-label="Инструменты рисования" title="Инструменты рисования"
                 aria-haspopup="dialog" aria-controls="drawing-picker" disabled>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/></svg>
@@ -178,6 +183,18 @@
         <button class="drawing-dialog-button" id="market-collect" type="button" hidden>Собрать свежие данные</button>
         <p id="market-collection-status" role="status"></p>
       </section></div>
+    </dialog>
+    <dialog class="ticker-search" id="chart-types" aria-labelledby="chart-types-title">
+      <header class="debug-heading"><h2 id="chart-types-title">Тип графика</h2>
+        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
+      </header>
+      <div class="timeframes chart-types-list">
+        <button type="button" data-type="bars">Бары</button>
+        <button type="button" data-type="candles">Свечи</button>
+        <button type="button" data-type="line">Линия</button>
+        <button type="button" data-type="footprint">Кластерный объём</button>
+      </div>
+      <p class="footprint-help">Кластеры показывают сделки из доступной части ленты MOEX. Слева продажи, справа покупки, серым — сделки без указанной стороны. Рамкой отмечен уровень с наибольшим объёмом в баре. Разведите пальцы для детализации.</p>
     </dialog>
     <dialog class="ticker-search" id="timeframe-picker" aria-labelledby="timeframe-picker-title">
       <header class="debug-heading">
