@@ -20,6 +20,7 @@ interface Actions {
 
 interface ToolState {
   available: boolean;
+  saveFailed?: boolean;
   magnet: MagnetMode;
   enabled: boolean;
   undo: boolean;
@@ -82,6 +83,7 @@ export function installDrawingTools(actions: Actions) {
   const duplicate = get('drawing-duplicate');
   const lock = get('drawing-lock');
   const editNote = get('drawing-edit-note');
+  const settingsStatus = get<HTMLElement>('drawing-settings-status');
   const label = get<HTMLInputElement>('drawing-label');
   const labelSave = get('drawing-label-save');
   const fibonacci = get<HTMLElement>('drawing-fibonacci');
@@ -124,7 +126,7 @@ export function installDrawingTools(actions: Actions) {
   }
   activate(undo, actions.undo);
   activate(redo, actions.redo);
-  activate(menu, () => { if (!dialog.open) dialog.showModal(); });
+  activate(menu, () => { if (!dialog.open) { settingsStatus.textContent = ''; dialog.showModal(); } });
   activate(toolButton, () => { if (!picker.open) picker.showModal(); });
   activate(get('drawing-close'), () => dialog.close());
   activate(remove, actions.remove);
@@ -134,16 +136,24 @@ export function installDrawingTools(actions: Actions) {
     dialog.close();
     actions.editNote();
   });
-  activate(labelSave, () => actions.label(label.value.trim()));
+  activate(get('drawing-settings-done'), () => dialog.close());
+  label.addEventListener('input', () => { settingsStatus.textContent = ''; });
+  levels.addEventListener('input', () => { settingsStatus.textContent = ''; levelsError.textContent = ''; });
+  activate(labelSave, () => {
+    actions.label(label.value.trim());
+    settingsStatus.textContent = 'Подпись применена';
+  });
   activate(levelsSave, () => {
     const values = parseLevels(levels.value);
     if (!values) {
+      settingsStatus.textContent = '';
       levelsError.textContent = 'Укажите от 1 до 100 чисел, по одному в строке.';
       return;
     }
     levelsError.textContent = '';
     actions.levels(values);
     levels.value = values.join('\n');
+    settingsStatus.textContent = 'Уровни применены';
   });
   activate(levelsDefault, () => {
     if (!selectedDrawing) return;
@@ -151,6 +161,7 @@ export function installDrawingTools(actions: Actions) {
     actions.levels(values);
     levels.value = values.join('\n');
     levelsError.textContent = '';
+    settingsStatus.textContent = 'Стандартные уровни восстановлены';
   });
   activate(get('drawing-note-cancel'), () => note.close());
   textarea.addEventListener('input', () => { noteSave.disabled = !textarea.value.trim(); });
@@ -206,6 +217,7 @@ export function installDrawingTools(actions: Actions) {
         levelsError.textContent = '';
       }
       selectedDrawing = line;
+      if (state.saveFailed) settingsStatus.textContent = 'Изменения применены, но не сохранены в браузере';
       fibonacci.hidden = !isFibonacci(line);
       label.disabled = labelSave.disabled = levels.disabled = levelsSave.disabled = levelsDefault.disabled = line.locked;
       lock.textContent = line.locked ? 'Разблокировать' : 'Заблокировать';

@@ -251,3 +251,12 @@
 }
 #drawing-levels-error:empty { display: none; }
 #drawing-levels-error { color: #ef7083; margin: 0; }
+
+#drawing-settings-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.8125rem;
+}
+#drawing-settings-status:empty { display: none; }
+#drawing-settings-done { margin-left: auto; }
