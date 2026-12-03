@@ -34,7 +34,7 @@ test('Коррекция идёт от конца движения, расшир
     const priceAt = (y: number) => series.coordinateToPrice(y);
     expect(priceAt(retrace.labels[0].point.y)).toBeCloseTo(b.price);
     expect(priceAt(retrace.labels[4].point.y)).toBeCloseTo(b.price - sign * 20 * 0.618);
-    expect(priceAt(retrace.labels.at(-1)!.point.y)).toBeCloseTo(a.price);
+    expect(priceAt(retrace.labels[6].point.y)).toBeCloseTo(a.price);
     expect(priceAt(extension.labels[0].point.y)).toBeCloseTo(c.price);
     expect(priceAt(extension.labels[4].point.y)).toBeCloseTo(c.price + sign * 20 * 1.618);
   }
@@ -64,8 +64,8 @@ test('Подписи Фибоначчи и линейки используют �
   const first = point(0, 2396.0334);
   const second = point(1, 2396.49);
   const fib = projectShape(createDrawing('fib-retracement', [first, second]), moscowIndex)!.overlay!;
-  expect(fib.labels.at(-1)!.text).toBe('1 · 2\u00a0396');
-  expect(fib.labels.at(-1)!.point.y).toBe(series.priceToCoordinate(first.price)!);
+  expect(fib.labels[6].text).toBe('1 · 2\u00a0396');
+  expect(fib.labels[6].point.y).toBe(series.priceToCoordinate(first.price)!);
   const ruler = createDrawing('ruler', [first, second]);
   expect(projectShape(ruler, moscowIndex)!.overlay!.labels[0].text).toContain('Δ +0,5');
 
