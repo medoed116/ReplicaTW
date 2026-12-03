@@ -4,6 +4,7 @@ import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { mountDrawingEngine } from '../drawings/engine';
 import type { CandlePrices } from '../ui/market-legend';
+import { indicatorLabel } from './indicator-label';
 import { installChartTypes } from './chart-types';
 import { installCandleCountdown } from './candle-countdown';
 import { mountIndicators } from './indicators';
@@ -72,6 +73,7 @@ export function mountChart(container: HTMLElement) {
         priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false,
       }, 1);
       volume.attachPrimitive(drawings.volumeGuide);
+      indicatorLabel(volume, () => ['Объём']);
       volume.setData(currentData.map(volumeBar));
       chart.panes()[1].setStretchFactor(1);
     }

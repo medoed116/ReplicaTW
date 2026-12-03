@@ -1,6 +1,7 @@
 import { createSeriesMarkers, HistogramSeries, LineSeries } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, ISeriesPrimitive, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
+import { indicatorLabel } from './indicator-label';
 import { alligator, fractals, williamsOscillators } from './williams';
 import { readVolumePreference, saveVolumePreference } from '../storage/indicator-settings';
 
@@ -42,6 +43,12 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
   let profile: ISeriesPrimitive | undefined;
   const markers = createSeriesMarkers(candles, []);
   const configs = new Map<Kind, number>();
+  const refreshLabels = indicatorLabel(candles, () => [...configs].flatMap(([kind, period]) => {
+    if (kind === 'Alligator') return ['Alligator (13, 8, 5)'];
+    if (kind === 'Fractals') return ['Fractals (5)'];
+    if (kind === 'SMA' || kind === 'EMA' || kind === 'Профиль объёма') return [kind + ' (' + period + ')'];
+    return [];
+  }));
   const dialog = document.querySelector<HTMLDialogElement>('#indicators')!;
   document.querySelector<HTMLButtonElement>('#indicators-toggle')!.onclick = () => dialog.showModal();
   dialog.querySelectorAll<HTMLInputElement>('[data-kind] input').forEach(input => input.onchange = () => {
@@ -67,6 +74,7 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     if (profile) { candles.detachPrimitive(profile); profile = undefined; }
     for (const item of series) chart.removeSeries(item);
     series = [];
+    refreshLabels();
     markers.setMarkers(configs.has('Fractals') ? fractals(data) : []);
     const close = data.map(c => point(c, c.close));
     const line = (values: Point[], color: string, pane: number) => {
@@ -78,6 +86,7 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
         const values = williamsOscillators(data)[kind.toLowerCase() as 'ao' | 'ac'];
         const pane = chart.panes().length;
         const histogram = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
+        indicatorLabel(histogram, () => [kind]);
         histogram.setData(values.map((item, index) => ({ ...item,
           color: index === 0 || item.value >= values[index - 1].value ? '#36c8a5' : '#ef7083' })));
         series.push(histogram);
@@ -89,7 +98,10 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
       }
       if (kind === 'SMA') line(sma(close, period), '#f1c65a', 0);
       if (kind === 'EMA') line(ema(close, period), '#a58bff', 0);
-      if (kind === 'RSI') line(rsi(data, period), '#bd93ff', chart.panes().length);
+      if (kind === 'RSI') {
+        line(rsi(data, period), '#bd93ff', chart.panes().length);
+        indicatorLabel(series[series.length - 1], () => ['RSI (' + period + ')']);
+      }
       if (kind === 'MACD') {
         const fast = ema(close, period);
         const slow = ema(close, period * 2);
@@ -98,7 +110,9 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
         const signal = ema(macd, 9);
         const signalMap = new Map(signal.map(p => [p.time, p.value]));
         const pane = chart.panes().length;
-        line(macd, '#5ec8ff', pane); line(signal, '#f7ad62', pane);
+        line(macd, '#5ec8ff', pane);
+        indicatorLabel(series[series.length - 1], () => ['MACD (' + period + ', ' + period * 2 + ', 9)']);
+        line(signal, '#f7ad62', pane);
         const histogram = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
         histogram.setData(macd.filter(p => signalMap.has(p.time)).map(p => ({ ...p, value: p.value - signalMap.get(p.time)!, color: p.value >= signalMap.get(p.time)! ? '#36c8a580' : '#ef708380' })));
         series.push(histogram);
