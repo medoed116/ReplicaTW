@@ -5,6 +5,7 @@ import type { Instrument, Timeframe } from '../data/instruments';
 import { mountDrawingEngine } from '../drawings/engine';
 import { mountIndicators } from './indicators';
 import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
+import { installPriceScaleControls } from './price-scale';
 
 const green = '#36c8a5';
 const red = '#ef7083';
@@ -51,9 +52,11 @@ export function mountChart(container: HTMLElement) {
     upColor: green, downColor: red, wickUpColor: green, wickDownColor: red, borderVisible: false,
   });
   chart.panes()[0].setStretchFactor(4);
-  const drawings = mountDrawingEngine(container, chart, candles);
+  const priceScale = installPriceScaleControls(chart, document.querySelector<HTMLButtonElement>('#price-scale-auto')!);
+  const drawings = mountDrawingEngine(container, chart, candles, priceScale.setDrawingMode);
   let volume: ISeriesApi<'Histogram'> | undefined;
   let currentData: MoexCandle[] = [];
+  let currentTicker: Instrument['ticker'] | undefined;
   function setVolume(visible: boolean): void {
     container.setAttribute('aria-label', visible ? 'Свечной график с объёмом' : 'Свечной график');
     if (volume) chart.removeSeries(volume);
@@ -83,6 +86,8 @@ export function mountChart(container: HTMLElement) {
       } else {
         scale.setVisibleLogicalRange({ from: Math.max(0, data.length - 65) as Logical, to: (data.length + 2) as Logical });
       }
+      priceScale.showMarket(ticker !== currentTicker);
+      currentTicker = ticker;
       drawings.setMarket(data, timeframe, ticker);
       indicators.setData(data);
     },

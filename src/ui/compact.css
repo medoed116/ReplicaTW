@@ -4,6 +4,19 @@
 .market-quote strong { font-size: 1.1rem; }
 .chart-header { min-height: 0; padding: 4px 8px; gap: 3px; }
 .chart-source { gap: 2px 6px; }
+.price-scale-auto {
+  flex: none;
+  align-self: flex-start;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--muted);
+  touch-action: manipulation;
+}
+.price-scale-auto[aria-pressed="true"] {
+  border-color: #285448;
+  background: #142d2c;
+  color: var(--accent);
+}
 .timeframes { padding: 1px 4px; }
 .timeframes button { flex-basis: 43px; min-height: 40px; }
 .compact-actions { display: flex; gap: 4px; padding: 2px 4px; align-items: stretch; }

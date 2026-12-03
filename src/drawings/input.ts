@@ -33,7 +33,7 @@ export function installDrawingInput(
 ) {
   let gesture: Gesture | undefined;
 
-  function pixel(event: PointerEvent): Pixel {
+  function pixel(event: Pick<PointerEvent, 'clientX' | 'clientY'>): Pixel {
     const rect = element.getBoundingClientRect();
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
@@ -76,8 +76,13 @@ export function installDrawingInput(
   element.addEventListener('touchstart', event => {
     // Одиночным касанием управляет редактор. Два пальца остаются у шкалы графика.
     if (!actions.active()) return;
-    if (event.touches.length === 1) event.stopPropagation();
-    else cancel();
+    if (event.touches.length !== 1) {
+      cancel();
+      return;
+    }
+    const { x, y } = pixel(event.touches[0]);
+    const { width, height } = chart.paneSize();
+    if (x <= width || y < 0 || y >= height) event.stopPropagation();
   }, { capture: true, passive: true });
 
   element.addEventListener('pointerdown', event => {
