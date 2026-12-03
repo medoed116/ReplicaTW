@@ -78,6 +78,15 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
             }
             context.stroke();
           }
+          if (line.label && projected.anchors[0]) {
+            const anchor = projected.anchors[0];
+            if (anchor.x >= 0 && anchor.x <= transform.size.width && anchor.y >= 0 && anchor.y <= transform.size.height) {
+              context.fillStyle = color;
+              context.font = '12px system-ui, sans-serif';
+              context.textBaseline = 'bottom';
+              context.fillText(line.label, Math.max(0, anchor.x + 5), Math.max(12, anchor.y - 4), Math.max(1, transform.size.width - anchor.x - 5));
+            }
+          }
           if (line === selectedLine) {
             context.setLineDash([]);
             for (const point of shapeHandles(projected)) handle(context, point, line.locked ? '#9caac0' : color);

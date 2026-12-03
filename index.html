@@ -126,6 +126,15 @@
           <option value="dashed">Штрихи</option>
           <option value="dotted">Точки</option>
         </select></label>
+        <label>Подпись<input id="drawing-label" type="text" maxlength="160" placeholder="Текст на графике"></label>
+        <button class="drawing-dialog-button" id="drawing-label-save" type="button">Сохранить подпись</button>
+        <div id="drawing-fibonacci" hidden>
+          <label for="drawing-levels">Уровни Фибоначчи, по одному в строке</label>
+          <textarea id="drawing-levels" rows="6" spellcheck="false"></textarea>
+          <p id="drawing-levels-error" role="status"></p>
+          <button class="drawing-dialog-button" id="drawing-levels-save" type="button">Сохранить уровни</button>
+          <button class="drawing-dialog-button" id="drawing-levels-default" type="button">Вернуть стандартные</button>
+        </div>
         <button class="drawing-dialog-button" id="drawing-edit-note" type="button" hidden>Изменить текст</button>
       </div>
     </dialog>
