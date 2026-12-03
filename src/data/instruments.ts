@@ -1,5 +1,11 @@
 export const timeframes = ['1m', '5m', '10m', '15m', '30m', '1h', '3h', '4h', 'D', 'W', 'M'] as const;
 export type Timeframe = typeof timeframes[number];
+export const minuteFrames = ['5m', '15m', '30m'] as const;
+export const minuteGridVersion = 2;
+
+export function usesMinuteGrid(frame: Timeframe): boolean {
+  return minuteFrames.some(candidate => candidate === frame);
+}
 
 export const instruments = [
   { ticker: 'IRUS.P', name: 'Индекс Мосбиржи', source: 'MOEX · IMOEXF', contract: 'IMOEXF' },

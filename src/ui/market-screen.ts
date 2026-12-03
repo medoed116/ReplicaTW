@@ -1,6 +1,6 @@
 import type { mountChart } from '../chart/candlesticks';
 import { demoCandles } from '../data/demo';
-import { findInstrument, timeframes } from '../data/instruments';
+import { findInstrument, minuteGridVersion, timeframes, usesMinuteGrid } from '../data/instruments';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { combineCandles, firstChangedCandle, loadMarketPage } from '../data/market';
 import type { MarketPage } from '../data/market';
@@ -16,9 +16,9 @@ import { installTickerSearch } from './ticker-search';
 const price = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 const delta = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4, signDisplay: 'exceptZero' });
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
-const clock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, dateStyle: 'short', timeStyle: 'short' });
-const refreshClock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, timeStyle: 'short' });
-const minutes = new Intl.NumberFormat('ru-RU');
+const clock = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: moscowTimeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+});
 const refreshError = 'Не удалось обновить свечи.';
 
 interface Selection {
@@ -26,6 +26,8 @@ interface Selection {
   frame: Timeframe;
   key: string;
   history?: CachedHistory;
+  selectedCandle?: number;
+  checkedAt?: number;
   loading: boolean;
 }
 
@@ -36,7 +38,9 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   const status = $<HTMLParagraphElement>('market-status');
   const quote = $('market-price');
   const change = $('market-change');
-  const updated = $<HTMLTimeElement>('market-updated');
+  const candleTime = $<HTMLTimeElement>('market-candle-time');
+  const minuteTime = $<HTMLTimeElement>('market-minute-time');
+  const checkTime = $<HTMLTimeElement>('market-check-time');
   const refreshButton = $<HTMLButtonElement>('market-refresh');
   const refreshStamp = $('market-refresh-status');
   const delayBadge = $('market-delay');
@@ -46,20 +50,16 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   let displayed: Selection | undefined;
   const collection = installMarketCollection(() => requested?.history?.updatedAt, poll.setRapid);
 
-  function updateCandleStamp(history: CachedHistory): void {
-    const date = new Date(history.candles.at(-1)!.time * 1000);
-    const age = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
-    updated.dateTime = date.toISOString();
-    updated.textContent = `Свеча ${clock.format(date)} МСК · ${minutes.format(age)} мин назад`;
-    updated.title = 'Время начала последней свечи';
+  function setTime(element: HTMLTimeElement, seconds?: number): void {
+    if (seconds === undefined) {
+      element.removeAttribute('datetime');
+      element.textContent = '—';
+      return;
+    }
+    const date = new Date(seconds * 1000);
+    element.dateTime = date.toISOString();
+    element.textContent = clock.format(date);
   }
-
-  window.setInterval(() => {
-    if (!document.hidden && displayed?.history) updateCandleStamp(displayed.history);
-  }, 30_000);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && displayed?.history) updateCandleStamp(displayed.history);
-  });
 
   function setStatus(message: string): void {
     status.textContent = message;
@@ -97,7 +97,12 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     change.textContent = previous === undefined ? '—' : delta.format(last - previous);
     if (previous) change.textContent += ` (${percent.format((last - previous) / previous)})`;
     change.title = `Изменение к закрытию предыдущей свечи · ${selection.frame}`;
-    updateCandleStamp(history);
+    if (selection.selectedCandle !== undefined && !history.candles.some(candle => candle.time === selection.selectedCandle)) {
+      selection.selectedCandle = undefined;
+    }
+    setTime(candleTime, selection.selectedCandle ?? history.candles.at(-1)!.time);
+    setTime(minuteTime, history.lastMinute ?? (selection.frame === '1m' ? history.candles.at(-1)!.time : undefined));
+    setTime(checkTime, selection.checkedAt);
     delayBadge.hidden = false;
     delayBadge.title = 'Задержка источника MOEX. История публикуется отдельными снимками.';
     updateSession(history);
@@ -125,12 +130,12 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     if (current && Date.parse(current.updatedAt) >= Date.parse(first.updatedAt)) return;
     const history = { ...first, nextPage: 1 };
     if (current && displayed === selection && current.candles.at(-1)!.time >= first.candles[0].time) {
-      const earliest = Math.max(current.candles[0].time, first.candles[0].time);
-      const offset = current.candles.findIndex(candle => candle.time >= earliest);
-      const tail = combineCandles(current.candles.slice(offset), first.candles.filter(candle => candle.time >= earliest));
-      history.candles = [...current.candles.slice(0, offset), ...tail];
+      const offset = current.candles.findIndex(candle => candle.time >= first.candles[0].time);
+      history.candles = [...current.candles.slice(0, offset), ...first.candles];
       const start = firstChangedCandle(current.candles, history.candles, offset);
-      if (start < history.candles.length) chart.updateTail(current.candles, history.candles, start);
+      if (start < Math.max(history.candles.length, current.candles.length)) {
+        chart.updateTail(current.candles, history.candles, start);
+      }
       selection.history = history;
       updateQuote(selection, history);
     } else {
@@ -143,14 +148,21 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     const { instrument, frame, history } = selection;
     const tail = fresh || Boolean(signal && history);
     const cache = fresh ? 'no-store' : 'no-cache';
-    let data = await loadMarketPage(instrument, frame, tail ? 'tail' : 0, signal, cache);
-    if (tail && (!history || data.candles[0].time > history.candles.at(-1)!.time)) {
-      data = await loadMarketPage(instrument, frame, 0, signal, cache);
-    }
-    if (signal?.aborted) throw signal.reason;
-    if (requested === selection) {
-      applySnapshot(selection, data);
-      collection.observeSnapshot(selection.history?.updatedAt ?? data.updatedAt);
+    try {
+      let data = await loadMarketPage(instrument, frame, tail ? 'tail' : 0, signal, cache);
+      if (tail && (!history || data.candles[0].time > history.candles.at(-1)!.time)) {
+        data = await loadMarketPage(instrument, frame, 0, signal, cache);
+      }
+      if (signal?.aborted) throw signal.reason;
+      if (requested === selection) {
+        applySnapshot(selection, data);
+        collection.observeSnapshot(selection.history?.updatedAt ?? data.updatedAt);
+      }
+    } finally {
+      if (requested === selection) {
+        selection.checkedAt = Date.now() / 1000;
+        if (!displayed || displayed === selection) setTime(checkTime, selection.checkedAt);
+      }
     }
   }
 
@@ -164,7 +176,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     try {
       await refresh(selection, controller.signal, true);
       if (requested === selection) {
-        refreshStamp.textContent = `обновлено ${refreshClock.format(new Date())}`;
+        refreshStamp.textContent = '';
         setStatus('');
       }
     } catch (error) {
@@ -179,7 +191,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   });
 
   async function select(instrument: Instrument, frame: Timeframe): Promise<void> {
-    const key = `${instrument.ticker}/${frame}`;
+    const key = `${instrument.ticker}/${frame}${usesMinuteGrid(frame) ? `@${minuteGridVersion}` : ''}`;
     if (requested?.key === key && requested.loading) return;
     if (requested?.key === key && displayed === requested && status.hidden) return;
 
@@ -278,5 +290,10 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
 
   installTickerSearch(preferences, instrument => void select(instrument, preferences.timeframe), () => savePreferences(preferences));
   chart.onNearStart(() => void loadEarlier());
+  chart.onCandleSelection(time => {
+    if (!displayed || displayed.selectedCandle === time) return;
+    displayed.selectedCandle = time;
+    setTime(candleTime, time);
+  });
   void select(findInstrument(preferences.ticker)!, preferences.timeframe);
 }

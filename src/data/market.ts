@@ -1,4 +1,5 @@
 import type { Instrument, Timeframe } from './instruments';
+import { minuteGridVersion, usesMinuteGrid } from './instruments';
 import type { MoexCandle } from './moex';
 
 export interface MarketPage {
@@ -6,6 +7,8 @@ export interface MarketPage {
   pages: number;
   candles: MoexCandle[];
   closed?: boolean;
+  lastMinute?: number;
+  minuteGridVersion?: number;
 }
 
 export async function loadMarketPage(
@@ -18,6 +21,8 @@ export async function loadMarketPage(
 
   const data = await response.json() as MarketPage;
   if (!Number.isFinite(Date.parse(data.updatedAt)) || !Number.isInteger(data.pages) || data.pages <= (page === 'tail' ? 0 : page)
+    || (usesMinuteGrid(frame) && data.minuteGridVersion !== minuteGridVersion)
+    || (data.lastMinute !== undefined && !Number.isSafeInteger(data.lastMinute))
     || !Array.isArray(data.candles) || data.candles.length === 0 || !data.candles.every((candle, index) =>
       candle && Number.isSafeInteger(candle.time)
       && (index === 0 || candle.time > data.candles[index - 1].time)

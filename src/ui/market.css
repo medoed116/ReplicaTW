@@ -104,6 +104,19 @@
   color: #e2e9f4;
 }
 
+.market-times {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-times span {
+  white-space: nowrap;
+  color: var(--muted);
+}
+
 .chart-source .market-badge {
   padding: 1px 5px;
   border-radius: 4px;
