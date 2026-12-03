@@ -83,7 +83,7 @@ export function measurement(drawing: Drawing, pixels: Pixel[], transform: Transf
   return overlay;
 }
 
-export function paintOverlay(context: CanvasRenderingContext2D, overlay: Overlay, size: Transform['size']): void {
+export function paintOverlay(context: CanvasRenderingContext2D, overlay: Overlay, size: Transform['size'], transparentLabels = false): void {
   function trace(points: Pixel[]): void {
     context.beginPath();
     context.moveTo(points[0].x, points[0].y);
@@ -106,8 +106,10 @@ export function paintOverlay(context: CanvasRenderingContext2D, overlay: Overlay
   function label(text: string, x: number, y: number, center = false): void {
     const width = Math.min(size.width, context.measureText(text).width + 8);
     const left = Math.max(0, Math.min(size.width - width, center ? x - width / 2 : x + 2));
-    context.fillStyle = '#151e2b';
-    context.fillRect(left, y - 7, width, 14);
+    if (!transparentLabels) {
+      context.fillStyle = '#151e2b';
+      context.fillRect(left, y - 7, width, 14);
+    }
     context.fillStyle = '#edf2fa';
     context.fillText(text, left + 4, y, Math.max(1, width - 8));
   }
