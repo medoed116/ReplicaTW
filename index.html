@@ -129,7 +129,11 @@
       <div class="drawing-style-fields"><p>Графики построены с использованием <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>. Copyright (с) 2025 TradingView, Inc.</p>
       <button class="drawing-dialog-button" id="backup-export" type="button">Экспортировать разметку и настройки</button>
       <button class="drawing-dialog-button" id="backup-import" type="button">Импортировать из JSON</button>
-      <input id="backup-file" type="file" accept="application/json,.json" hidden><p id="backup-status" role="status"></p></div>
+      <input id="backup-file" type="file" accept="application/json,.json" hidden><p id="backup-status" role="status"></p>
+      <div class="alor-check">
+        <button class="drawing-dialog-button" id="alor-check-button" type="button" aria-controls="alor-check-results">Проверить Алор</button>
+        <div id="alor-check-results" class="alor-check-results" role="status" hidden></div>
+      </div></div>
     </dialog>
     <dialog class="ticker-search" id="ticker-search" aria-labelledby="ticker-search-title">
       <header class="debug-heading">
