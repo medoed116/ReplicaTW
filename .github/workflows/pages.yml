@@ -1,62 +1,16 @@
-name: Публикация на GitHub Pages
-
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-  schedule:
-    - cron: "3-59/10 * * * *"
-
-concurrency:
-  group: github-pages
-  cancel-in-progress: false
-
+name: Проверка свечи NG1
+on: workflow_dispatch
 jobs:
-  build:
+  inspect:
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
-      - run: bun test
-      - run: bun run build
-      - name: Загрузить свечи MOEX
-        run: bun scripts/fetch-moex.ts
+      - name: Сверить минутную свечу с лентой сделок MOEX
         env:
           NODE_EXTRA_CA_CERTS: scripts/certificates/russian-trusted-root.crt
-      - name: Загрузить историю для графика
-        run: bun scripts/fetch-market.ts
-        env:
-          NODE_EXTRA_CA_CERTS: scripts/certificates/russian-trusted-root.crt
-      - name: Проверить группировку и сверить 10m и 60m с ISS
-        run: bun scripts/verify-market-frames.ts
-      - name: Сохранить список расхождений с ISS
-        uses: actions/upload-artifact@v4
-        with:
-          name: moex-iss-differences
-          path: reports/moex-iss-differences.csv
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-
-  deploy:
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Опубликовать сайт
-        id: deployment
-        uses: actions/deploy-pages@v4
+        run: bun scripts/inspect-ng1.ts
