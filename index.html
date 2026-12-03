@@ -12,19 +12,26 @@
   </head>
   <body>
     <div class="shell">
-      <header class="market-header">
-        <button class="ticker-button" id="ticker-button" type="button" aria-label="Выбрать тикер"
-          aria-haspopup="dialog" aria-controls="ticker-search">
-          <span class="ticker-name"><span id="current-ticker">IRUS.P</span><span class="ticker-caret" aria-hidden="true"></span></span>
-          <span class="instrument-name" id="instrument-name">Индекс Мосбиржи</span>
-        </button>
-        <div class="market-quote" id="market-quote" aria-label="Цена и изменение">
-          <strong id="market-price">—</strong>
-          <span id="market-change">—</span>
-        </div>
-      </header>
       <main class="board">
         <header class="chart-header">
+          <div class="market-heading">
+            <div class="market-identity">
+              <strong id="market-symbol">IRUS.P</strong>
+              <span id="instrument-name">Индекс Мосбиржи</span>
+            </div>
+            <div class="market-quote" aria-label="Последняя цена и изменение">
+              <strong id="market-price">—</strong>
+              <span id="market-change">—</span>
+            </div>
+            <button class="market-refresh price-scale-auto" id="price-scale-auto" type="button"
+              aria-label="Автомасштаб цены" aria-pressed="true" disabled>Авто</button>
+          </div>
+          <dl class="candle-legend" id="candle-legend" aria-label="Цены свечи">
+            <div><dt><abbr title="Открытие">Откр</abbr></dt><dd id="candle-open">—</dd></div>
+            <div><dt><abbr title="Максимум">Макс</abbr></dt><dd id="candle-high">—</dd></div>
+            <div><dt><abbr title="Минимум">Мин</abbr></dt><dd id="candle-low">—</dd></div>
+            <div><dt><abbr title="Закрытие">Закр</abbr></dt><dd id="candle-close">—</dd></div>
+          </dl>
           <div class="chart-source">
             <span id="market-source">MOEX · IMOEXF</span>
             <button class="market-refresh" id="market-refresh" type="button" disabled>Обновить</button>
@@ -37,35 +44,55 @@
               <span>Проверка <time id="market-check-time" title="Время последней проверки данных">—</time></span>
             </div>
           </div>
-          <button class="market-refresh price-scale-auto" id="price-scale-auto" type="button"
-            aria-label="Автомасштаб цены" aria-pressed="true" disabled>Авто</button>
         </header>
-        <p class="market-status" id="market-status" role="status" hidden></p>
         <div class="chart drawing-area" id="chart-area">
+          <p class="market-status" id="market-status" role="status" hidden></p>
           <div id="chart" role="region" aria-label="Свечной график"></div>
         </div>
         <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
           <p id="drawing-hint" role="status"></p>
-          <div class="drawing-hud-scroll">
-            <div class="drawing-hud-tools">
-              <button type="button" id="drawing-tool" aria-haspopup="dialog" aria-controls="drawing-picker">Инструмент</button>
-              <button type="button" id="drawing-undo" aria-label="Отменить" title="Отменить">↶</button>
-              <button type="button" id="drawing-redo" aria-label="Повторить" title="Повторить">↷</button>
-              <button type="button" id="drawing-menu" aria-haspopup="dialog" aria-controls="drawing-style">Стиль</button>
+          <div class="drawing-hud-bar">
+            <div class="drawing-hud-scroll">
+              <div class="drawing-hud-tools">
+                <button type="button" id="drawing-undo" aria-label="Отменить" title="Отменить">↶</button>
+                <button type="button" id="drawing-redo" aria-label="Повторить" title="Повторить">↷</button>
+                <button type="button" id="drawing-menu" aria-haspopup="dialog" aria-controls="drawing-style">Стиль</button>
+              </div>
+              <div class="drawing-line-actions" id="drawing-line-actions" role="group" aria-label="Действия с выбранным рисунком" hidden>
+                <button id="drawing-duplicate" type="button">Дублировать</button>
+                <button id="drawing-lock" type="button" aria-pressed="false">Заблокировать</button>
+                <button id="drawing-delete" type="button">Удалить</button>
+              </div>
             </div>
-            <div class="drawing-line-actions" id="drawing-line-actions" role="group" aria-label="Действия с выбранным рисунком" hidden>
-              <button id="drawing-duplicate" type="button">Дублировать</button>
-              <button id="drawing-lock" type="button" aria-pressed="false">Заблокировать</button>
-              <button id="drawing-delete" type="button">Удалить</button>
-            </div>
+            <button class="drawing-done" type="button" id="drawing-done" aria-label="Выйти из режима рисования">Готово</button>
           </div>
         </div>
-        <div class="chart-navigation"><div id="timeframes" class="timeframes" role="group" aria-label="Таймфрейм"></div></div>
-        <div class="compact-actions">
-          <button class="drawing-toggle" id="drawing-toggle" type="button" aria-label="Режим рисования" aria-pressed="false" disabled>Рисование</button>
-          <button class="drawing-toggle" id="indicators-toggle" type="button">Индикаторы</button>
-          <button class="moex-check-button" type="button" id="about-toggle">О приложении</button>
-        </div>
+        <nav class="chart-toolbar" aria-label="Управление графиком">
+          <div class="toolbar-market">
+            <button id="ticker-button" type="button" aria-label="Выбрать тикер" aria-describedby="current-ticker"
+              aria-haspopup="dialog" aria-controls="ticker-search">
+              <span id="current-ticker">IRUS.P</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+            </button>
+            <button id="timeframe-button" type="button" aria-label="Выбрать таймфрейм" aria-describedby="current-timeframe"
+              aria-haspopup="dialog" aria-controls="timeframe-picker">
+              <span id="current-timeframe">1h</span>
+            </button>
+          </div>
+          <div class="toolbar-actions">
+            <button id="drawing-toggle" type="button" aria-label="Инструменты рисования" title="Инструменты рисования"
+              aria-haspopup="dialog" aria-controls="drawing-picker" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/></svg>
+              <span>Рисование</span>
+            </button>
+            <button id="indicators-toggle" type="button" aria-label="Индикаторы" title="Индикаторы" aria-haspopup="dialog" aria-controls="indicators">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M5 13l4-4 4 3 6-7"/></svg>
+            </button>
+            <button id="about-toggle" type="button" aria-label="О приложении" title="О приложении" aria-haspopup="dialog" aria-controls="about-dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+            </button>
+          </div>
+        </nav>
         <footer class="board-footer">
           <a class="compact-attribution" href="https://www.tradingview.com/" aria-label="TradingView Lightweight Charts" title="TradingView Lightweight Charts">TV</a>
           <small class="build">v<span id="version"></span> <span aria-hidden="true">·</span>
@@ -108,6 +135,7 @@
         <label><input type="radio" name="magnet" value="weak"> Слабый</label>
         <label><input type="radio" name="magnet" value="strong"> Сильный</label>
       </fieldset>
+      <button class="drawing-dialog-button drawing-edit-mode" id="drawing-edit-mode" type="button">Редактировать разметку</button>
       <div class="drawing-tool-list" id="drawing-tool-list"></div>
     </dialog>
     <dialog class="drawing-style" id="drawing-note" aria-labelledby="drawing-note-title">
@@ -149,14 +177,22 @@
         <p id="market-collection-status" role="status"></p>
       </section></div>
     </dialog>
+    <dialog class="ticker-search" id="timeframe-picker" aria-labelledby="timeframe-picker-title">
+      <header class="debug-heading">
+        <h2 id="timeframe-picker-title">Таймфрейм</h2>
+        <form method="dialog"><button class="debug-close" type="submit" aria-label="Закрыть таймфреймы">×</button></form>
+      </header>
+      <div class="timeframes" id="timeframes" role="group" aria-label="Таймфреймы"></div>
+    </dialog>
     <dialog class="ticker-search" id="ticker-search" aria-labelledby="ticker-search-title">
       <header class="debug-heading">
-        <h2 id="ticker-search-title">Инструменты</h2>
+        <h2 id="ticker-search-title">Тикеры</h2>
         <form method="dialog">
           <button class="debug-close" type="submit" aria-label="Закрыть поиск">×</button>
         </form>
       </header>
-      <input type="search" id="ticker-query" placeholder="Тикер или название" aria-label="Тикер или название" autofocus />
+      <input type="search" id="ticker-query" placeholder="Тикер или название" aria-label="Тикер или название"
+        autocomplete="off" autocapitalize="none" spellcheck="false" />
       <button class="favorite-filter" type="button" id="favorite-filter" aria-pressed="true">Избранное</button>
       <ul class="ticker-results" id="ticker-results" aria-label="Инструменты"></ul>
     </dialog>

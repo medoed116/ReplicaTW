@@ -1,8 +1,9 @@
-import { CandlestickSeries, ColorType, HistogramSeries, createChart } from 'lightweight-charts';
-import type { ISeriesApi, Logical, UTCTimestamp } from 'lightweight-charts';
+import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, TrackingModeExitMode, createChart } from 'lightweight-charts';
+import type { ISeriesApi, Logical, MouseEventParams, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { mountDrawingEngine } from '../drawings/engine';
+import type { CandlePrices } from '../ui/market-legend';
 import { mountIndicators } from './indicators';
 import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
 import { installPriceScaleControls } from './price-scale';
@@ -36,6 +37,8 @@ export function mountChart(container: HTMLElement) {
       horzLines: { color: '#1d2837' },
     },
     localization: { locale: 'ru-RU', timeFormatter: formatMoscowCrosshair },
+    crosshair: { mode: CrosshairMode.Normal },
+    trackingMode: { exitMode: TrackingModeExitMode.OnTouchEnd },
     rightPriceScale: { borderColor: '#2a3647' },
     timeScale: {
       borderColor: '#2a3647',
@@ -76,6 +79,7 @@ export function mountChart(container: HTMLElement) {
     show(data: MoexCandle[], timeframe: Timeframe, prepend: number | null, ticker?: Instrument['ticker']): void {
       const scale = chart.timeScale();
       const range = prepend === null ? null : scale.getVisibleLogicalRange();
+      if (prepend === null) chart.clearCrosshairPosition();
       scale.applyOptions({ timeVisible: timeframe !== 'D' && timeframe !== 'W' && timeframe !== 'M' });
       candles.setData(data.map(candleBar));
       currentData = data;
@@ -121,12 +125,16 @@ export function mountChart(container: HTMLElement) {
         if (range && range.from < 50) load();
       });
     },
-    onCandleSelection(select: (time: number) => void): void {
-      const onPoint: Parameters<typeof chart.subscribeCrosshairMove>[0] = event => {
-        if (typeof event.time === 'number' && event.seriesData.has(candles)) select(event.time);
-      };
-      chart.subscribeCrosshairMove(onPoint);
-      chart.subscribeClick(onPoint);
+    onCandleSelection(select: (candle?: CandlePrices) => void): void {
+      function atPoint(event: MouseEventParams): CandlePrices | undefined {
+        const data = event.seriesData.get(candles);
+        if (typeof event.time === 'number' && data && 'open' in data) {
+          const { open, high, low, close } = data;
+          return { time: event.time, open, high, low, close };
+        }
+      }
+      chart.subscribeCrosshairMove(event => select(atPoint(event)));
+      chart.subscribeClick(event => select(atPoint(event)));
     },
   };
 }

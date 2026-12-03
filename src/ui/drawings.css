@@ -1,16 +1,3 @@
-.chart-navigation {
-  display: flex;
-  min-width: 0;
-  border-top: 1px solid var(--border);
-}
-
-.chart-navigation .timeframes {
-  flex: 1;
-  min-width: 0;
-  border-top: 0;
-}
-
-.drawing-toggle,
 .drawing-hud button {
   min-height: 44px;
   padding: 0 11px;
@@ -23,19 +10,12 @@
   touch-action: manipulation;
 }
 
-.drawing-toggle {
-  flex: none;
-  margin: 5px 0 5px 9px;
-}
-
-.drawing-toggle[aria-pressed="true"],
 .drawing-line-actions [aria-pressed="true"] {
   color: var(--accent);
   border-color: #285448;
   background: #142d2c;
 }
 
-.drawing-toggle:disabled,
 .drawing-hud button:disabled,
 .drawing-style :disabled {
   opacity: 0.45;
@@ -73,6 +53,7 @@
   min-height: min(270px, 35dvh);
 }
 
+.drawing-hud-bar,
 .drawing-hud-scroll,
 .drawing-hud-tools,
 .drawing-line-actions:not([hidden]) {
@@ -82,11 +63,19 @@
 }
 
 .drawing-hud-scroll {
+  flex: 1;
+  min-width: 0;
   padding: 3px 6px;
   overflow-x: auto;
   scrollbar-width: thin;
   scrollbar-color: #344357 transparent;
   overscroll-behavior-inline: contain;
+}
+
+.drawing-hud .drawing-done {
+  flex: none;
+  margin-right: 6px;
+  color: var(--accent);
 }
 
 .drawing-hud-tools,
@@ -197,6 +186,10 @@
   padding: 12px;
 }
 
+.drawing-edit-mode {
+  margin: 8px 12px 0;
+}
+
 .drawing-tool-list h3 {
   grid-column: 1 / -1;
   margin: 6px 0 0;
@@ -243,10 +236,6 @@
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
-  .drawing-toggle {
-    margin-block: 2px;
-  }
-
   .board:has(.drawing-hud:not([hidden])) .drawing-area {
     min-height: 95px;
   }
