@@ -1,0 +1,34 @@
+.alor-check {
+  width: 100%;
+  min-width: 0;
+}
+
+.alor-check-results {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.alor-check-results section + section {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.alor-check-results h3,
+.alor-check-results dl {
+  margin: 0;
+}
+
+.alor-check-results dt {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.alor-check-results dd {
+  margin: 0;
+}
