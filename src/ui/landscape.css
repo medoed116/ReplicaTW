@@ -1,0 +1,174 @@
+@media (orientation: landscape) and (max-height: 540px) {
+  .shell {
+    min-height: min(350px, 100dvh);
+    padding-block: max(1px, env(safe-area-inset-top)) max(2px, env(safe-area-inset-bottom));
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+  }
+
+  .board {
+    border-radius: 9px;
+  }
+
+  .chart {
+    min-height: 150px;
+  }
+
+  .board:has(.drawing-hud:not([hidden])) .drawing-area {
+    min-height: 95px;
+  }
+
+  .chart-header {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 6px;
+    padding: 1px 6px;
+    font-size: 0.6875rem;
+    line-height: 1.15;
+  }
+
+  .market-heading {
+    grid-template-columns: minmax(0, max-content) auto auto;
+    gap: 6px;
+  }
+
+  .market-identity,
+  .market-quote {
+    gap: 1px;
+  }
+
+  .market-identity span {
+    max-width: 21ch;
+  }
+
+  .market-identity strong,
+  .market-quote strong {
+    font-size: 0.8125rem;
+  }
+
+  .price-scale-auto {
+    min-width: 38px;
+    min-height: 30px;
+  }
+
+  .candle-legend {
+    border-radius: 6px;
+    align-items: stretch;
+  }
+
+  .candle-legend > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3px;
+    padding: 5px 6px;
+  }
+
+  .chart-source {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 4px;
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chart-source > * {
+    flex: none;
+  }
+
+  .chart-source .market-refresh {
+    min-height: 25px;
+  }
+
+  .market-times {
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-inline-start: auto;
+  }
+
+  .chart-bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    border-top: 1px solid var(--border);
+    background: #121b29;
+  }
+
+  .chart-toolbar,
+  .chart-bottom .board-footer {
+    border-top: 0;
+    padding: 1px 5px;
+  }
+
+  .chart-toolbar button {
+    min-width: 38px;
+    min-height: 34px;
+    padding-inline: 6px;
+    font-size: 0.6875rem;
+  }
+
+  .toolbar-actions svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .toolbar-market {
+    border-radius: 6px;
+  }
+
+  .chart-bottom .board-footer {
+    gap: 5px;
+    border-inline-start: 1px solid var(--border);
+  }
+
+  .compact-attribution {
+    width: 21px;
+    height: 21px;
+  }
+
+  .drawing-hud:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  #drawing-hint {
+    flex: 0 1 28ch;
+    margin: 0 0 0 6px;
+    font-size: 0.6875rem;
+    line-height: 1.1;
+  }
+
+  .drawing-hud-bar {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .drawing-hud-scroll {
+    padding-block: 1px;
+  }
+
+  .drawing-hud button {
+    min-width: 38px;
+    min-height: 34px;
+    font-size: 0.6875rem;
+  }
+
+  #drawing-undo,
+  #drawing-redo {
+    font-size: 1rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
+  .candle-legend > div {
+    display: grid;
+    gap: 1px;
+    padding-block: 2px;
+  }
+
+  .toolbar-actions button span {
+    display: none;
+  }
+}

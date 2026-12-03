@@ -111,6 +111,10 @@
   gap: 3px 6px;
 }
 
+.chart-bottom {
+  flex: none;
+}
+
 .chart-toolbar {
   display: flex;
   flex: none;
@@ -252,7 +256,7 @@
   .toolbar-actions button span { display: inline; }
 }
 
-@media (min-width: 48rem), (orientation: landscape) and (max-height: 540px) {
+@media (min-width: 48rem) {
   .chart-header {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;

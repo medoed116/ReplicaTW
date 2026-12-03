@@ -234,9 +234,3 @@
 #drawing-delete {
   color: #ff9ba8;
 }
-
-@media (orientation: landscape) and (max-height: 540px) {
-  .board:has(.drawing-hud:not([hidden])) .drawing-area {
-    min-height: 95px;
-  }
-}

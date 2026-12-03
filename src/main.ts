@@ -9,6 +9,7 @@ import './ui/market.css';
 import './ui/compact.css';
 import './ui/ticker-search.css';
 import './ui/drawings.css';
+import './ui/landscape.css';
 
 installBackup();
 installDebugPanel();
