@@ -9,6 +9,7 @@ import { moexClosure } from '../data/market-session';
 import { readHistory, readPreferences, saveHistory, savePreferences } from '../data/market-storage';
 import type { CachedHistory } from '../data/market-storage';
 import { moscowTimeZone } from '../data/moscow-time';
+import { installMarketCollection } from './market-collection';
 import { describeError } from './network-log';
 import { installTickerSearch } from './ticker-search';
 
@@ -16,6 +17,7 @@ const price = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 const delta = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4, signDisplay: 'exceptZero' });
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 const clock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, dateStyle: 'short', timeStyle: 'short' });
+const refreshClock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, timeStyle: 'short' });
 const minutes = new Intl.NumberFormat('ru-RU');
 const refreshError = 'Не удалось обновить свечи.';
 
@@ -35,11 +37,14 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   const quote = $('market-price');
   const change = $('market-change');
   const updated = $<HTMLTimeElement>('market-updated');
+  const refreshButton = $<HTMLButtonElement>('market-refresh');
+  const refreshStamp = $('market-refresh-status');
   const delayBadge = $('market-delay');
   const closedBadge = $('market-closed');
   const poll = createMarketPoller(error => setStatus(`${refreshError} ${describeError(error)}`));
   let requested: Selection | undefined;
   let displayed: Selection | undefined;
+  const collection = installMarketCollection(() => requested?.history?.updatedAt, poll.setRapid);
 
   function updateCandleStamp(history: CachedHistory): void {
     const date = new Date(history.candles.at(-1)!.time * 1000);
@@ -59,6 +64,11 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   function setStatus(message: string): void {
     status.textContent = message;
     status.hidden = !message;
+  }
+
+  function setLoading(selection: Selection, loading: boolean): void {
+    selection.loading = loading;
+    if (requested === selection) refreshButton.disabled = loading;
   }
 
   function setHeading(instrument: Instrument): void {
@@ -129,27 +139,58 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     void saveHistory(selection.key, history);
   }
 
-  async function refresh(selection: Selection, signal?: AbortSignal): Promise<void> {
+  async function refresh(selection: Selection, signal?: AbortSignal, fresh = false): Promise<void> {
     const { instrument, frame, history } = selection;
-    let data = await loadMarketPage(instrument, frame, signal && history ? 'tail' : 0, signal);
-    if (signal && history && data.candles[0].time > history.candles.at(-1)!.time) {
-      data = await loadMarketPage(instrument, frame, 0, signal);
+    const tail = fresh || Boolean(signal && history);
+    const cache = fresh ? 'no-store' : 'no-cache';
+    let data = await loadMarketPage(instrument, frame, tail ? 'tail' : 0, signal, cache);
+    if (tail && (!history || data.candles[0].time > history.candles.at(-1)!.time)) {
+      data = await loadMarketPage(instrument, frame, 0, signal, cache);
     }
     if (signal?.aborted) throw signal.reason;
-    if (requested === selection) applySnapshot(selection, data);
+    if (requested === selection) {
+      applySnapshot(selection, data);
+      collection.observeSnapshot(selection.history?.updatedAt ?? data.updatedAt);
+    }
   }
+
+  refreshButton.addEventListener('click', async () => {
+    const selection = requested;
+    if (!selection || selection.loading) return;
+    setLoading(selection, true);
+    refreshStamp.textContent = 'Обновляем…';
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10_000);
+    try {
+      await refresh(selection, controller.signal, true);
+      if (requested === selection) {
+        refreshStamp.textContent = `обновлено ${refreshClock.format(new Date())}`;
+        setStatus('');
+      }
+    } catch (error) {
+      if (requested === selection) {
+        refreshStamp.textContent = '';
+        setStatus(`${refreshError} ${controller.signal.aborted ? 'Истекло время ожидания.' : describeError(error)}`);
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      setLoading(selection, false);
+    }
+  });
 
   async function select(instrument: Instrument, frame: Timeframe): Promise<void> {
     const key = `${instrument.ticker}/${frame}`;
     if (requested?.key === key && requested.loading) return;
     if (requested?.key === key && displayed === requested && status.hidden) return;
 
-    poll();
+    poll.setTask();
+    refreshStamp.textContent = '';
     preferences.ticker = instrument.ticker;
     preferences.timeframe = frame;
     savePreferences(preferences);
     const selection: Selection = { instrument, frame, key, loading: true };
     requested = selection;
+    setLoading(selection, true);
     if (!displayed) setHeading(instrument);
     setStatus(`Загрузка ${instrument.ticker} · ${frame}…`);
 
@@ -170,16 +211,16 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       }
       setStatus(`${instrument.ticker} · ${frame}. ${describeError(error)}`);
     } finally {
-      selection.loading = false;
-      if (requested === selection) poll(async signal => {
+      setLoading(selection, false);
+      if (requested === selection) poll.setTask(async signal => {
         if (selection.loading) return;
         const recovering = !selection.history;
-        selection.loading = true;
+        setLoading(selection, true);
         try {
-          await refresh(selection, signal);
+          await refresh(selection, signal, collection.isWaiting());
           if (recovering || status.textContent?.startsWith(refreshError)) setStatus('');
         } finally {
-          selection.loading = false;
+          setLoading(selection, false);
           if (requested === selection && displayed === selection && selection.history) {
             updateSession(selection.history);
           }
@@ -192,7 +233,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     const selection = requested;
     let history = selection?.history;
     if (!selection || selection !== displayed || selection.loading || !history || history.nextPage >= history.pages) return;
-    selection.loading = true;
+    setLoading(selection, true);
     setStatus('Загрузка ранних свечей…');
 
     try {
@@ -221,7 +262,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     } catch (error) {
       if (requested === selection) setStatus(describeError(error));
     } finally {
-      selection.loading = false;
+      setLoading(selection, false);
     }
   }
 

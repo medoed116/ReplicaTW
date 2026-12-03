@@ -1,6 +1,7 @@
 import { HistogramSeries, LineSeries } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, ISeriesPrimitive, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
+import { readVolumePreference, saveVolumePreference } from '../storage/indicator-settings';
 
 type Kind = 'SMA' | 'EMA' | 'RSI' | 'MACD' | 'Профиль объёма';
 type Point = { time: UTCTimestamp; value: number };
@@ -50,10 +51,14 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     if (enabled) configs.set(kind, Number(period.value)); else configs.delete(kind);
     render();
   });
-  document.querySelector<HTMLInputElement>('#volume-toggle')!.onchange = event => {
+  const volumeToggle = document.querySelector<HTMLInputElement>('#volume-toggle')!;
+  volumeToggle.checked = readVolumePreference();
+  if (volumeToggle.checked) setVolume(true);
+  volumeToggle.onchange = () => {
     for (const item of series) chart.removeSeries(item);
     series = [];
-    setVolume((event.target as HTMLInputElement).checked);
+    setVolume(volumeToggle.checked);
+    saveVolumePreference(volumeToggle.checked);
     render();
   };
   function render() {

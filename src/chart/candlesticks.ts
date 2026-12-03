@@ -50,23 +50,24 @@ export function mountChart(container: HTMLElement) {
   const candles = chart.addSeries(CandlestickSeries, {
     upColor: green, downColor: red, wickUpColor: green, wickDownColor: red, borderVisible: false,
   });
+  chart.panes()[0].setStretchFactor(4);
+  const drawings = mountDrawingEngine(container, chart, candles);
   let volume: ISeriesApi<'Histogram'> | undefined;
   let currentData: MoexCandle[] = [];
   function setVolume(visible: boolean): void {
+    container.setAttribute('aria-label', visible ? 'Свечной график с объёмом' : 'Свечной график');
     if (volume) chart.removeSeries(volume);
     volume = undefined;
     if (visible) {
       volume = chart.addSeries(HistogramSeries, {
         priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false,
       }, 1);
+      volume.attachPrimitive(drawings.volumeGuide);
       volume.setData(currentData.map(volumeBar));
-      chart.panes()[0].setStretchFactor(4);
       chart.panes()[1].setStretchFactor(1);
     }
   }
-  setVolume(true);
   const indicators = mountIndicators(chart, candles, setVolume);
-  const drawings = mountDrawingEngine(container, chart, candles);
 
   return {
     show(data: MoexCandle[], timeframe: Timeframe, prepend: number | null, ticker?: Instrument['ticker']): void {

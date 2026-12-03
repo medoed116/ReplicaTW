@@ -49,9 +49,7 @@ export function mountHandleCrosshair(chart: IChartApi, series: ISeriesApi<'Candl
   const priceViews = guides(true);
   const volumeViews = guides(false);
   series.attachPrimitive({ paneViews: () => priceViews, priceAxisViews: () => labels });
-  chart.panes()[1].attachPrimitive({ paneViews: () => volumeViews });
-
-  return (point?: DrawingPoint): void => {
+  function show(point?: DrawingPoint): void {
     const wasVisible = !!anchor;
     anchor = point;
     if (wasVisible === !!point) return;
@@ -70,5 +68,6 @@ export function mountHandleCrosshair(chart: IChartApi, series: ISeriesApi<'Candl
         rightPriceScale: { minimumWidth: previousMinWidth },
       });
     }
-  };
+  }
+  return { show, volumeGuide: { paneViews: () => volumeViews } };
 }

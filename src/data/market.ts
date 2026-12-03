@@ -9,10 +9,10 @@ export interface MarketPage {
 }
 
 export async function loadMarketPage(
-  instrument: Instrument, frame: Timeframe, page: number | 'tail', signal?: AbortSignal,
+  instrument: Instrument, frame: Timeframe, page: number | 'tail', signal?: AbortSignal, cache: RequestCache = 'no-cache',
 ): Promise<MarketPage> {
   const path = `data/market/${encodeURIComponent(instrument.ticker)}/${frame}/${page}.json`;
-  const response = await fetch(import.meta.env.BASE_URL + path, { cache: 'no-cache', signal });
+  const response = await fetch(import.meta.env.BASE_URL + path, { cache, signal });
   if (response.status === 404) throw new Error('Свечи пока недоступны.');
   if (!response.ok) throw new Error(`История недоступна (HTTP ${response.status}).`);
 

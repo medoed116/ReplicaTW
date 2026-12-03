@@ -28,13 +28,15 @@
           <div class="chart-source">
             <span id="market-source">MOEX · IMOEXF</span>
             <time id="market-updated"></time>
+            <button class="market-refresh" id="market-refresh" type="button" disabled>Обновить</button>
+            <span id="market-refresh-status" role="status" title="Время ручной проверки по МСК"></span>
             <span class="market-badge" id="market-delay" hidden>Данные с задержкой 15 мин</span>
             <span class="market-badge" id="market-closed" hidden>Биржа закрыта</span>
           </div>
         </header>
         <p class="market-status" id="market-status" role="status" hidden></p>
         <div class="chart drawing-area" id="chart-area">
-          <div id="chart" role="region" aria-label="Свечной график с объёмом"></div>
+          <div id="chart" role="region" aria-label="Свечной график"></div>
         </div>
         <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
           <p id="drawing-hint" role="status"></p>
@@ -115,7 +117,7 @@
         </div>
       </form>
     </dialog>
-    <dialog class="drawing-style" id="indicators" aria-labelledby="indicators-title"><header class="debug-heading"><h2 id="indicators-title">Индикаторы</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header><div class="indicator-list"><label><span><input id="volume-toggle" type="checkbox" checked> Объём</span></label><label data-kind="SMA"><span><input type="checkbox"> SMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период SMA"></span></label><label data-kind="EMA"><span><input type="checkbox"> EMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период EMA"></span></label><label data-kind="RSI"><span><input type="checkbox"> RSI</span><span>Период <input type="number" min="2" max="500" value="14" aria-label="Период RSI"></span></label><label data-kind="MACD"><span><input type="checkbox"> MACD</span><span>Период <input type="number" min="2" max="500" value="12" aria-label="Период MACD"></span></label><label data-kind="Профиль объёма"><span><input type="checkbox"> Профиль объёма</span><span>Период <input type="number" min="2" max="500" value="100" aria-label="Период Профиль объёма"></span></label></div><p class="indicator-note">MACD: медленный период вдвое больше выбранного, сигнальный — 9. Профиль распределяет объём по типичной цене свечи.</p></dialog>
+    <dialog class="drawing-style" id="indicators" aria-labelledby="indicators-title"><header class="debug-heading"><h2 id="indicators-title">Индикаторы</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header><div class="indicator-list"><label><span><input id="volume-toggle" type="checkbox"> Объём</span></label><label data-kind="SMA"><span><input type="checkbox"> SMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период SMA"></span></label><label data-kind="EMA"><span><input type="checkbox"> EMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период EMA"></span></label><label data-kind="RSI"><span><input type="checkbox"> RSI</span><span>Период <input type="number" min="2" max="500" value="14" aria-label="Период RSI"></span></label><label data-kind="MACD"><span><input type="checkbox"> MACD</span><span>Период <input type="number" min="2" max="500" value="12" aria-label="Период MACD"></span></label><label data-kind="Профиль объёма"><span><input type="checkbox"> Профиль объёма</span><span>Период <input type="number" min="2" max="500" value="100" aria-label="Период Профиль объёма"></span></label></div><p class="indicator-note">MACD: медленный период вдвое больше выбранного, сигнальный — 9. Профиль распределяет объём по типичной цене свечи.</p></dialog>
     <dialog class="drawing-style" id="about-dialog" aria-labelledby="about-title">
       <header class="debug-heading"><h2 id="about-title">О приложении</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
       <div class="drawing-style-fields"><p>Графики построены с использованием <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>. Copyright (с) 2025 TradingView, Inc.</p>
@@ -128,6 +130,17 @@
       <section class="moex-check" id="moex-check" aria-label="Проверка MOEX" hidden>
         <p class="moex-check-status" id="moex-check-status" role="status"></p>
         <ul class="moex-check-candles" id="moex-check-candles"></ul>
+      </section>
+      <section class="market-collection" aria-labelledby="market-collection-title">
+        <h3 id="market-collection-title">Сбор данных</h3>
+        <form id="github-token-form" autocomplete="off">
+          <label for="github-token">Fine-grained токен GitHub</label>
+          <input id="github-token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+          <button class="drawing-dialog-button" type="submit">Сохранить токен</button>
+        </form>
+        <button class="drawing-dialog-button" id="github-token-remove" type="button" hidden>Удалить токен</button>
+        <button class="drawing-dialog-button" id="market-collect" type="button" hidden>Собрать свежие данные</button>
+        <p id="market-collection-status" role="status"></p>
       </section></div>
     </dialog>
     <dialog class="ticker-search" id="ticker-search" aria-labelledby="ticker-search-title">
