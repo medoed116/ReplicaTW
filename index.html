@@ -67,37 +67,39 @@
             <button class="drawing-done" type="button" id="drawing-done" aria-label="Выйти из режима рисования">Готово</button>
           </div>
         </div>
-        <nav class="chart-toolbar" aria-label="Управление графиком">
-          <div class="toolbar-market">
-            <button id="ticker-button" type="button" aria-label="Выбрать тикер" aria-describedby="current-ticker"
-              aria-haspopup="dialog" aria-controls="ticker-search">
-              <span id="current-ticker">IRUS.P</span>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
-            </button>
-            <button id="timeframe-button" type="button" aria-label="Выбрать таймфрейм" aria-describedby="current-timeframe"
-              aria-haspopup="dialog" aria-controls="timeframe-picker">
-              <span id="current-timeframe">1h</span>
-            </button>
-          </div>
-          <div class="toolbar-actions">
-            <button id="drawing-toggle" type="button" aria-label="Инструменты рисования" title="Инструменты рисования"
-              aria-haspopup="dialog" aria-controls="drawing-picker" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/></svg>
-              <span>Рисование</span>
-            </button>
-            <button id="indicators-toggle" type="button" aria-label="Индикаторы" title="Индикаторы" aria-haspopup="dialog" aria-controls="indicators">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M5 13l4-4 4 3 6-7"/></svg>
-            </button>
-            <button id="about-toggle" type="button" aria-label="О приложении" title="О приложении" aria-haspopup="dialog" aria-controls="about-dialog">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
-            </button>
-          </div>
-        </nav>
-        <footer class="board-footer">
-          <a class="compact-attribution" href="https://www.tradingview.com/" aria-label="TradingView Lightweight Charts" title="TradingView Lightweight Charts">TV</a>
-          <small class="build">v<span id="version"></span> <span aria-hidden="true">·</span>
-            <time id="build-time" aria-label="Время сборки"></time></small>
-        </footer>
+        <div class="chart-bottom">
+          <nav class="chart-toolbar" aria-label="Управление графиком">
+            <div class="toolbar-market">
+              <button id="ticker-button" type="button" aria-label="Выбрать тикер" aria-describedby="current-ticker"
+                aria-haspopup="dialog" aria-controls="ticker-search">
+                <span id="current-ticker">IRUS.P</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              </button>
+              <button id="timeframe-button" type="button" aria-label="Выбрать таймфрейм" aria-describedby="current-timeframe"
+                aria-haspopup="dialog" aria-controls="timeframe-picker">
+                <span id="current-timeframe">1h</span>
+              </button>
+            </div>
+            <div class="toolbar-actions">
+              <button id="drawing-toggle" type="button" aria-label="Инструменты рисования" title="Инструменты рисования"
+                aria-haspopup="dialog" aria-controls="drawing-picker" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15-1 5 5-1L20 8l-4-4zM13.5 6.5l4 4"/></svg>
+                <span>Рисование</span>
+              </button>
+              <button id="indicators-toggle" type="button" aria-label="Индикаторы" title="Индикаторы" aria-haspopup="dialog" aria-controls="indicators">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M5 13l4-4 4 3 6-7"/></svg>
+              </button>
+              <button id="about-toggle" type="button" aria-label="О приложении" title="О приложении" aria-haspopup="dialog" aria-controls="about-dialog">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+              </button>
+            </div>
+          </nav>
+          <footer class="board-footer">
+            <a class="compact-attribution" href="https://www.tradingview.com/" aria-label="TradingView Lightweight Charts" title="TradingView Lightweight Charts">TV</a>
+            <small class="build">v<span id="version"></span> <span aria-hidden="true">·</span>
+              <time id="build-time" aria-label="Время сборки"></time></small>
+          </footer>
+        </div>
       </main>
     </div>
     <dialog class="drawing-style" id="drawing-style" aria-labelledby="drawing-style-title">
