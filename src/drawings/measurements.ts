@@ -1,3 +1,4 @@
+import { fibonacciLevels } from './fibonacci';
 import type { Pixel } from './geometry';
 import type { Drawing } from './model';
 import type { Transform } from './shapes';
@@ -38,8 +39,7 @@ export function measurement(drawing: Drawing, pixels: Pixel[], transform: Transf
     case 'fib-extension':
     case 'fib-retracement': {
       const extension = drawing.type === 'fib-extension';
-      const ratios = extension ? [0, 0.618, 1, 1.272, 1.618, 2, 2.618]
-        : [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+      const ratios = fibonacciLevels(drawing);
       overlay.strokes.push(pixels);
       for (const ratio of ratios) {
         const price = extension ? third.price + ratio * (second.price - first.price)

@@ -83,6 +83,14 @@ export function mountDrawingEngine(
         if (text !== note.text && activeLine() === note) replace({ ...note, text });
       });
     },
+    label(text) {
+      const line = activeLine();
+      if (line && !line.locked && text !== (line.label ?? '')) replace({ ...line, label: text });
+    },
+    levels(values) {
+      const line = activeLine();
+      if (line && !line.locked && (line.type === 'fib-retracement' || line.type === 'fib-extension')) replace({ ...line, levels: values });
+    },
     remove() {
       const line = activeLine();
       if (!workspace || !line || line.locked) return;

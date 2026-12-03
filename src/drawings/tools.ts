@@ -1,3 +1,4 @@
+import { fibonacciLevels, isFibonacci, parseLevels } from './fibonacci';
 import { drawingTools, parseMagnetMode } from './model';
 import type { Drawing, DrawingTool, LineStyle, MagnetMode } from './model';
 
@@ -13,6 +14,8 @@ interface Actions {
   style(value: Partial<LineStyle>): void;
   choose(tool: DrawingTool): void;
   editNote(): void;
+  label(text: string): void;
+  levels(values: number[]): void;
 }
 
 interface ToolState {
@@ -79,6 +82,14 @@ export function installDrawingTools(actions: Actions) {
   const duplicate = get('drawing-duplicate');
   const lock = get('drawing-lock');
   const editNote = get('drawing-edit-note');
+  const label = get<HTMLInputElement>('drawing-label');
+  const labelSave = get('drawing-label-save');
+  const fibonacci = get<HTMLElement>('drawing-fibonacci');
+  const levels = get<HTMLTextAreaElement>('drawing-levels');
+  const levelsError = get<HTMLElement>('drawing-levels-error');
+  const levelsSave = get('drawing-levels-save');
+  const levelsDefault = get('drawing-levels-default');
+  let selectedDrawing: Drawing | undefined;
   const note = get<HTMLDialogElement>('drawing-note');
   const form = get<HTMLFormElement>('drawing-note-form');
   const textarea = get<HTMLTextAreaElement>('drawing-note-text');
@@ -123,6 +134,24 @@ export function installDrawingTools(actions: Actions) {
     dialog.close();
     actions.editNote();
   });
+  activate(labelSave, () => actions.label(label.value.trim()));
+  activate(levelsSave, () => {
+    const values = parseLevels(levels.value);
+    if (!values) {
+      levelsError.textContent = 'Укажите от 1 до 100 чисел, по одному в строке.';
+      return;
+    }
+    levelsError.textContent = '';
+    actions.levels(values);
+    levels.value = values.join('\n');
+  });
+  activate(levelsDefault, () => {
+    if (!selectedDrawing) return;
+    const values = [...fibonacciLevels({ ...selectedDrawing, levels: undefined })];
+    actions.levels(values);
+    levels.value = values.join('\n');
+    levelsError.textContent = '';
+  });
   activate(get('drawing-note-cancel'), () => note.close());
   textarea.addEventListener('input', () => { noteSave.disabled = !textarea.value.trim(); });
   form.addEventListener('submit', event => {
@@ -166,8 +195,19 @@ export function installDrawingTools(actions: Actions) {
       if (!state.available && picker.open) picker.close();
       if (!state.enabled || !line) {
         if (dialog.open) dialog.close();
+        selectedDrawing = undefined;
         return;
       }
+      if (selectedDrawing?.id !== line.id || selectedDrawing.label !== line.label) {
+        label.value = line.label ?? '';
+      }
+      if (selectedDrawing?.id !== line.id || selectedDrawing.levels !== line.levels) {
+        levels.value = isFibonacci(line) ? fibonacciLevels(line).join('\n') : '';
+        levelsError.textContent = '';
+      }
+      selectedDrawing = line;
+      fibonacci.hidden = !isFibonacci(line);
+      label.disabled = labelSave.disabled = levels.disabled = levelsSave.disabled = levelsDefault.disabled = line.locked;
       lock.textContent = line.locked ? 'Разблокировать' : 'Заблокировать';
       lock.setAttribute('aria-pressed', String(line.locked));
       remove.disabled = width.disabled = dash.disabled = color.disabled = line.locked;

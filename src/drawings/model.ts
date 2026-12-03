@@ -46,6 +46,8 @@ interface DrawingObject {
   points: readonly DrawingPoint[];
   style: LineStyle;
   locked: boolean;
+  label?: string;
+  levels?: readonly number[];
 }
 
 export type Drawing = DrawingObject & (

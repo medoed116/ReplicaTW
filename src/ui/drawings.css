@@ -234,3 +234,20 @@
 #drawing-delete {
   color: #ff9ba8;
 }
+
+#drawing-fibonacci:not([hidden]) {
+  display: grid;
+  gap: 8px;
+}
+#drawing-label,
+#drawing-levels {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: #edf2fa;
+  font: inherit;
+}
+#drawing-levels-error:empty { display: none; }
+#drawing-levels-error { color: #ef7083; margin: 0; }
