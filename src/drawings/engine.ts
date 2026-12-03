@@ -22,7 +22,9 @@ interface Workspace {
   saveFailed?: boolean;
 }
 
-export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
+export function mountDrawingEngine(
+  element: HTMLElement, chart: IChartApi, series: ISeriesApi<'Candlestick'>, setDrawingMode: (enabled: boolean) => void,
+) {
   const workspaces = new Map<Ticker, Workspace>();
   const projection = createProjection(chart, series);
   let workspace: Workspace | undefined;
@@ -166,7 +168,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
       placing = false;
     }
     element.classList.toggle('is-drawing', enabled);
-    chart.applyOptions({ handleScroll: { horzTouchDrag: !enabled, pressedMouseMove: !enabled } });
+    setDrawingMode(enabled);
     render();
   }
 
