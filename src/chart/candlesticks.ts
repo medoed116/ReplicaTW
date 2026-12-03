@@ -1,5 +1,5 @@
 import { CandlestickSeries, ColorType, HistogramSeries, createChart } from 'lightweight-charts';
-import type { Logical, UTCTimestamp } from 'lightweight-charts';
+import type { ISeriesApi, Logical, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { mountDrawingEngine } from '../drawings/engine';
@@ -50,14 +50,22 @@ export function mountChart(container: HTMLElement) {
   const candles = chart.addSeries(CandlestickSeries, {
     upColor: green, downColor: red, wickUpColor: green, wickDownColor: red, borderVisible: false,
   });
-  const volume = chart.addSeries(HistogramSeries, {
-    priceFormat: { type: 'volume' },
-    priceLineVisible: false,
-    lastValueVisible: false,
-  }, 1);
-  chart.panes()[0].setStretchFactor(4);
-  chart.panes()[1].setStretchFactor(1);
-  const indicators = mountIndicators(chart, candles);
+  let volume: ISeriesApi<'Histogram'> | undefined;
+  let currentData: MoexCandle[] = [];
+  function setVolume(visible: boolean): void {
+    if (volume) chart.removeSeries(volume);
+    volume = undefined;
+    if (visible) {
+      volume = chart.addSeries(HistogramSeries, {
+        priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false,
+      }, 1);
+      volume.setData(currentData.map(volumeBar));
+      chart.panes()[0].setStretchFactor(4);
+      chart.panes()[1].setStretchFactor(1);
+    }
+  }
+  setVolume(true);
+  const indicators = mountIndicators(chart, candles, setVolume);
   const drawings = mountDrawingEngine(container, chart, candles);
 
   return {
@@ -66,7 +74,8 @@ export function mountChart(container: HTMLElement) {
       const range = prepend === null ? null : scale.getVisibleLogicalRange();
       scale.applyOptions({ timeVisible: timeframe !== 'D' && timeframe !== 'W' && timeframe !== 'M' });
       candles.setData(data.map(candleBar));
-      volume.setData(data.map(volumeBar));
+      currentData = data;
+      volume?.setData(data.map(volumeBar));
 
       if (range && prepend !== null) {
         scale.setVisibleLogicalRange({ from: (range.from + prepend) as Logical, to: (range.to + prepend) as Logical });
@@ -84,11 +93,11 @@ export function mountChart(container: HTMLElement) {
 
       if (rewrite) {
         candles.pop(removed);
-        volume.pop(removed);
+        volume?.pop(removed);
       }
       for (let i = start; i < data.length; i++) {
         candles.update(candleBar(data[i]));
-        volume.update(volumeBar(data[i]));
+        volume?.update(volumeBar(data[i]));
       }
       if (rewrite && range) {
         const atLatest = range.to >= previous.length - 1;
@@ -97,6 +106,7 @@ export function mountChart(container: HTMLElement) {
           Math.max(0, data.findIndex(candle => candle.time === previous[anchor].time) - anchor);
         scale.setVisibleLogicalRange({ from: (range.from + shift) as Logical, to: (range.to + shift) as Logical });
       }
+      currentData = data;
       drawings.updateData(data);
       indicators.setData(data);
     },

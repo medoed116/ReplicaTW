@@ -34,14 +34,14 @@ function rsi(data: MoexCandle[], period: number): Point[] {
   return result;
 }
 
-export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlestick'>) {
+export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlestick'>, setVolume: (visible: boolean) => void) {
   let data: MoexCandle[] = [];
   let series: ISeriesApi<'Line' | 'Histogram'>[] = [];
   let profile: ISeriesPrimitive | undefined;
   const configs = new Map<Kind, number>();
   const dialog = document.querySelector<HTMLDialogElement>('#indicators')!;
   document.querySelector<HTMLButtonElement>('#indicators-toggle')!.onclick = () => dialog.showModal();
-  dialog.querySelectorAll<HTMLInputElement>('input').forEach(input => input.onchange = () => {
+  dialog.querySelectorAll<HTMLInputElement>('[data-kind] input').forEach(input => input.onchange = () => {
     const row = input.closest<HTMLElement>('[data-kind]')!;
     const kind = row.dataset.kind as Kind;
     const enabled = row.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked;
@@ -50,6 +50,12 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     if (enabled) configs.set(kind, Number(period.value)); else configs.delete(kind);
     render();
   });
+  document.querySelector<HTMLInputElement>('#volume-toggle')!.onchange = event => {
+    for (const item of series) chart.removeSeries(item);
+    series = [];
+    setVolume((event.target as HTMLInputElement).checked);
+    render();
+  };
   function render() {
     if (profile) { candles.detachPrimitive(profile); profile = undefined; }
     for (const item of series) chart.removeSeries(item);
