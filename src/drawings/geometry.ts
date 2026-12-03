@@ -2,7 +2,7 @@ import type { IChartApi, ISeriesApi, Logical } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import type { DrawingPoint, MagnetMode } from './model';
-import { createPriceLabelFormatter } from './price-labels';
+import { createPriceLabelFormatter, priceStep } from './price-labels';
 import { logicalToTime, timeToLogical } from './timeline';
 
 export interface Pixel {
@@ -17,6 +17,7 @@ export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlesti
   let bars: readonly MoexCandle[] = [];
   let frame: Timeframe = '1h';
   let formatPriceLabel = createPriceLabelFormatter();
+  let tickSize: number | undefined;
 
   function transform() {
     if (!bars.length) return undefined;
@@ -28,9 +29,18 @@ export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlesti
     const spacing = next - origin;
 
     function point(value: DrawingPoint): Pixel | undefined {
-      const y = series.priceToCoordinate(value.price);
+      const y = priceY(value.price);
       if (y === null) return undefined;
       return { x: x0 + timeToLogical(bars, frame, value.time) * spacing, y };
+    }
+
+    function priceY(price: number): number | null {
+      return series.priceToCoordinate(price);
+    }
+
+    function snapBarTime(time: number): number {
+      const index = Math.round(timeToLogical(bars, frame, time));
+      return bars[Math.max(0, Math.min(bars.length - 1, index))].time;
     }
 
     function unproject(pixel: Pixel, magnet: MagnetMode = 'off'): DrawingPoint | undefined {
@@ -60,7 +70,7 @@ export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlesti
       return { count: Math.abs(index(to) - index(from)), estimated };
     }
 
-    return { point, unproject, candleSpan, formatPriceLabel, size: chart.paneSize() };
+    return { point, priceY, unproject, snapBarTime, candleSpan, formatPriceLabel, tickSize, bars, size: chart.paneSize() };
   }
 
   return {
@@ -70,9 +80,20 @@ export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlesti
     },
     setTicker(ticker?: Instrument['ticker']): void {
       formatPriceLabel = createPriceLabelFormatter(ticker);
+      tickSize = priceStep(ticker);
     },
     transform,
   };
+}
+
+export function rayEnd(start: Pixel, end: Pixel, width: number, height: number): Pixel {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const xExit = dx ? ((dx > 0 ? width : 0) - start.x) / dx : Infinity;
+  const yExit = dy ? ((dy > 0 ? height : 0) - start.y) / dy : Infinity;
+  const limit = Math.min(xExit, yExit);
+  if (!Number.isFinite(limit) || limit <= 1) return end;
+  return { x: start.x + dx * limit, y: start.y + dy * limit };
 }
 
 export function distance(a: Pixel, b: Pixel): number {

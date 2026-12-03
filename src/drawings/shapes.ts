@@ -1,9 +1,13 @@
-import { distance, distanceToLine, hitRadius } from './geometry';
+import { distance, distanceToLine, hitRadius, rayEnd } from './geometry';
 import type { createProjection, Pixel } from './geometry';
+import { isWave, waveOverlay } from './elliott';
+import { infoLine } from './info-line';
 import type { Drawing, MagnetMode } from './model';
 import { measurement } from './measurements';
 import type { Overlay } from './measurements';
-import { validAnchors } from './placement';
+import { steps, validAnchors } from './placement';
+import { pitchfork } from './pitchfork';
+import { rangeVolume } from './volume-profile';
 
 export type Transform = NonNullable<ReturnType<ReturnType<typeof createProjection>['transform']>>;
 
@@ -62,17 +66,8 @@ function layoutNote(anchor: Pixel, text: string, size: Transform['size']): Note 
   };
 }
 
-function rayEnd(start: Pixel, end: Pixel, width: number, height: number): Pixel {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const xExit = dx ? ((dx > 0 ? width : 0) - start.x) / dx : Infinity;
-  const yExit = dy ? ((dy > 0 ? height : 0) - start.y) / dy : Infinity;
-  const limit = Math.min(xExit, yExit);
-  if (!Number.isFinite(limit) || limit <= 1) return end;
-  return { x: start.x + dx * limit, y: start.y + dy * limit };
-}
-
 export function projectShape(drawing: Drawing, transform: Transform): Shape | undefined {
+  if (drawing.type !== 'brush' && drawing.points.length !== steps[drawing.type].length) return undefined;
   const anchors = drawing.points.map(transform.point);
   if (anchors.some(point => point === undefined)) return undefined;
   const points = anchors.filter(point => point !== undefined);
@@ -80,7 +75,14 @@ export function projectShape(drawing: Drawing, transform: Transform): Shape | un
   if (!start) return undefined;
   const { width, height } = transform.size;
   const base = { drawing, anchors: points };
+  if (isWave(drawing.type)) return { ...base, path: [], overlay: waveOverlay(drawing.type, points) };
   switch (drawing.type) {
+    case 'info-line':
+      return { ...base, path: [], overlay: infoLine(drawing.points, points, transform) };
+    case 'pitchfork':
+      return { ...base, path: [], overlay: pitchfork(points, transform.size) };
+    case 'range-volume':
+      return { ...base, path: [], overlay: rangeVolume(drawing, points, transform) };
     case 'fib-retracement':
     case 'fib-extension':
     case 'channel':
@@ -179,8 +181,10 @@ export function translateDrawing(
     if (!moved) return point;
     if (drawing.type === 'horizontal-line') return { time: point.time, price: moved.price };
     if (drawing.type === 'vertical-line') return { time: moved.time, price: point.price };
+    if (drawing.type === 'range-volume') return { time: transform.snapBarTime(moved.time), price: point.price };
     return moved;
   });
-  if (handle !== undefined && !validAnchors(drawing.type, points, transform)) return drawing;
+  if ((handle !== undefined || drawing.type === 'range-volume' || isWave(drawing.type))
+    && !validAnchors(drawing.type, points, transform)) return drawing;
   return { ...drawing, points };
 }

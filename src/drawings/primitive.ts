@@ -83,12 +83,12 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
         }
         const markers = anchors.map(transform.point).filter(point => point !== undefined);
         context.setLineDash([]);
-        if (markers.length === 2) {
+        if (markers.length > 1) {
           context.beginPath();
           context.strokeStyle = '#60dfbf';
           context.lineWidth = 1;
           context.moveTo(markers[0].x, markers[0].y);
-          context.lineTo(markers[1].x, markers[1].y);
+          for (const point of markers.slice(1)) context.lineTo(point.x, point.y);
           context.stroke();
         }
         for (const marker of markers) handle(context, marker, '#60dfbf');
