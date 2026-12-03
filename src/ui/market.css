@@ -96,6 +96,7 @@
 .chart-source {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 2px 8px;
 }
 
@@ -108,6 +109,59 @@
   border-radius: 4px;
   background: #24303e;
   color: #cfdaea;
+}
+
+.market-refresh {
+  min-height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.market-refresh:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+#market-refresh-status:empty,
+#market-collection-status:empty {
+  display: none;
+}
+
+.market-collection {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.market-collection h3,
+#market-collection-status {
+  margin: 0;
+}
+
+#github-token-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+#github-token-form label {
+  width: 100%;
+}
+
+#github-token {
+  flex: 1;
+  min-width: 0;
+}
+
+#market-collection-status {
+  padding-top: 6px;
+  font-size: 0.8125rem;
 }
 
 .market-status {

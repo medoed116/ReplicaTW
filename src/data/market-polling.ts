@@ -1,11 +1,13 @@
 const interval = 30_000;
+const rapidInterval = 15_000;
 const maxDelay = 300_000;
 const requestTimeout = 10_000;
 
 type Poll = (signal: AbortSignal) => Promise<void>;
 
-export function createMarketPoller(onError: (error: unknown) => void): (task?: Poll) => void {
+export function createMarketPoller(onError: (error: unknown) => void) {
   let task: Poll | undefined;
+  let rapid = false;
   let timer: number | undefined;
   let running: AbortController | undefined;
   let delay = interval;
@@ -26,6 +28,7 @@ export function createMarketPoller(onError: (error: unknown) => void): (task?: P
   }
 
   async function run(poll: Poll): Promise<void> {
+    const started = Date.now();
     const controller = new AbortController();
     running = controller;
     const timeout = window.setTimeout(() => controller.abort(), requestTimeout);
@@ -36,14 +39,16 @@ export function createMarketPoller(onError: (error: unknown) => void): (task?: P
       retryAt = 0;
     } catch (error) {
       if (running !== controller) return;
-      delay = Math.min(delay * 2, maxDelay);
-      retryAt = Date.now() + delay;
+      if (!rapid) {
+        delay = Math.min(delay * 2, maxDelay);
+        retryAt = Date.now() + delay;
+      }
       onError(error);
     } finally {
       window.clearTimeout(timeout);
       if (running === controller) {
         running = undefined;
-        schedule(delay);
+        schedule(rapid ? Math.max(0, rapidInterval - (Date.now() - started)) : delay);
       }
     }
   }
@@ -53,11 +58,20 @@ export function createMarketPoller(onError: (error: unknown) => void): (task?: P
     if (!document.hidden) schedule(Math.max(0, retryAt - Date.now()));
   });
 
-  return next => {
-    cancel();
-    delay = interval;
-    retryAt = 0;
-    task = next;
-    schedule(interval);
+  return {
+    setTask(next?: Poll): void {
+      cancel();
+      delay = interval;
+      retryAt = 0;
+      task = next;
+      schedule(rapid ? rapidInterval : interval);
+    },
+    setRapid(value: boolean): void {
+      rapid = value;
+      delay = interval;
+      retryAt = 0;
+      window.clearTimeout(timer);
+      if (!running) schedule(rapid ? rapidInterval : interval);
+    },
   };
 }

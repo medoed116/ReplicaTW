@@ -41,7 +41,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     return { lines: [...lines.filter(line => line.id !== draft?.id), draft], selected, anchors };
   });
   series.attachPrimitive(drawing.primitive);
-  const showHandleCrosshair = mountHandleCrosshair(chart, series, projection);
+  const { show: showHandleCrosshair, volumeGuide } = mountHandleCrosshair(chart, series, projection);
 
   function activeLine(): Drawing | undefined {
     return workspace?.document.lines.find(line => line.id === selected);
@@ -224,6 +224,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
   render();
 
   return {
+    volumeGuide,
     setMarket(data: Bars, frame?: Timeframe, ticker?: Ticker): void {
       projection.setData(data, frame);
       if (ticker !== workspace?.ticker) {
