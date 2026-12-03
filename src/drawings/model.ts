@@ -1,3 +1,5 @@
+import type { DrawingAlert } from './alert-rules';
+
 export interface DrawingPoint {
   time: number;
   price: number;
@@ -47,6 +49,7 @@ interface DrawingObject {
   style: LineStyle;
   locked: boolean;
   label?: string;
+  alert?: DrawingAlert;
   levels?: readonly number[];
 }
 
