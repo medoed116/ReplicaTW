@@ -18,6 +18,7 @@ export function installChartTypes(chart: IChartApi, candles: ISeriesApi<'Candles
   const open = document.querySelector<HTMLButtonElement>('#chart-type-button')!;
   const dialog = document.querySelector<HTMLDialogElement>('#chart-types')!;
   const info = document.querySelector<HTMLElement>('#footprint-info')!;
+  const latest = document.querySelector<HTMLButtonElement>('#footprint-latest')!;
   const choices = dialog.querySelectorAll<HTMLButtonElement>('[data-type]');
   const paint = footprintLayer(chart, candles);
   let mode: Mode = 'candles';
@@ -28,21 +29,43 @@ export function installChartTypes(chart: IChartApi, candles: ISeriesApi<'Candles
   let loaded: Tape | undefined;
   let controller: AbortController | undefined;
   let previousSpacing = 6;
+  let focusOnLoad = false;
+  let lastCovered: number | undefined;
+
+  function showLatest(): void {
+    if (lastCovered === undefined) return;
+    const scale = chart.timeScale();
+    const index = data.findIndex(candle => candle.time === lastCovered);
+    if (index < 0) return;
+    const count = Math.max(3, chart.paneSize().width / Math.max(76, scale.options().barSpacing));
+    scale.setVisibleLogicalRange({ from: index + 0.7 - count, to: index + 0.7 });
+  }
+  latest.onclick = showLatest;
 
   function showTape(): void {
     const levels = loaded?.levels ?? [];
-    paint(groupTape(levels, market.frame), priceStep(market.ticker) ?? 0.01);
+    const grouped = groupTape(levels, market.frame);
+    paint(grouped, priceStep(market.ticker) ?? 0.01);
+    lastCovered = undefined;
+    for (let i = data.length - 1; i >= 0; i--) {
+      if (grouped.has(data[i].time)) { lastCovered = data[i].time; break; }
+    }
+    latest.hidden = lastCovered === undefined;
+    if (lastCovered !== undefined && focusOnLoad) showLatest();
+    if (lastCovered !== undefined) focusOnLoad = false;
     if (!levels.length) {
       info.textContent = 'Лента сделок для этого снимка недоступна';
       return;
     }
     const span = [levels[0][0], levels.at(-1)![0]].map(t => format.format(t * 1000)).join(' — ');
-    info.textContent = 'Продажи × покупки · лоты · ' + span + ' МСК';
+    info.textContent = 'Лента · продажи × покупки · лоты · ' + span + ' МСК';
   }
 
   async function loadTape(): Promise<void> {
     controller?.abort();
     loaded = undefined;
+    latest.hidden = true;
+    lastCovered = undefined;
     paint(new Map(), 0.01);
     if (mode !== 'footprint') return;
     if (!market.ticker || !market.snapshot) { showTape(); return; }
@@ -89,6 +112,7 @@ export function installChartTypes(chart: IChartApi, candles: ISeriesApi<'Candles
     line = undefined;
     const scale = chart.timeScale();
     if (next === 'footprint' && mode !== next) {
+      focusOnLoad = true;
       previousSpacing = scale.options().barSpacing;
       scale.applyOptions({ barSpacing: Math.max(76, previousSpacing) });
     } else if (mode === 'footprint' && next !== mode) {
@@ -127,6 +151,7 @@ export function installChartTypes(chart: IChartApi, candles: ISeriesApi<'Candles
     setMarket(ticker: Instrument['ticker'] | undefined, frame: Timeframe, snapshot?: string): void {
       const changed = market.ticker !== ticker || market.snapshot !== snapshot;
       const reframe = market.frame !== frame;
+      if (market.ticker !== ticker || reframe) focusOnLoad = true;
       market = { ticker, frame, snapshot };
       if (changed) void loadTape();
       else if (mode === 'footprint' && reframe && loaded) showTape();
