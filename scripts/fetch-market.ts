@@ -5,6 +5,7 @@ import type { Instrument, Timeframe } from '../src/data/instruments';
 import { getMoscowDate } from '../src/data/moscow-time';
 import { getMarketClosed } from '../src/data/moex';
 import type { MoexCandle } from '../src/data/moex';
+import { publishTape } from './market-trades';
 import { findContracts, loadMoexHistory, shiftDate } from './market-moex';
 
 const output = 'dist/data/market';
@@ -17,7 +18,7 @@ type BaseTimeframe = '1m' | '10m' | '1h' | 'D';
 
 const lookback: Record<BaseTimeframe, number> = { '1m': 38, '10m': 38, '1h': 240, D: 1830 };
 
-async function collect(instrument: Instrument): Promise<{ history: History; closed?: boolean }> {
+async function collect(instrument: Instrument): Promise<{ history: History; closed?: boolean; security?: string }> {
   const data: History = {};
   let closed: Promise<boolean | undefined> | undefined;
   const read = async (frame: BaseTimeframe, load: () => Promise<MoexCandle[]>) => {
@@ -54,14 +55,18 @@ async function collect(instrument: Instrument): Promise<{ history: History; clos
     data.W = aggregateCandles(data.D, 'W');
     data.M = aggregateCandles(data.D, 'M');
   }
-  return { history: data, closed: await closed };
+  const security = 'series' in instrument
+    ? contracts.find(contract => contract.first <= till && contract.last >= till)?.code
+    : instrument.contract;
+  return { history: data, closed: await closed, security };
 }
 
 async function publish(instrument: Instrument): Promise<boolean> {
+  let security: string | undefined;
   let history: History;
   let closed: boolean | undefined;
   try {
-    ({ history, closed } = await collect(instrument));
+    ({ history, closed, security } = await collect(instrument));
   } catch (error) {
     console.warn(`${instrument.ticker}: ${error}`);
     history = {};
@@ -83,6 +88,7 @@ async function publish(instrument: Instrument): Promise<boolean> {
     }
     await writeFile(`${dir}/tail.json`, JSON.stringify({ ...snapshot, candles: candles.slice(-16) }));
   }
+  if (security && available.length) await publishTape(instrument, security, updatedAt, output + '/' + instrument.ticker);
   console.log(`${instrument.ticker}: опубликованы интервалы ${available.join(', ')}`);
   if (instrument.ticker === 'SBER') {
     console.log(`${instrument.ticker}: статус MOEX — ${closed === undefined ? 'неизвестен' : closed ? 'закрыто' : 'открыто'}`);

@@ -267,3 +267,15 @@
     grid-column: 1 / -1;
   }
 }
+
+.chart-types-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.footprint-help {
+  margin: 0 14px 14px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+@media (max-width: 449px) {
+  .toolbar-actions button span { display: none; }
+}

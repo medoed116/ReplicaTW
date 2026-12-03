@@ -37,7 +37,7 @@ interface IssTable {
   data: unknown[][];
 }
 
-type IssTableName = 'candles' | 'securities' | 'series' | 'marketdata';
+type IssTableName = 'candles' | 'securities' | 'series' | 'marketdata' | 'trades';
 
 class MoexRequestError extends Error {
   constructor(message: string, readonly retryable = false) {
@@ -126,7 +126,7 @@ function readText(value: unknown, column: string): string {
   return value;
 }
 
-function boardPath(market: 'shares' | 'forts'): string {
+export function boardPath(market: 'shares' | 'forts'): string {
   return market === 'shares' ? 'stock/markets/shares/boards/TQBR' : 'futures/markets/forts/boards/RFUD';
 }
 

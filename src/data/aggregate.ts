@@ -6,7 +6,7 @@ import type { Timeframe } from './instruments';
 const secondsPerDay = 86400;
 type AggregationFrame = Exclude<Timeframe, '1m' | 'D'>;
 
-function bucket(time: number, frame: AggregationFrame): number {
+export function candleStart(time: number, frame: Timeframe): number {
   const duration = intradaySeconds[frame];
   if (duration) {
     // Внутридневные интервалы начинаются от полуночи в действующей зоне МСК +03:00.
@@ -25,7 +25,7 @@ export function aggregateCandles(candles: readonly MoexCandle[], frame: Aggregat
   const result: MoexCandle[] = [];
 
   for (const candle of candles) {
-    const time = bucket(candle.time, frame);
+    const time = candleStart(candle.time, frame);
     const previous = result.at(-1);
     if (previous?.time !== time) {
       result.push({ ...candle, time });

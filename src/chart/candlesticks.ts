@@ -4,6 +4,7 @@ import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { mountDrawingEngine } from '../drawings/engine';
 import type { CandlePrices } from '../ui/market-legend';
+import { installChartTypes } from './chart-types';
 import { installCandleCountdown } from './candle-countdown';
 import { mountIndicators } from './indicators';
 import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
@@ -56,6 +57,7 @@ export function mountChart(container: HTMLElement) {
     upColor: green, downColor: red, wickUpColor: green, wickDownColor: red, borderVisible: false,
   });
   chart.panes()[0].setStretchFactor(4);
+  const types = installChartTypes(chart, candles, container);
   const setCountdown = installCandleCountdown(container, chart, candles);
   const priceScale = installPriceScaleControls(chart, document.querySelector<HTMLButtonElement>('#price-scale-auto')!);
   const drawings = mountDrawingEngine(container, chart, candles, priceScale.setDrawingMode);
@@ -63,7 +65,6 @@ export function mountChart(container: HTMLElement) {
   let currentData: MoexCandle[] = [];
   let currentTicker: Instrument['ticker'] | undefined;
   function setVolume(visible: boolean): void {
-    container.setAttribute('aria-label', visible ? 'Свечной график с объёмом' : 'Свечной график');
     if (volume) chart.removeSeries(volume);
     volume = undefined;
     if (visible) {
@@ -79,6 +80,7 @@ export function mountChart(container: HTMLElement) {
 
   return {
     setCountdown,
+    setTapeMarket: types.setMarket,
     show(data: MoexCandle[], timeframe: Timeframe, prepend: number | null, ticker?: Instrument['ticker']): void {
       const scale = chart.timeScale();
       const range = prepend === null ? null : scale.getVisibleLogicalRange();
@@ -86,12 +88,13 @@ export function mountChart(container: HTMLElement) {
       scale.applyOptions({ timeVisible: timeframe !== 'D' && timeframe !== 'W' && timeframe !== 'M' });
       candles.setData(data.map(candleBar));
       currentData = data;
+      types.setData(data);
       volume?.setData(data.map(volumeBar));
 
       if (range && prepend !== null) {
         scale.setVisibleLogicalRange({ from: (range.from + prepend) as Logical, to: (range.to + prepend) as Logical });
       } else {
-        scale.setVisibleLogicalRange({ from: Math.max(0, data.length - 65) as Logical, to: (data.length + 2) as Logical });
+        scale.setVisibleLogicalRange({ from: Math.max(0, data.length - types.initialCount()) as Logical, to: (data.length + 2) as Logical });
       }
       priceScale.showMarket(ticker !== currentTicker);
       currentTicker = ticker;
@@ -120,6 +123,7 @@ export function mountChart(container: HTMLElement) {
         scale.setVisibleLogicalRange({ from: (range.from + shift) as Logical, to: (range.to + shift) as Logical });
       }
       currentData = data;
+      types.updateTail(data, start, rewrite ? removed : 0);
       drawings.updateData(data);
       indicators.setData(data);
     },
