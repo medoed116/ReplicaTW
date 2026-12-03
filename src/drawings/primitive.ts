@@ -1,5 +1,6 @@
 import type { IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive } from 'lightweight-charts';
 import type { createProjection, Pixel } from './geometry';
+import { isWave } from './elliott';
 import type { Drawing, DrawingPoint } from './model';
 import { paintOverlay } from './measurements';
 import { noteFont, noteLineHeight, notePadding, projectShape, shapeHandles } from './shapes';
@@ -40,7 +41,8 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
           context.lineWidth = width;
           context.setLineDash(dash === 'dashed' ? [width * 4, width * 3] : dash === 'dotted' ? [1, width * 3] : []);
           if (projected.overlay) {
-            paintOverlay(context, projected.overlay, transform.size);
+            paintOverlay(context, projected.overlay, transform.size,
+              isWave(line.type) || line.type === 'fib-retracement' || line.type === 'fib-extension');
           } else if (note) {
             const { x, y } = note.origin;
             context.fillStyle = '#151e2b';

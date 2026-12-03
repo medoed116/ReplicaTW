@@ -3,7 +3,7 @@ import type { DrawingTool } from './model';
 import type { Overlay } from './measurements';
 
 export const waveLabels = {
-  'elliott-impulse': ['0', '1', '2', '3', '4', '5'],
+  'elliott-impulse': ['', '1', '2', '3', '4', '5'],
   'elliott-correction': ['', 'A', 'B', 'C'],
   'elliott-triangle': ['', 'A', 'B', 'C', 'D', 'E'],
   'elliott-double': ['', 'W', 'X', 'Y'],
