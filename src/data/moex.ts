@@ -45,6 +45,12 @@ class MoexRequestError extends Error {
   }
 }
 
+// ISS передаёт длинные номера сделок фьючерсов числами. Сохраняем исходные цифры до JSON.parse.
+export function parseTradeJson(text: string): unknown {
+  const tokens = /"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  return JSON.parse(text.replace(tokens, token => /^-?\d{16,}$/.test(token) ? JSON.stringify(token) : token));
+}
+
 function readTable(payload: unknown, name: IssTableName): IssTable {
   const table = (payload as Partial<Record<IssTableName, IssTable>> | null)?.[name];
   if (!Array.isArray(table?.columns) || !table.columns.every((column) => typeof column === 'string')
@@ -73,7 +79,8 @@ async function requestTable(url: URL, name: IssTableName, attempt: number): Prom
       throw new MoexRequestError(`MOEX ISS вернула ошибку HTTP ${status}.`, retryable);
     }
 
-    const table = readTable(await response.json(), name);
+    const payload = name === 'trades' ? parseTradeJson(await response.text()) : await response.json();
+    const table = readTable(payload, name);
     rowCount = table.data.length;
     return table;
   } catch (error) {

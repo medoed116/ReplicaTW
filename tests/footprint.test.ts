@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { parseTradeJson } from '../src/data/moex';
 import { tradeAccumulator } from '../scripts/market-trades';
 import { groupTape, priceBins } from '../src/data/footprint';
 
@@ -27,4 +28,9 @@ test('Исходное торговое время имеет приоритет
   acc.add({ columns: ['TRADENO', 'TRADEDATE', 'TRADETIME', 'PRICE', 'QUANTITY'],
     data: [[1, '2026-12-01', '16:10:55', 10, 2]] });
   expect(acc.levels()).toEqual([[Date.parse('2026-12-01T16:10:00+03:00') / 1000, 10, 0, 0, 2]]);
+});
+
+test('Соседние длинные номера MOEX сохраняют точность', () => {
+  expect(parseTradeJson('[[9007199254740992,9007199254740993,"TRADENO",2.55]]'))
+    .toEqual([['9007199254740992', '9007199254740993', 'TRADENO', 2.55]]);
 });
