@@ -35,6 +35,7 @@ export function mountDrawingEngine(
   let tool: DrawingTool = 'trend-line';
   let placing = false;
   let enabled = false;
+  let editingOnly = false;
   let magnet = readMagnetMode();
 
   const drawing = createDrawingPrimitive(projection, () => {
@@ -50,7 +51,15 @@ export function mountDrawingEngine(
   }
 
   const tools = installDrawingTools({
-    toggle() { setMode(!enabled); },
+    edit() {
+      input.cancel();
+      anchors = [];
+      selected = undefined;
+      placing = false;
+      editingOnly = true;
+      setMode(true);
+    },
+    done() { setMode(false); },
     setMagnet(mode) {
       magnet = mode;
       saveMagnetMode(mode);
@@ -64,7 +73,8 @@ export function mountDrawingEngine(
       anchors = [];
       selected = undefined;
       placing = true;
-      render();
+      editingOnly = false;
+      setMode(true);
     },
     editNote() {
       const note = activeLine();
@@ -103,7 +113,7 @@ export function mountDrawingEngine(
   const input = installDrawingInput(element, chart, projection, {
     active: () => enabled,
     magnet: () => magnet,
-    tool: () => tool,
+    tool: () => editingOnly ? 'trend-line' : tool,
     canSelect: () => !placing && !anchors.length,
     lines: () => workspace?.document.lines ?? [],
     selected: () => selected,
@@ -113,7 +123,7 @@ export function mountDrawingEngine(
       render();
     },
     tap(point) {
-      if (!workspace?.ready || tool === 'brush') return;
+      if (!workspace?.ready || editingOnly || tool === 'brush') return;
       if (tool === 'text-note') {
         const origin = workspace;
         tools.note('', text => {
@@ -146,7 +156,7 @@ export function mountDrawingEngine(
 
   function render(): void {
     const line = activeLine();
-    let hint = steps[tool][anchors.length];
+    let hint = editingOnly ? 'Коснитесь рисунка для редактирования' : steps[tool][anchors.length];
     if (line) hint = line.locked ? 'Рисунок заблокирован' : 'Перетащите рисунок';
     if (magnet !== 'off') hint += magnet === 'strong' ? ' · Сильный магнит' : ' · Слабый магнит';
     if (workspace?.saveFailed) hint = 'Рисунок в памяти. Сохранение недоступно.';
@@ -166,6 +176,7 @@ export function mountDrawingEngine(
       anchors = [];
       selected = undefined;
       placing = false;
+      editingOnly = false;
     }
     element.classList.toggle('is-drawing', enabled);
     setDrawingMode(enabled);

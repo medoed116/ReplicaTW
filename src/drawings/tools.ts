@@ -2,7 +2,8 @@ import { drawingTools, parseMagnetMode } from './model';
 import type { Drawing, DrawingTool, LineStyle, MagnetMode } from './model';
 
 interface Actions {
-  toggle(): void;
+  edit(): void;
+  done(): void;
   setMagnet(mode: MagnetMode): void;
   undo(): void;
   redo(): void;
@@ -60,13 +61,12 @@ function activate(button: HTMLButtonElement, action: () => void): void {
 
 export function installDrawingTools(actions: Actions) {
   const get = <T extends HTMLElement = HTMLButtonElement>(id: string) => document.getElementById(id)! as T;
-  const toggle = get('drawing-toggle');
+  const toolButton = get('drawing-toggle');
   const hud = get<HTMLElement>('drawing-hud');
   const hint = get<HTMLElement>('drawing-hint');
   const undo = get('drawing-undo');
   const redo = get('drawing-redo');
   const menu = get('drawing-menu');
-  const toolButton = get('drawing-tool');
   const magnetOptions = get<HTMLFieldSetElement>('drawing-magnet').querySelectorAll('input');
   const picker = get<HTMLDialogElement>('drawing-picker');
   const list = get<HTMLElement>('drawing-tool-list');
@@ -103,7 +103,11 @@ export function installDrawingTools(actions: Actions) {
     return { tool, button };
   });
 
-  activate(toggle, actions.toggle);
+  activate(get('drawing-done'), actions.done);
+  activate(get('drawing-edit-mode'), () => {
+    picker.close();
+    actions.edit();
+  });
   for (const option of magnetOptions) {
     option.addEventListener('change', () => actions.setMagnet(parseMagnetMode(option.value)));
   }
@@ -147,20 +151,19 @@ export function installDrawingTools(actions: Actions) {
       if (note.open) note.close();
     },
     render(state: ToolState): void {
-      toggle.disabled = !state.available;
-      toggle.setAttribute('aria-pressed', String(state.enabled));
-      toggle.title = state.available ? 'Режим рисования' : 'Рисование доступно на графике ReplicaTW';
+      toolButton.disabled = !state.available;
+      toolButton.toggleAttribute('data-active', state.enabled);
+      toolButton.title = state.enabled ? drawingTools[state.tool] : 'Инструменты рисования';
       for (const option of magnetOptions) option.checked = option.value === state.magnet;
       hud.hidden = !state.enabled;
       hint.textContent = state.hint;
-      toolButton.title = drawingTools[state.tool];
       choices.forEach(({ tool, button }) => button.setAttribute('aria-pressed', String(tool === state.tool)));
       undo.disabled = !state.undo;
       redo.disabled = !state.redo;
       const line = state.selected;
       menu.disabled = !line;
       lineActions.hidden = !state.enabled || !line;
-      if (!state.enabled && picker.open) picker.close();
+      if (!state.available && picker.open) picker.close();
       if (!state.enabled || !line) {
         if (dialog.open) dialog.close();
         return;
