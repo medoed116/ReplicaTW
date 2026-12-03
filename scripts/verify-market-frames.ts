@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { instruments } from '../src/data/instruments';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { aggregateCandles } from '../src/data/aggregate';
+import { instruments, minuteGridVersion, usesMinuteGrid } from '../src/data/instruments';
 import type { MarketPage } from '../src/data/market';
 import type { MoexCandle } from '../src/data/moex';
 
 const frames = [
   { source: '1m', frame: '5m', inputSeconds: 60, outputSeconds: 300 },
-  { source: '10m', frame: '30m', inputSeconds: 600, outputSeconds: 1800 },
   { source: '1m', frame: '15m', inputSeconds: 60, outputSeconds: 900 },
+  { source: '1m', frame: '30m', inputSeconds: 60, outputSeconds: 1800 },
   { source: '1h', frame: '3h', inputSeconds: 3600, outputSeconds: 10800 },
+  { source: '1h', frame: '4h', inputSeconds: 3600, outputSeconds: 14400 },
 ] as const;
+const ohlcv = ['open', 'high', 'low', 'close', 'volume'] as const;
+const csv = ['ticker,interval,begin_msk,differences,'
+  + ohlcv.map(field => `from_1m_${field}`).join(',') + ',' + ohlcv.map(field => `iss_${field}`).join(',')];
 
 async function readHistory(dir: string): Promise<MarketPage> {
   const readPage = async (index: number) => JSON.parse(await readFile(`${dir}/${index}.json`, 'utf8')) as MarketPage;
@@ -22,60 +27,94 @@ async function readHistory(dir: string): Promise<MarketPage> {
     const label = `${dir}/${index}.json`;
     assert.equal(page.updatedAt, first.updatedAt, label);
     assert.equal(page.pages, first.pages, label);
+    assert.equal(page.lastMinute, first.lastMinute, label);
+    assert.equal(page.minuteGridVersion, first.minuteGridVersion, label);
     const size = page.candles.length;
     assert.ok(size === 500 || (index === pages.length - 1 && size > 0 && size < 500), label);
   });
   return { ...first, candles: pages.reverse().flatMap(page => page.candles) };
 }
 
-function verifyCandles(candles: MoexCandle[], period: number, label: string, aligned = true): void {
+function verifyCandles(candles: MoexCandle[], period: number, label: string): void {
   let previous = -Infinity;
   for (const candle of candles) {
     const { time, open, high, low, close, volume } = candle;
-    assert.ok(Number.isSafeInteger(time) && (!aligned || time % period === 0) && time > previous, `${label} · время ${time}`);
+    assert.ok(Number.isSafeInteger(time) && (time + 3 * 3600) % period === 0 && time > previous, `${label} · время ${time}`);
     assert.ok([open, high, low, close, volume].every(Number.isFinite), `${label} · числа ${time}`);
     assert.ok(high >= Math.max(open, close) && low <= Math.min(open, close) && volume >= 0, `${label} · OHLCV ${time}`);
     previous = time;
   }
 }
 
-function startOfBar(time: number, period: number, moexSessions: 'shares' | 'futures'): number {
-  const moscow = new Date((time + 3 * 3600) * 1000);
-  const secondsSinceMidnight = moscow.getUTCHours() * 3600 + moscow.getUTCMinutes() * 60 + moscow.getUTCSeconds();
-  if (period <= 1800) {
-    const minute = secondsSinceMidnight / 60;
-    const starts = moexSessions === 'futures' ? [0, 410, 590, 840, 845, 1125, 1145] : [0, 410, 590, 600, 1120, 1130];
-    const start = (starts.findLast(value => value <= minute) ?? 0) * 60;
-    return time - (secondsSinceMidnight - start) % period;
+function verifyGrouping(source: MoexCandle[], output: MoexCandle[], period: number, label: string): void {
+  let index = 0;
+  for (const candle of output) {
+    const first = index;
+    const bar = `${label} · ${new Date(candle.time * 1000).toISOString()}`;
+    while (index < source.length && source[index].time < candle.time + period) {
+      assert.ok(source[index].time >= candle.time, `${bar} · исходная свеча вне интервала: ${source[index].time}`);
+      index++;
+    }
+    const children = source.slice(first, index);
+    assert.ok(children.length > 0, `${bar} · пустой интервал`);
+    assert.deepEqual(candle, {
+      time: candle.time,
+      open: children[0].open,
+      high: Math.max(...children.map(child => child.high)),
+      low: Math.min(...children.map(child => child.low)),
+      close: children.at(-1)!.close,
+      volume: children.reduce((sum, child) => sum + child.volume, 0),
+    }, bar);
   }
-  return time - secondsSinceMidnight % period;
+  assert.equal(index, source.length, `${label} · есть исходные свечи без интервала`);
+}
+
+function compareIss(ticker: string, frame: '10m' | '1h', minute: MoexCandle[], reference: MoexCandle[]): void {
+  const derived = aggregateCandles(minute, frame);
+  const first = Math.max(derived[0].time, reference[0].time);
+  const last = derived.at(-1)!.time;
+  const byTime = new Map(derived.map(candle => [candle.time, candle]));
+  const byIssTime = new Map(reference.map(candle => [candle.time, candle]));
+  const times = [...new Set([...byTime.keys(), ...byIssTime.keys()])]
+    .filter(time => time >= first && time <= last).sort((a, b) => a - b);
+  assert.ok(times.length, `${ticker} ${frame} · нет общей истории для сверки`);
+  const before = csv.length;
+  for (const time of times) {
+    const candle = byTime.get(time);
+    const iss = byIssTime.get(time);
+    const fields = !candle ? ['нет из 1m'] : !iss ? ['нет у ISS'] : ohlcv.filter(field => candle[field] !== iss[field]);
+    if (!fields.length) continue;
+    const moscow = new Date((time + 3 * 3600) * 1000).toISOString().replace('Z', '+03:00');
+    csv.push([ticker, frame === '1h' ? '60m' : frame, moscow, fields.join('|'),
+      ...ohlcv.map(field => candle?.[field]), ...ohlcv.map(field => iss?.[field])].join(','));
+  }
+  console.log(`${ticker} ${frame === '1h' ? '60m' : frame} ↔ ISS: ${times.length} интервалов, расхождений ${csv.length - before}`);
 }
 
 for (const instrument of instruments) {
   const root = `dist/data/market/${instrument.ticker}`;
-  const moexSessions = instrument.ticker === 'SBER' ? 'shares' : 'futures';
+  const [minute, ten, hour] = await Promise.all(['1m', '10m', '1h'].map(frame => readHistory(`${root}/${frame}`)));
+  const lastMinute = minute.candles.at(-1)!.time;
+  assert.equal(minute.lastMinute, lastMinute, `${instrument.ticker} · последняя минута`);
 
   for (const { source, frame, inputSeconds, outputSeconds } of frames) {
     const label = `${instrument.ticker} ${frame}`;
-    const [input, output] = await Promise.all([readHistory(`${root}/${source}`), readHistory(`${root}/${frame}`)]);
+    const input = source === '1m' ? minute : hour;
+    const output = await readHistory(`${root}/${frame}`);
     assert.equal(output.updatedAt, input.updatedAt, label);
+    assert.equal(output.lastMinute, lastMinute, label);
+    if (usesMinuteGrid(frame)) assert.equal(output.minuteGridVersion, minuteGridVersion, label);
     verifyCandles(input.candles, inputSeconds, `${instrument.ticker} ${source}`);
-    verifyCandles(output.candles, outputSeconds, label, outputSeconds > 1800);
-
-    const groups = Map.groupBy(input.candles, candle => startOfBar(candle.time, outputSeconds, moexSessions));
-    assert.equal(output.candles.length, groups.size, label);
-    for (const candle of output.candles) {
-      const bars = groups.get(candle.time);
-      assert.ok(bars, `${label} · нет исходных свечей для ${candle.time}`);
-      assert.deepEqual(candle, {
-        time: candle.time,
-        open: bars[0].open,
-        high: Math.max(...bars.map(bar => bar.high)),
-        low: Math.min(...bars.map(bar => bar.low)),
-        close: bars.at(-1)!.close,
-        volume: bars.reduce((sum, bar) => sum + bar.volume, 0),
-      }, `${label} · ${new Date(candle.time * 1000).toISOString()}`);
-    }
+    verifyCandles(output.candles, outputSeconds, label);
+    verifyGrouping(input.candles, output.candles, outputSeconds, label);
     console.log(`${label}: сверено ${output.candles.length} свечей с ${input.candles.length} свечами ${source}`);
   }
+
+  assert.equal(ten.updatedAt, minute.updatedAt, `${instrument.ticker} · снимок 10m`);
+  compareIss(instrument.ticker, '10m', minute.candles, ten.candles);
+  compareIss(instrument.ticker, '1h', minute.candles, hour.candles);
 }
+
+await mkdir('reports', { recursive: true });
+await writeFile('reports/moex-iss-differences.csv', csv.join('\n') + '\n');
+console.log(`Всего расхождений с ISS: ${csv.length - 1}. Список: reports/moex-iss-differences.csv`);

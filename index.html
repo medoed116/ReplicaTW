@@ -27,11 +27,15 @@
         <header class="chart-header">
           <div class="chart-source">
             <span id="market-source">MOEX · IMOEXF</span>
-            <time id="market-updated"></time>
             <button class="market-refresh" id="market-refresh" type="button" disabled>Обновить</button>
-            <span id="market-refresh-status" role="status" title="Время ручной проверки по МСК"></span>
+            <span id="market-refresh-status" role="status"></span>
             <span class="market-badge" id="market-delay" hidden>Данные с задержкой 15 мин</span>
             <span class="market-badge" id="market-closed" hidden>Биржа закрыта</span>
+            <div class="market-times" aria-label="Время по Москве">
+              <span>Свеча <time id="market-candle-time" title="Время начала выбранной свечи">—</time></span>
+              <span>1m <time id="market-minute-time" title="Начало последней доступной минутной свечи">—</time></span>
+              <span>Проверка <time id="market-check-time" title="Время последней проверки данных">—</time></span>
+            </div>
           </div>
         </header>
         <p class="market-status" id="market-status" role="status" hidden></p>

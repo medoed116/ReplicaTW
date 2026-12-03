@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { aggregateCandles } from '../src/data/aggregate';
-import { instruments, timeframes } from '../src/data/instruments';
+import { instruments, minuteFrames, minuteGridVersion, timeframes, usesMinuteGrid } from '../src/data/instruments';
 import type { Instrument, Timeframe } from '../src/data/instruments';
 import { getMoscowDate } from '../src/data/moscow-time';
 import { getMarketClosed } from '../src/data/moex';
@@ -15,7 +15,7 @@ const updatedAt = now.toISOString();
 type History = Partial<Record<Timeframe, MoexCandle[]>>;
 type BaseTimeframe = '1m' | '10m' | '1h' | 'D';
 
-const lookback: Record<BaseTimeframe, number> = { '1m': 28, '10m': 38, '1h': 240, D: 1830 };
+const lookback: Record<BaseTimeframe, number> = { '1m': 38, '10m': 38, '1h': 240, D: 1830 };
 
 async function collect(instrument: Instrument): Promise<{ history: History; closed?: boolean }> {
   const data: History = {};
@@ -43,12 +43,9 @@ async function collect(instrument: Instrument): Promise<{ history: History; clos
     await read(frame, () => loadMoexHistory(instrument, contracts, interval, shiftDate(till, -lookback[frame]), till));
   }
 
-  const moexSessions = instrument.ticker === 'SBER' ? 'shares' : 'futures';
   if (data['1m']) {
-    data['5m'] = aggregateCandles(data['1m'], '5m', moexSessions);
-    data['15m'] = aggregateCandles(data['1m'], '15m', moexSessions);
+    for (const frame of minuteFrames) data[frame] = aggregateCandles(data['1m'], frame);
   }
-  if (data['10m']) data['30m'] = aggregateCandles(data['10m'], '30m', moexSessions);
   if (data['1h']) {
     data['3h'] = aggregateCandles(data['1h'], '3h');
     data['4h'] = aggregateCandles(data['1h'], '4h');
@@ -71,11 +68,13 @@ async function publish(instrument: Instrument): Promise<boolean> {
   }
 
   const available = timeframes.filter(frame => history[frame]?.length);
+  const lastMinute = history['1m']?.at(-1)?.time;
   for (const frame of available) {
     const candles = history[frame]!;
     const dir = `${output}/${instrument.ticker}/${frame}`;
     const pages = Math.ceil(candles.length / pageSize);
-    const snapshot = { updatedAt, pages, closed };
+    const snapshot = { updatedAt, pages, closed, lastMinute,
+      minuteGridVersion: usesMinuteGrid(frame) ? minuteGridVersion : undefined };
     await mkdir(dir, { recursive: true });
     for (let page = 0; page < pages; page++) {
       const end = candles.length - page * pageSize;

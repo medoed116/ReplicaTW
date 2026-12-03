@@ -116,5 +116,12 @@ export function mountChart(container: HTMLElement) {
         if (range && range.from < 50) load();
       });
     },
+    onCandleSelection(select: (time: number) => void): void {
+      const onPoint: Parameters<typeof chart.subscribeCrosshairMove>[0] = event => {
+        if (typeof event.time === 'number' && event.seriesData.has(candles)) select(event.time);
+      };
+      chart.subscribeCrosshairMove(onPoint);
+      chart.subscribeClick(onPoint);
+    },
   };
 }

@@ -25,6 +25,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - run: bun test
       - run: bun run build
       - name: Загрузить свечи MOEX
         run: bun scripts/fetch-moex.ts
@@ -34,8 +35,13 @@ jobs:
         run: bun scripts/fetch-market.ts
         env:
           NODE_EXTRA_CA_CERTS: scripts/certificates/russian-trusted-root.crt
-      - name: Сверить свечи 15m и 3h с исходной историей
+      - name: Проверить группировку и сверить 10m и 60m с ISS
         run: bun scripts/verify-market-frames.ts
+      - name: Сохранить список расхождений с ISS
+        uses: actions/upload-artifact@v4
+        with:
+          name: moex-iss-differences
+          path: reports/moex-iss-differences.csv
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
