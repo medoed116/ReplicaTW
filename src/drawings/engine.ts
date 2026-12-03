@@ -132,7 +132,6 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     preview(line, handlePoint) {
       draft = line;
       showHandleCrosshair(handlePoint);
-      element.classList.toggle('is-dragging-handle', !!handlePoint);
       drawing.redraw();
     },
     finish(line) {
@@ -228,6 +227,7 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
     setMarket(data: Bars, frame?: Timeframe, ticker?: Ticker): void {
       projection.setData(data, frame);
       if (ticker !== workspace?.ticker) {
+        projection.setTicker(ticker);
         workspace = ticker ? load(ticker) : undefined;
         setMode(false);
       } else if (frame !== currentFrame) {

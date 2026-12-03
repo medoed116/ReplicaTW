@@ -22,8 +22,6 @@
           <strong id="market-price">—</strong>
           <span id="market-change">—</span>
         </div>
-        <button class="debug-toggle" type="button" aria-label="Открыть отладку" aria-haspopup="dialog"
-          aria-controls="debug-panel" id="debug-toggle">🐞</button>
       </header>
       <main class="board">
         <header class="chart-header">
@@ -37,9 +35,12 @@
         <p class="market-status" id="market-status" role="status" hidden></p>
         <div class="chart drawing-area" id="chart-area">
           <div id="chart" role="region" aria-label="Свечной график с объёмом"></div>
-          <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
+        </div>
+        <div class="chart velocity-chart" id="velocity-chart" role="region" aria-label="График Brent от Velocity Trade" hidden></div>
+        <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
+          <p id="drawing-hint" role="status"></p>
+          <div class="drawing-hud-scroll">
             <div class="drawing-hud-tools">
-              <p id="drawing-hint" role="status"></p>
               <button type="button" id="drawing-tool" aria-haspopup="dialog" aria-controls="drawing-picker">Инструмент</button>
               <button type="button" id="drawing-undo" aria-label="Отменить" title="Отменить">↶</button>
               <button type="button" id="drawing-redo" aria-label="Повторить" title="Повторить">↷</button>
@@ -52,12 +53,10 @@
             </div>
           </div>
         </div>
-        <div class="chart velocity-chart" id="velocity-chart" role="region" aria-label="График Brent от Velocity Trade" hidden></div>
         <div class="chart-navigation"><div id="timeframes" class="timeframes" role="group" aria-label="Таймфрейм"></div></div>
         <div class="compact-actions">
           <button class="drawing-toggle" id="drawing-toggle" type="button" aria-label="Режим рисования" aria-pressed="false" disabled>Рисование</button>
           <button class="drawing-toggle" id="indicators-toggle" type="button">Индикаторы</button>
-          <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">Проверить MOEX</button>
           <button class="moex-check-button" type="button" id="about-toggle">О приложении</button>
         </div>
         <footer class="board-footer">
@@ -66,12 +65,6 @@
             <time id="build-time" aria-label="Время сборки"></time></small>
         </footer>
       </main>
-    </div>
-    <div class="diagnostics">
-      <section class="moex-check" id="moex-check" aria-label="Проверка MOEX" hidden>
-        <p class="moex-check-status" id="moex-check-status" role="status"></p>
-        <ul class="moex-check-candles" id="moex-check-candles"></ul>
-      </section>
     </div>
     <dialog class="drawing-style" id="drawing-style" aria-labelledby="drawing-style-title">
       <header class="debug-heading">
@@ -133,7 +126,14 @@
       <div class="alor-check">
         <button class="drawing-dialog-button" id="alor-check-button" type="button" aria-controls="alor-check-results">Проверить Алор</button>
         <div id="alor-check-results" class="alor-check-results" role="status" hidden></div>
-      </div></div>
+      </div>
+      <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">Проверить MOEX</button>
+      <button class="drawing-dialog-button" type="button" aria-label="Открыть отладку" aria-haspopup="dialog"
+        aria-controls="debug-panel" id="debug-toggle">🐞 Отладка</button>
+      <section class="moex-check" id="moex-check" aria-label="Проверка MOEX" hidden>
+        <p class="moex-check-status" id="moex-check-status" role="status"></p>
+        <ul class="moex-check-candles" id="moex-check-candles"></ul>
+      </section></div>
     </dialog>
     <dialog class="ticker-search" id="ticker-search" aria-labelledby="ticker-search-title">
       <header class="debug-heading">

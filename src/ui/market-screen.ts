@@ -18,6 +18,7 @@ const price = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4 });
 const delta = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 4, signDisplay: 'exceptZero' });
 const percent = new Intl.NumberFormat('ru-RU', { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' });
 const clock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, dateStyle: 'short', timeStyle: 'short' });
+const minutes = new Intl.NumberFormat('ru-RU');
 const refreshError = 'Не удалось обновить свечи.';
 
 interface Selection {
@@ -44,6 +45,21 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   const poll = createMarketPoller(error => setStatus(`${refreshError} ${describeError(error)}`));
   let requested: Selection | undefined;
   let displayed: Selection | undefined;
+
+  function updateCandleStamp(history: CachedHistory): void {
+    const date = new Date(history.candles.at(-1)!.time * 1000);
+    const age = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
+    updated.dateTime = date.toISOString();
+    updated.textContent = `Свеча ${clock.format(date)} МСК · ${minutes.format(age)} мин назад`;
+    updated.title = 'Время начала последней свечи';
+  }
+
+  window.setInterval(() => {
+    if (!document.hidden && displayed?.history) updateCandleStamp(displayed.history);
+  }, 30_000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && displayed?.history) updateCandleStamp(displayed.history);
+  });
 
   function setStatus(message: string): void {
     status.textContent = message;
@@ -108,12 +124,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     if (previous) change.textContent += ` (${percent.format((last - previous) / previous)})`;
     change.title = `Изменение к закрытию предыдущей свечи · ${selection.frame}`;
     const archived = selection.instrument.ticker === 'XAGUSD';
-    const date = archived
-      ? new Date(history.candles.at(-1)!.time * 1000)
-      : new Date(history.updatedAt);
-    updated.dateTime = date.toISOString();
-    updated.textContent = `${archived ? '' : 'Снимок '}${clock.format(date)} МСК`;
-    updated.title = archived ? 'Время последней свечи' : 'Время снимка GitHub Pages';
+    updateCandleStamp(history);
     delayBadge.hidden = archived;
     delayBadge.title = 'Задержка источника MOEX. История публикуется отдельными снимками.';
     updateSession(selection, history);

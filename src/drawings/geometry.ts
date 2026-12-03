@@ -1,7 +1,8 @@
 import type { IChartApi, ISeriesApi, Logical } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
-import type { Timeframe } from '../data/instruments';
+import type { Instrument, Timeframe } from '../data/instruments';
 import type { DrawingPoint, MagnetMode } from './model';
+import { createPriceLabelFormatter } from './price-labels';
 import { logicalToTime, timeToLogical } from './timeline';
 
 export interface Pixel {
@@ -15,6 +16,7 @@ const weakMagnetRadius = 14;
 export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
   let bars: readonly MoexCandle[] = [];
   let frame: Timeframe = '1h';
+  let formatPriceLabel = createPriceLabelFormatter();
 
   function transform() {
     if (!bars.length) return undefined;
@@ -58,13 +60,16 @@ export function createProjection(chart: IChartApi, series: ISeriesApi<'Candlesti
       return { count: Math.abs(index(to) - index(from)), estimated };
     }
 
-    return { point, unproject, candleSpan, size: chart.paneSize() };
+    return { point, unproject, candleSpan, formatPriceLabel, size: chart.paneSize() };
   }
 
   return {
     setData(data: typeof bars, timeframe = frame): void {
       bars = data;
       frame = timeframe;
+    },
+    setTicker(ticker?: Instrument['ticker']): void {
+      formatPriceLabel = createPriceLabelFormatter(ticker);
     },
     transform,
   };
