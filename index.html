@@ -36,7 +36,6 @@
         <div class="chart drawing-area" id="chart-area">
           <div id="chart" role="region" aria-label="Свечной график с объёмом"></div>
         </div>
-        <div class="chart velocity-chart" id="velocity-chart" role="region" aria-label="График Brent от Velocity Trade" hidden></div>
         <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
           <p id="drawing-hint" role="status"></p>
           <div class="drawing-hud-scroll">
@@ -123,10 +122,6 @@
       <button class="drawing-dialog-button" id="backup-export" type="button">Экспортировать разметку и настройки</button>
       <button class="drawing-dialog-button" id="backup-import" type="button">Импортировать из JSON</button>
       <input id="backup-file" type="file" accept="application/json,.json" hidden><p id="backup-status" role="status"></p>
-      <div class="alor-check">
-        <button class="drawing-dialog-button" id="alor-check-button" type="button" aria-controls="alor-check-results">Проверить Алор</button>
-        <div id="alor-check-results" class="alor-check-results" role="status" hidden></div>
-      </div>
       <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">Проверить данные</button>
       <button class="drawing-dialog-button" type="button" aria-label="Открыть отладку" aria-haspopup="dialog"
         aria-controls="debug-panel" id="debug-toggle">🐞 Отладка</button>

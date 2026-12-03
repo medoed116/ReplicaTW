@@ -3,9 +3,9 @@ import { getMoscowDate, moscowTimeToUnixSeconds } from './moscow-time';
 import type { Timeframe } from './instruments';
 
 const secondsPerDay = 86400;
-type AggregationFrame = Exclude<Timeframe, '1m'>;
+type AggregationFrame = Exclude<Timeframe, '1m' | '10m' | '1h' | 'D'>;
 const intradaySeconds: Partial<Record<AggregationFrame, number>> = {
-  '5m': 300, '10m': 600, '15m': 900, '30m': 1800, '1h': 3600, '3h': 10800, '4h': 14400,
+  '5m': 300, '15m': 900, '30m': 1800, '3h': 10800, '4h': 14400,
 };
 
 function bucket(time: number, frame: AggregationFrame, moexSessions: 'shares' | 'futures' | undefined): number {

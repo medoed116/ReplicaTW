@@ -1,7 +1,7 @@
 import { fetchTable, getCandles } from '../src/data/moex';
 import type { MoexCandle, MoexInterval } from '../src/data/moex';
 import { getMoscowDate } from '../src/data/moscow-time';
-import type { PublishedInstrument } from '../src/data/instruments';
+import type { Instrument } from '../src/data/instruments';
 
 export function shiftDate(date: string, days: number): string {
   const result = new Date(date + 'T00:00:00Z');
@@ -15,7 +15,7 @@ interface Contract {
   last: string;
 }
 
-export async function findContracts(instrument: PublishedInstrument): Promise<Contract[]> {
+export async function findContracts(instrument: Instrument): Promise<Contract[]> {
   if (!('series' in instrument)) return [];
   const url = new URL('https://iss.moex.com/iss/statistics/engines/futures/markets/forts/series.json');
   url.search = new URLSearchParams({
@@ -55,7 +55,7 @@ export async function findContracts(instrument: PublishedInstrument): Promise<Co
 }
 
 export async function loadMoexHistory(
-  instrument: PublishedInstrument, contracts: Contract[], interval: MoexInterval, from: string, till: string,
+  instrument: Instrument, contracts: Contract[], interval: MoexInterval, from: string, till: string,
 ): Promise<MoexCandle[]> {
   if (!('series' in instrument)) {
     return getCandles(instrument.contract, interval, from, till, instrument.ticker === 'SBER' ? 'shares' : 'forts');

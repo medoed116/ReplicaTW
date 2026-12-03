@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { instruments } from '../src/data/instruments';
 import type { MarketPage } from '../src/data/market';
@@ -40,10 +39,10 @@ function verifyCandles(candles: MoexCandle[], period: number, label: string, ali
   }
 }
 
-function startOfBar(time: number, period: number, moexSessions: 'shares' | 'futures' | undefined): number {
+function startOfBar(time: number, period: number, moexSessions: 'shares' | 'futures'): number {
   const moscow = new Date((time + 3 * 3600) * 1000);
   const secondsSinceMidnight = moscow.getUTCHours() * 3600 + moscow.getUTCMinutes() * 60 + moscow.getUTCSeconds();
-  if (moexSessions && period <= 1800) {
+  if (period <= 1800) {
     const minute = secondsSinceMidnight / 60;
     const starts = moexSessions === 'futures' ? [0, 410, 590, 840, 845, 1125, 1145] : [0, 410, 590, 600, 1120, 1130];
     const start = (starts.findLast(value => value <= minute) ?? 0) * 60;
@@ -53,21 +52,17 @@ function startOfBar(time: number, period: number, moexSessions: 'shares' | 'futu
 }
 
 for (const instrument of instruments) {
-  if ('widgetSymbol' in instrument) continue;
   const root = `dist/data/market/${instrument.ticker}`;
-  if (instrument.ticker === 'XAGUSD' && !existsSync(root)) {
-    console.warn('XAGUSD: архив недоступен для проверки');
-    continue;
-  }
+  const moexSessions = instrument.ticker === 'SBER' ? 'shares' : 'futures';
 
   for (const { source, frame, inputSeconds, outputSeconds } of frames) {
     const label = `${instrument.ticker} ${frame}`;
     const [input, output] = await Promise.all([readHistory(`${root}/${source}`), readHistory(`${root}/${frame}`)]);
     assert.equal(output.updatedAt, input.updatedAt, label);
     verifyCandles(input.candles, inputSeconds, `${instrument.ticker} ${source}`);
-    verifyCandles(output.candles, outputSeconds, label, instrument.ticker === 'XAGUSD' || outputSeconds > 1800);
+    verifyCandles(output.candles, outputSeconds, label, outputSeconds > 1800);
 
-    const groups = Map.groupBy(input.candles, candle => startOfBar(candle.time, outputSeconds, instrument.ticker === 'XAGUSD' ? undefined : instrument.ticker === 'SBER' ? 'shares' : 'futures'));
+    const groups = Map.groupBy(input.candles, candle => startOfBar(candle.time, outputSeconds, moexSessions));
     assert.equal(output.candles.length, groups.size, label);
     for (const candle of output.candles) {
       const bars = groups.get(candle.time);

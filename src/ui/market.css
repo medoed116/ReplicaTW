@@ -82,23 +82,6 @@
   height: 0;
 }
 
-.velocity-chart .tradingview-widget-container {
-  height: 100%;
-}
-
-.velocity-chart .tradingview-widget-container__widget {
-  height: calc(100% - 26px);
-}
-
-.velocity-chart .tradingview-widget-copyright {
-  padding: 5px 10px;
-  font-size: 0.6875rem;
-}
-
-.velocity-chart .tradingview-widget-copyright a {
-  color: var(--accent);
-}
-
 .chart-header {
   display: flex;
   justify-content: space-between;
@@ -118,10 +101,6 @@
 
 .chart-source span {
   color: #e2e9f4;
-}
-
-.chart-source a {
-  color: var(--accent);
 }
 
 .chart-source .market-badge {
@@ -174,11 +153,6 @@
   border-color: #285448;
   background: #142d2c;
   color: var(--accent);
-}
-
-.timeframes button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 .board-footer {

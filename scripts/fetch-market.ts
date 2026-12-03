@@ -1,11 +1,10 @@
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { aggregateCandles } from '../src/data/aggregate';
 import { instruments, timeframes } from '../src/data/instruments';
-import type { PublishedInstrument, Timeframe } from '../src/data/instruments';
-import { getMoscowDate, moscowTimeToUnixSeconds } from '../src/data/moscow-time';
+import type { Instrument, Timeframe } from '../src/data/instruments';
+import { getMoscowDate } from '../src/data/moscow-time';
 import { getMarketClosed } from '../src/data/moex';
 import type { MoexCandle } from '../src/data/moex';
-import { loadSilverSample } from './market-silver';
 import { findContracts, loadMoexHistory, shiftDate } from './market-moex';
 
 const output = 'dist/data/market';
@@ -18,7 +17,7 @@ type BaseTimeframe = '1m' | '10m' | '1h' | 'D';
 
 const lookback: Record<BaseTimeframe, number> = { '1m': 28, '10m': 38, '1h': 240, D: 1830 };
 
-async function collect(instrument: PublishedInstrument): Promise<{ history: History; closed?: boolean }> {
+async function collect(instrument: Instrument): Promise<{ history: History; closed?: boolean }> {
   const data: History = {};
   let closed: Promise<boolean | undefined> | undefined;
   const read = async (frame: BaseTimeframe, load: () => Promise<MoexCandle[]>) => {
@@ -32,34 +31,19 @@ async function collect(instrument: PublishedInstrument): Promise<{ history: Hist
     }
   };
 
-  if (instrument.ticker === 'XAGUSD') {
-    await read('1m', loadSilverSample);
-    const minutes = data['1m'];
-    const last = minutes?.at(-1);
-    if (minutes && last) {
-      const since = (days: number) => last.time - days * 86400;
-      const firstDate = shiftDate(getMoscowDate(new Date(last.time * 1000)), -lookback['1m']);
-      const firstMinute = moscowTimeToUnixSeconds(firstDate + ' 00:00:00');
-      data['1m'] = minutes.filter(candle => candle.time >= firstMinute);
-      data['10m'] = aggregateCandles(minutes.filter(candle => candle.time >= since(lookback['10m'])), '10m');
-      data['1h'] = aggregateCandles(minutes, '1h');
-      data.D = aggregateCandles(minutes, 'D');
-    }
-  } else {
-    const contracts = await findContracts(instrument);
-    if (instrument.ticker === 'SBER') {
-      closed = getMarketClosed(instrument.contract).catch(error => {
-        console.warn(`${instrument.ticker}: статус торгов недоступен (${error})`);
-        return undefined;
-      });
-    }
-    for (const frame of ['1m', '10m', '1h', 'D'] as const) {
-      const interval = frame === 'D' ? '1D' : frame;
-      await read(frame, () => loadMoexHistory(instrument, contracts, interval, shiftDate(till, -lookback[frame]), till));
-    }
+  const contracts = await findContracts(instrument);
+  if (instrument.ticker === 'SBER') {
+    closed = getMarketClosed(instrument.contract).catch(error => {
+      console.warn(`${instrument.ticker}: статус торгов недоступен (${error})`);
+      return undefined;
+    });
+  }
+  for (const frame of ['1m', '10m', '1h', 'D'] as const) {
+    const interval = frame === 'D' ? '1D' : frame;
+    await read(frame, () => loadMoexHistory(instrument, contracts, interval, shiftDate(till, -lookback[frame]), till));
   }
 
-  const moexSessions = instrument.ticker === 'XAGUSD' ? undefined : instrument.ticker === 'SBER' ? 'shares' : 'futures';
+  const moexSessions = instrument.ticker === 'SBER' ? 'shares' : 'futures';
   if (data['1m']) {
     data['5m'] = aggregateCandles(data['1m'], '5m', moexSessions);
     data['15m'] = aggregateCandles(data['1m'], '15m', moexSessions);
@@ -76,7 +60,7 @@ async function collect(instrument: PublishedInstrument): Promise<{ history: Hist
   return { history: data, closed: await closed };
 }
 
-async function publish(instrument: PublishedInstrument): Promise<boolean> {
+async function publish(instrument: Instrument): Promise<boolean> {
   let history: History;
   let closed: boolean | undefined;
   try {
@@ -104,11 +88,8 @@ async function publish(instrument: PublishedInstrument): Promise<boolean> {
   if (instrument.ticker === 'SBER') {
     console.log(`${instrument.ticker}: статус MOEX — ${closed === undefined ? 'неизвестен' : closed ? 'закрыто' : 'открыто'}`);
   }
-  if (instrument.ticker === 'XAGUSD' && available.length) {
-    await copyFile('scripts/licenses/getdata.txt', `${output}/XAGUSD/LICENSE.txt`);
-  }
-  return instrument.ticker === 'XAGUSD' || available.length === timeframes.length;
+  return available.length === timeframes.length;
 }
 
-const results = await Promise.all(instruments.filter(instrument => !('widgetSymbol' in instrument)).map(publish));
+const results = await Promise.all(instruments.map(publish));
 if (results.some(result => !result)) throw new Error('MOEX вернула неполный набор истории. Сохраняем текущую публикацию.');

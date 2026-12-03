@@ -1,4 +1,4 @@
-import { defaultFavorites, findInstrument, timeframes } from './instruments';
+import { defaultFavorites, findInstrument, instruments, timeframes } from './instruments';
 import type { Instrument, Timeframe } from './instruments';
 import type { MarketPage } from './market';
 
@@ -16,7 +16,7 @@ export interface CachedHistory extends MarketPage {
 }
 
 export function readPreferences(): Preferences {
-  const defaults: Preferences = { ticker: 'IRUS.P', timeframe: '1h', favorites: [...defaultFavorites] };
+  const defaults: Preferences = { ticker: instruments[0].ticker, timeframe: '1h', favorites: [...defaultFavorites] };
 
   try {
     const saved = JSON.parse(localStorage.getItem(preferencesKey) ?? 'null') as Partial<Preferences> | null;
