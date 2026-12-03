@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "3-59/10 * * * *"
 
 concurrency:
   group: github-pages
