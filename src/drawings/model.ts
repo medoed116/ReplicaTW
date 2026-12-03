@@ -17,6 +17,7 @@ export interface LineStyle {
 
 export const drawingTools = {
   'trend-line': 'Трендовая линия',
+  'info-line': 'Линия с данными',
   'horizontal-line': 'Горизонтальная линия',
   'vertical-line': 'Вертикальная линия',
   ray: 'Луч',
@@ -26,9 +27,16 @@ export const drawingTools = {
   'fib-retracement': 'Коррекция Фибоначчи',
   'fib-extension': 'Расширение Фибоначчи',
   channel: 'Параллельный канал',
+  pitchfork: 'Вилы Эндрюса',
   ruler: 'Линейка',
   'long-position': 'Длинная позиция',
   'short-position': 'Короткая позиция',
+  'range-volume': 'Профиль объёма в диапазоне',
+  'elliott-impulse': 'Импульс Эллиотта 1–5',
+  'elliott-correction': 'Коррекция Эллиотта ABC',
+  'elliott-triangle': 'Треугольник Эллиотта ABCDE',
+  'elliott-double': 'Двойная комбинация WXY',
+  'elliott-triple': 'Тройная комбинация WXYXZ',
 } as const;
 
 export type DrawingTool = keyof typeof drawingTools;

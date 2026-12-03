@@ -1,8 +1,10 @@
 import type { DrawingPoint, DrawingTool } from './model';
 import type { Transform } from './shapes';
+import { isWave, waveLabels, waveSteps } from './elliott';
 
 export const steps: Record<DrawingTool, string[]> = {
   'trend-line': ['Коснитесь начала линии', 'Коснитесь конца линии'],
+  'info-line': ['Укажите начало измерения', 'Укажите конец измерения'],
   'horizontal-line': ['Коснитесь нужного уровня цены'],
   'vertical-line': ['Коснитесь нужного момента'],
   ray: ['Коснитесь начала луча', 'Укажите направление луча'],
@@ -12,14 +14,29 @@ export const steps: Record<DrawingTool, string[]> = {
   'fib-retracement': ['Укажите начало движения', 'Укажите конец движения'],
   'fib-extension': ['Укажите начало движения', 'Укажите конец движения', 'Укажите конец коррекции'],
   channel: ['Укажите начало границы', 'Укажите конец границы', 'Укажите вторую границу'],
+  pitchfork: ['Укажите начальный разворот', 'Укажите второй разворот правее первого', 'Укажите третий разворот правее второго'],
   ruler: ['Укажите начало измерения', 'Укажите конец измерения'],
   'long-position': ['Укажите цену входа', 'Укажите цель выше входа', 'Укажите стоп ниже входа'],
   'short-position': ['Укажите цену входа', 'Укажите цель ниже входа', 'Укажите стоп выше входа'],
+  'elliott-impulse': waveSteps(waveLabels['elliott-impulse']),
+  'elliott-correction': waveSteps(waveLabels['elliott-correction']),
+  'elliott-triangle': waveSteps(waveLabels['elliott-triangle']),
+  'elliott-double': waveSteps(waveLabels['elliott-double']),
+  'elliott-triple': waveSteps(waveLabels['elliott-triple']),
+  'range-volume': ['Укажите первую свечу диапазона', 'Укажите другую свечу диапазона'],
 };
 
 export function validAnchors(tool: DrawingTool, points: readonly DrawingPoint[], transform?: Transform): boolean {
   const [a, b, c] = points;
   if (!b) return true;
+  if (isWave(tool)) return points.every((point, i) => !i || point.time > points[i - 1].time);
+  if (tool === 'range-volume') return a.time !== b.time;
+  if (tool === 'pitchfork') {
+    if (b.time <= a.time || (c && c.time <= b.time)) return false;
+    if (!c || !transform) return true;
+    const p = transform.point(a), q = transform.point(b), r = transform.point(c);
+    return !!p && !!q && !!r && Math.abs((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)) > 0.01;
+  }
   if (tool === 'long-position') return b.price > a.price && (!c || c.price < a.price);
   if (tool === 'short-position') return b.price < a.price && (!c || c.price > a.price);
   if (tool === 'fib-retracement' || tool === 'fib-extension') return a.price !== b.price;

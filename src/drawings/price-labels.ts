@@ -8,6 +8,10 @@ const priceSteps: Record<Instrument['ticker'], { step: number; decimals: number 
   SBER: { step: 0.01, decimals: 2 },
 };
 
+export function priceStep(ticker?: Instrument['ticker']): number | undefined {
+  return ticker ? priceSteps[ticker].step : undefined;
+}
+
 export function createPriceLabelFormatter(ticker?: Instrument['ticker']) {
   const rule = ticker ? priceSteps[ticker] : undefined;
   const precision = rule ? { maximumFractionDigits: rule.decimals } : { maximumSignificantDigits: 8 };

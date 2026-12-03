@@ -85,9 +85,15 @@ export function installDrawingTools(actions: Actions) {
   const noteSave = get('drawing-note-save');
   let onNoteSave: ((text: string) => void) | undefined;
   const choices = (Object.keys(drawingTools) as DrawingTool[]).map(tool => {
+    if (tool === 'elliott-impulse') {
+      const heading = document.createElement('h3');
+      heading.textContent = 'Волны Эллиотта';
+      list.append(heading);
+    }
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'drawing-dialog-button';
+    button.dataset.tool = tool;
     button.textContent = drawingTools[tool];
     activate(button, () => {
       picker.close();

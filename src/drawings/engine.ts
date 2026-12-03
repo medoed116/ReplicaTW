@@ -119,8 +119,10 @@ export function mountDrawingEngine(element: HTMLElement, chart: IChartApi, serie
         });
         return;
       }
-      const points = [...anchors, point];
-      if (!validAnchors(tool, points, projection.transform())) return;
+      const transform = projection.transform();
+      const anchor = tool === 'range-volume' && transform ? { ...point, time: transform.snapBarTime(point.time) } : point;
+      const points = [...anchors, anchor];
+      if (!validAnchors(tool, points, transform)) return;
       if (points.length === steps[tool].length) {
         add(createDrawing(tool, points));
       } else {

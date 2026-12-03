@@ -1,5 +1,6 @@
 import { drawingTools } from '../drawings/model';
-import type { DrawingDocument } from '../drawings/model';
+import type { DrawingDocument, DrawingTool } from '../drawings/model';
+import { steps } from '../drawings/placement';
 import { exportDrawings, replaceDrawings } from './drawings';
 
 const settingsKeys = ['replicatw.market.preferences', 'replicatw.drawings.magnet'];
@@ -10,6 +11,7 @@ function validDrawing(value: unknown): boolean {
     || !Array.isArray(value.points) || !value.points.length || !object(value.style) || typeof value.locked !== 'boolean') return false;
   const style = value.style;
   return typeof style.color === 'string' && Number.isFinite(style.width) && ['solid', 'dashed', 'dotted'].includes(String(style.dash))
+    && (value.type === 'brush' || value.points.length === steps[value.type as DrawingTool].length)
     && (value.type !== 'text-note' || typeof value.text === 'string')
     && value.points.every(point => object(point) && Number.isFinite(point.time) && Number.isFinite(point.price));
 }
