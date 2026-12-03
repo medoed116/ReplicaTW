@@ -1,9 +1,10 @@
-import { HistogramSeries, LineSeries } from 'lightweight-charts';
+import { createSeriesMarkers, HistogramSeries, LineSeries } from 'lightweight-charts';
 import type { IChartApi, ISeriesApi, ISeriesPrimitive, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
+import { alligator, fractals, williamsOscillators } from './williams';
 import { readVolumePreference, saveVolumePreference } from '../storage/indicator-settings';
 
-type Kind = 'SMA' | 'EMA' | 'RSI' | 'MACD' | 'Профиль объёма';
+type Kind = 'AO' | 'AC' | 'Alligator' | 'Fractals' | 'SMA' | 'EMA' | 'RSI' | 'MACD' | 'Профиль объёма';
 type Point = { time: UTCTimestamp; value: number };
 const point = (c: MoexCandle, value: number): Point => ({ time: c.time as UTCTimestamp, value });
 function ema(data: Point[], period: number): Point[] {
@@ -39,6 +40,7 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
   let data: MoexCandle[] = [];
   let series: ISeriesApi<'Line' | 'Histogram'>[] = [];
   let profile: ISeriesPrimitive | undefined;
+  const markers = createSeriesMarkers(candles, []);
   const configs = new Map<Kind, number>();
   const dialog = document.querySelector<HTMLDialogElement>('#indicators')!;
   document.querySelector<HTMLButtonElement>('#indicators-toggle')!.onclick = () => dialog.showModal();
@@ -47,8 +49,8 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     const kind = row.dataset.kind as Kind;
     const enabled = row.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked;
     const period = row.querySelector<HTMLInputElement>('input[type=number]')!;
-    period.value = String(Math.max(2, Math.min(500, Math.floor(Number(period.value) || 14))));
-    if (enabled) configs.set(kind, Number(period.value)); else configs.delete(kind);
+    if (period) period.value = String(Math.max(2, Math.min(500, Math.floor(Number(period.value) || 14))));
+    if (enabled) configs.set(kind, period ? Number(period.value) : 0); else configs.delete(kind);
     render();
   });
   const volumeToggle = document.querySelector<HTMLInputElement>('#volume-toggle')!;
@@ -65,12 +67,26 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     if (profile) { candles.detachPrimitive(profile); profile = undefined; }
     for (const item of series) chart.removeSeries(item);
     series = [];
+    markers.setMarkers(configs.has('Fractals') ? fractals(data) : []);
     const close = data.map(c => point(c, c.close));
     const line = (values: Point[], color: string, pane: number) => {
       const item = chart.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true }, pane);
       item.setData(values); series.push(item);
     };
     for (const [kind, period] of configs) {
+      if (kind === 'AO' || kind === 'AC') {
+        const values = williamsOscillators(data)[kind.toLowerCase() as 'ao' | 'ac'];
+        const pane = chart.panes().length;
+        const histogram = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
+        histogram.setData(values.map((item, index) => ({ ...item,
+          color: index === 0 || item.value >= values[index - 1].value ? '#36c8a5' : '#ef7083' })));
+        series.push(histogram);
+      }
+      if (kind === 'Alligator') {
+        line(alligator(data, 13, 8), '#4c8dff', 0);
+        line(alligator(data, 8, 5), '#ef7083', 0);
+        line(alligator(data, 5, 3), '#36c8a5', 0);
+      }
       if (kind === 'SMA') line(sma(close, period), '#f1c65a', 0);
       if (kind === 'EMA') line(ema(close, period), '#a58bff', 0);
       if (kind === 'RSI') line(rsi(data, period), '#bd93ff', chart.panes().length);
