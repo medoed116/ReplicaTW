@@ -82,13 +82,14 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     setTime(checkTime, selection.checkedAt);
     delayBadge.hidden = false;
     delayBadge.title = 'Задержка источника MOEX. История публикуется отдельными снимками.';
-    updateSession(history);
+    updateSession(selection, history);
   }
 
-  function updateSession(history: CachedHistory): void {
+  function updateSession(selection: Selection, history: CachedHistory): void {
     const closure = moexClosure(history.updatedAt, history.closed);
     closedBadge.hidden = !closure;
     closedBadge.title = closure === 'hours' ? 'По московскому расписанию торгов' : 'Статус торгов на момент снимка';
+    chart.setCountdown(history.candles.at(-1)!, selection.frame, history);
   }
 
   function show(selection: Selection, history: CachedHistory): void {
@@ -220,7 +221,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
         } finally {
           setLoading(selection, false);
           if (requested === selection && displayed === selection && selection.history) {
-            updateSession(selection.history);
+            updateSession(selection, selection.history);
           }
         }
       });

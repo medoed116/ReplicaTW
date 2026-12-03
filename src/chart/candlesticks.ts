@@ -4,6 +4,7 @@ import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { mountDrawingEngine } from '../drawings/engine';
 import type { CandlePrices } from '../ui/market-legend';
+import { installCandleCountdown } from './candle-countdown';
 import { mountIndicators } from './indicators';
 import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
 import { installPriceScaleControls } from './price-scale';
@@ -55,6 +56,7 @@ export function mountChart(container: HTMLElement) {
     upColor: green, downColor: red, wickUpColor: green, wickDownColor: red, borderVisible: false,
   });
   chart.panes()[0].setStretchFactor(4);
+  const setCountdown = installCandleCountdown(container, chart, candles);
   const priceScale = installPriceScaleControls(chart, document.querySelector<HTMLButtonElement>('#price-scale-auto')!);
   const drawings = mountDrawingEngine(container, chart, candles, priceScale.setDrawingMode);
   let volume: ISeriesApi<'Histogram'> | undefined;
@@ -76,6 +78,7 @@ export function mountChart(container: HTMLElement) {
   const indicators = mountIndicators(chart, candles, setVolume);
 
   return {
+    setCountdown,
     show(data: MoexCandle[], timeframe: Timeframe, prepend: number | null, ticker?: Instrument['ticker']): void {
       const scale = chart.timeScale();
       const range = prepend === null ? null : scale.getVisibleLogicalRange();

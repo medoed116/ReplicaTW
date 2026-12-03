@@ -10,6 +10,7 @@ import './ui/compact.css';
 import './ui/ticker-search.css';
 import './ui/drawings.css';
 import './ui/landscape.css';
+import './ui/candle-countdown.css';
 
 installBackup();
 installDebugPanel();
