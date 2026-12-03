@@ -1,9 +1,7 @@
-import { mountTradingViewWidget, supportsWidgetFrame } from '../chart/tradingview-widget';
-import type { WidgetTimeframe } from '../chart/tradingview-widget';
 import type { mountChart } from '../chart/candlesticks';
 import { demoCandles } from '../data/demo';
 import { findInstrument, timeframes } from '../data/instruments';
-import type { EmbeddedInstrument, Instrument, Timeframe } from '../data/instruments';
+import type { Instrument, Timeframe } from '../data/instruments';
 import { combineCandles, firstChangedCandle, loadMarketPage } from '../data/market';
 import type { MarketPage } from '../data/market';
 import { createMarketPoller } from '../data/market-polling';
@@ -34,9 +32,6 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
   const frames = $<HTMLDivElement>('timeframes');
   const status = $<HTMLParagraphElement>('market-status');
-  const localChart = $('chart-area');
-  const velocityChart = $('velocity-chart');
-  const marketQuote = $('market-quote');
   const quote = $('market-price');
   const change = $('market-change');
   const updated = $<HTMLTimeElement>('market-updated');
@@ -69,21 +64,12 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   function setHeading(instrument: Instrument): void {
     $('current-ticker').textContent = instrument.ticker;
     $('instrument-name').textContent = instrument.name;
-    const source = $('market-source');
-    source.textContent = instrument.source;
-    if ('attribution' in instrument) {
-      const link = document.createElement('a');
-      link.href = instrument.attribution;
-      link.textContent = instrument.source;
-      source.replaceChildren(link);
-    }
+    $('market-source').textContent = instrument.source;
   }
 
-  function setActiveFrame(frame: Timeframe, embedded = false): void {
+  function setActiveFrame(frame: Timeframe): void {
     for (const button of frames.querySelectorAll('button')) {
       const active = button.dataset.frame === frame;
-      button.disabled = embedded && !supportsWidgetFrame(button.dataset.frame);
-      button.title = button.disabled ? '10m недоступен в виджете TradingView' : '';
       button.setAttribute('aria-pressed', String(active));
       if (active) {
         if (button.offsetLeft < frames.scrollLeft) frames.scrollLeft = button.offsetLeft;
@@ -91,28 +77,6 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
         if (right > frames.scrollLeft + frames.clientWidth) frames.scrollLeft = right - frames.clientWidth;
       }
     }
-  }
-
-  function showEmbedded(
-    selection: Selection, instrument: EmbeddedInstrument, frame: WidgetTimeframe,
-  ): void {
-    displayed = selection;
-    setHeading(instrument);
-    setActiveFrame(frame, true);
-    updated.removeAttribute('datetime');
-    updated.removeAttribute('title');
-    updated.textContent = '';
-    delayBadge.hidden = closedBadge.hidden = true;
-    marketQuote.hidden = true;
-    localChart.hidden = true;
-    $<HTMLButtonElement>('indicators-toggle').disabled = true;
-    $('indicators-toggle').title = 'Индикаторы доступны на графике приложения';
-    chart.disableDrawings();
-    velocityChart.hidden = false;
-    setStatus('');
-    mountTradingViewWidget(velocityChart, instrument, frame, () => {
-      if (requested === selection) setStatus('График Velocity Trade не загрузился. Откройте его по ссылке TradingView.');
-    });
   }
 
   function updateQuote(selection: Selection, history: CachedHistory): void {
@@ -123,15 +87,14 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     change.textContent = previous === undefined ? '—' : delta.format(last - previous);
     if (previous) change.textContent += ` (${percent.format((last - previous) / previous)})`;
     change.title = `Изменение к закрытию предыдущей свечи · ${selection.frame}`;
-    const archived = selection.instrument.ticker === 'XAGUSD';
     updateCandleStamp(history);
-    delayBadge.hidden = archived;
+    delayBadge.hidden = false;
     delayBadge.title = 'Задержка источника MOEX. История публикуется отдельными снимками.';
-    updateSession(selection, history);
+    updateSession(history);
   }
 
-  function updateSession(selection: Selection, history: CachedHistory): void {
-    const closure = selection.instrument.ticker === 'XAGUSD' ? undefined : moexClosure(history.updatedAt, history.closed);
+  function updateSession(history: CachedHistory): void {
+    const closure = moexClosure(history.updatedAt, history.closed);
     closedBadge.hidden = !closure;
     closedBadge.title = closure === 'hours' ? 'По московскому расписанию торгов' : 'Статус торгов на момент снимка';
   }
@@ -141,14 +104,6 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     const position = previousFirst === undefined ? -1 : history.candles.findIndex(candle => candle.time === previousFirst);
     selection.history = history;
     displayed = selection;
-    if (!velocityChart.hidden) {
-      velocityChart.hidden = true;
-      velocityChart.replaceChildren();
-      localChart.hidden = false;
-      $<HTMLButtonElement>('indicators-toggle').disabled = false;
-      $('indicators-toggle').title = '';
-      marketQuote.hidden = false;
-    }
     chart.show(history.candles, selection.frame, position >= 0 ? position : null, selection.instrument.ticker);
     setHeading(selection.instrument);
     updateQuote(selection, history);
@@ -185,23 +140,16 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   }
 
   async function select(instrument: Instrument, frame: Timeframe): Promise<void> {
-    const embeddedFrame = supportsWidgetFrame(frame) ? frame : '4h';
-    const effectiveFrame = 'widgetSymbol' in instrument ? embeddedFrame : frame;
-    const key = `${instrument.ticker}/${effectiveFrame}`;
+    const key = `${instrument.ticker}/${frame}`;
     if (requested?.key === key && requested.loading) return;
     if (requested?.key === key && displayed === requested && status.hidden) return;
 
     poll();
     preferences.ticker = instrument.ticker;
-    preferences.timeframe = effectiveFrame;
+    preferences.timeframe = frame;
     savePreferences(preferences);
-    const selection: Selection = { instrument, frame: effectiveFrame, key, loading: true };
+    const selection: Selection = { instrument, frame, key, loading: true };
     requested = selection;
-    if ('widgetSymbol' in instrument) {
-      selection.loading = false;
-      showEmbedded(selection, instrument, embeddedFrame);
-      return;
-    }
     if (!displayed) setHeading(instrument);
     setStatus(`Загрузка ${instrument.ticker} · ${frame}…`);
 
@@ -233,7 +181,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
         } finally {
           selection.loading = false;
           if (requested === selection && displayed === selection && selection.history) {
-            updateSession(selection, selection.history);
+            updateSession(selection.history);
           }
         }
       });

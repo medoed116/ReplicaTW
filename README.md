@@ -27,7 +27,7 @@ Vite выводит адрес приложения с путём `/ReplicaTW/`.
 
 ## Данные
 
-GitHub Actions загружает свечи для IRUS.P, USDRUB.P, GD1, NG1 и SBER из [MOEX ISS](https://www.moex.com/a2193) и публикует их в `data/market/` на GitHub Pages. История XAGUSD берётся из [архива GetData](https://github.com/getdata-finance/xagusd-1m-ohlcv-metals-historical-data). Brent показывает встроенный виджет TradingView с данными Velocity Trade.
+GitHub Actions загружает свечи для IRUS.P, USDRUB.P, GD1, NG1 и SBER из [MOEX ISS](https://www.moex.com/a2193) и публикует их в `data/market/` на GitHub Pages. Если сохранённый тикер больше недоступен, приложение при запуске выбирает первый инструмент из списка. Прежняя разметка остаётся в IndexedDB и доступна при экспорте разметки.
 
 Workflow запланирован каждые 10 минут на `:03`, `:13`, `:23`, `:33`, `:43` и `:53` по UTC. При успешном запуске публикуются новый снимок истории и отдельный файл `data/sber-1h.json` с часовыми свечами SBER за последние пять календарных дней. Активная вкладка проверяет наличие свежего снимка для выбранного тикера примерно каждые 30 секунд. Кнопка **«Проверить данные»** в разделе **«О приложении»** читает опубликованный файл SBER на GitHub Pages.
 

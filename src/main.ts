@@ -1,5 +1,4 @@
 import { installBackup } from './storage/backup';
-import { installAlorCheck } from './ui/alor-check';
 import { installDebugPanel } from './ui/debug-panel';
 import { installMarketScreen } from './ui/market-screen';
 import { installMoexCheck } from './ui/moex-check';
@@ -10,12 +9,10 @@ import './ui/market.css';
 import './ui/compact.css';
 import './ui/ticker-search.css';
 import './ui/drawings.css';
-import './ui/alor-check.css';
 
 installBackup();
 installDebugPanel();
 installMoexCheck();
-installAlorCheck();
 
 document.querySelector<HTMLSpanElement>('#version')!.textContent = __APP_VERSION__;
 const buildTime = document.querySelector<HTMLTimeElement>('#build-time')!;

@@ -110,7 +110,6 @@ export function mountChart(container: HTMLElement) {
       drawings.updateData(data);
       indicators.setData(data);
     },
-    disableDrawings(): void { drawings.setMarket([]); },
     onNearStart(load: () => void): void {
       chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
         if (range && range.from < 50) load();
