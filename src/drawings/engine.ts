@@ -169,7 +169,7 @@ export function mountDrawingEngine(
     if (magnet !== 'off') hint += magnet === 'strong' ? ' · Сильный магнит' : ' · Слабый магнит';
     if (workspace?.saveFailed) hint = 'Рисунок в памяти. Сохранение недоступно.';
     tools.render({
-      available: !!workspace?.ready, enabled, selected: line, hint, tool, magnet,
+      available: !!workspace?.ready, saveFailed: workspace?.saveFailed, enabled, selected: line, hint, tool, magnet,
       undo: !!workspace?.document.undo.length, redo: !!workspace?.document.redo.length,
     });
     drawing.redraw();
