@@ -12,6 +12,8 @@ function validDrawing(value: unknown): boolean {
   const style = value.style;
   return typeof style.color === 'string' && Number.isFinite(style.width) && ['solid', 'dashed', 'dotted'].includes(String(style.dash))
     && (value.type === 'brush' || value.points.length === steps[value.type as DrawingTool].length)
+    && (value.alert === undefined || ((value.type === 'horizontal-line' || value.type === 'trend-line') && object(value.alert)
+      && typeof value.alert.enabled === 'boolean' && typeof value.alert.activation === 'string' && Number.isSafeInteger(value.alert.since)))
     && (value.label === undefined || (typeof value.label === 'string' && value.label.length <= 160))
     && (value.levels === undefined || (Array.isArray(value.levels) && value.levels.length > 0 && value.levels.length <= 100
       && value.levels.every(level => typeof level === 'number' && Number.isFinite(level) && Math.abs(level) <= 1000)))

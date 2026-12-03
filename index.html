@@ -49,6 +49,10 @@
         </header>
         <div class="chart drawing-area" id="chart-area">
           <p class="market-status" id="market-status" role="status" hidden></p>
+          <div id="alert-notice" role="alert" hidden>
+            <span id="alert-notice-message"></span>
+            <button type="button" id="alert-notice-dismiss" aria-label="Закрыть сообщение">×</button>
+          </div>
           <div id="chart" role="region" aria-label="Свечной график"></div>
         </div>
         <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
@@ -61,6 +65,7 @@
                 <button type="button" id="drawing-menu" aria-haspopup="dialog" aria-controls="drawing-style">Стиль</button>
               </div>
               <div class="drawing-line-actions" id="drawing-line-actions" role="group" aria-label="Действия с выбранным рисунком" hidden>
+                <button id="drawing-alert" type="button" hidden>Оповещение</button>
                 <button id="drawing-duplicate" type="button">Дублировать</button>
                 <button id="drawing-lock" type="button" aria-pressed="false">Заблокировать</button>
                 <button id="drawing-delete" type="button">Удалить</button>
@@ -94,6 +99,7 @@
               <button id="indicators-toggle" type="button" aria-label="Индикаторы" title="Индикаторы" aria-haspopup="dialog" aria-controls="indicators">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M5 13l4-4 4 3 6-7"/></svg>
               </button>
+              <button id="alerts-toggle" type="button" aria-label="Оповещения" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9m-8 12a2 2 0 0 0 4 0"/></svg></button>
               <button id="about-toggle" type="button" aria-label="О приложении" title="О приложении" aria-haspopup="dialog" aria-controls="about-dialog">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
               </button>
@@ -107,6 +113,32 @@
         </div>
       </main>
     </div>
+    <dialog class="drawing-style" id="alerts-dialog" aria-labelledby="alerts-title">
+      <header class="debug-heading"><h2 id="alerts-title">Оповещения</h2>
+        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
+      </header>
+      <div class="alert-fields">
+        <button class="drawing-dialog-button" id="alert-place" type="button">Поставить на графике</button>
+        <p>Для трендовой линии выберите её в режиме рисования и нажмите «Оповещение».</p>
+        <p>Сигнал срабатывает один раз. Проверка идёт по минутным свечам MOEX, пока страница открыта и активна.</p>
+        <p id="alert-feed-status" role="status"></p>
+        <div id="alert-list"></div>
+      </div>
+    </dialog>
+    <dialog class="drawing-style" id="alert-editor" aria-labelledby="alert-editor-title">
+      <header class="debug-heading"><h2 id="alert-editor-title">Оповещение</h2>
+        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
+      </header>
+      <form class="alert-fields" id="alert-editor-form">
+        <label id="alert-price-row">Цена<input id="alert-price" type="text" inputmode="decimal"></label>
+        <p id="alert-trend-description" hidden>Сигнал при пересечении линии или её продолжения вправо.</p>
+        <p id="alert-state" role="status"></p>
+        <div class="alert-editor-actions">
+          <button class="drawing-dialog-button" id="alert-disable" type="button">Выключить</button>
+          <button class="drawing-dialog-button" type="submit" id="alert-enable">Включить</button>
+        </div>
+      </form>
+    </dialog>
     <dialog class="drawing-style" id="drawing-style" aria-labelledby="drawing-style-title">
       <header class="debug-heading">
         <h2 id="drawing-style-title">Трендовая линия</h2>

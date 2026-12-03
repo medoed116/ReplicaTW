@@ -1,0 +1,68 @@
+.alert-fields,
+#alert-list {
+  display: grid;
+  gap: 8px;
+}
+.alert-fields {
+  padding: 12px;
+}
+.alert-fields p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.alert-fields p:empty,
+#alert-price-row[hidden],
+#alert-notice[hidden] {
+  display: none;
+}
+#alert-price-row:not([hidden]) {
+  display: grid;
+  gap: 6px;
+}
+#alert-price {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.alert-editor-actions {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+#alert-notice {
+  position: absolute;
+  z-index: 2;
+  inset: 8px 8px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 10px 4px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: #152522;
+  color: #edf2fa;
+  font-size: 0.85rem;
+}
+#alert-notice button {
+  min-height: 44px;
+  min-width: 40px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .toolbar-actions #drawing-toggle span { display: none; }
+}
+@media (max-width: 359px) {
+  .toolbar-actions button { min-width: 34px; }
+}
+#alert-notice-message > span { display: block; }

@@ -19,6 +19,7 @@ interface DrawingScene {
   lines: readonly Drawing[];
   selected?: string;
   anchors: readonly DrawingPoint[];
+  alertStatus?: (line: Drawing) => string;
 }
 
 export function createDrawingPrimitive(projection: ReturnType<typeof createProjection>, scene: () => DrawingScene) {
@@ -28,7 +29,7 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
     draw(target) {
       const transform = projection.transform();
       if (!transform) return;
-      const { lines, selected, anchors } = scene();
+      const { lines, selected, anchors, alertStatus } = scene();
       const selectedLine = lines.find(line => line.id === selected);
       target.useMediaCoordinateSpace(({ context }) => {
         context.lineCap = 'round';
@@ -85,6 +86,18 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
               context.font = '12px system-ui, sans-serif';
               context.textBaseline = 'bottom';
               context.fillText(line.label, Math.max(0, anchor.x + 5), Math.max(12, anchor.y - 4), Math.max(1, transform.size.width - anchor.x - 5));
+            }
+          }
+          if (line.alert && alertStatus) {
+            const anchor = [...path].reverse().find(point => point.y >= 10 && point.y < transform.size.height && point.x >= 0);
+            if (anchor) {
+              const active = alertStatus(line) === 'Включено';
+              context.font = '11px system-ui, sans-serif';
+              context.textBaseline = 'bottom';
+              context.fillStyle = active ? '#85dfcf' : '#aab6c8';
+              const text = active ? '● Оповещение' : '○ Оповещение';
+              const x = Math.max(3, Math.min(anchor.x + 5, transform.size.width - context.measureText(text).width - 6));
+              context.fillText(text, x, anchor.y - 4);
             }
           }
           if (line === selectedLine) {
