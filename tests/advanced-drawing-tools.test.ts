@@ -48,7 +48,7 @@ test('Медиана вил проходит через середину дву�
 
 test('Пять моделей Эллиотта сохраняют начальную точку и нужные подписи вершин', () => {
   const models = {
-    'elliott-impulse': ['0', '1', '2', '3', '4', '5'],
+    'elliott-impulse': ['1', '2', '3', '4', '5'],
     'elliott-correction': ['A', 'B', 'C'],
     'elliott-triangle': ['A', 'B', 'C', 'D', 'E'],
     'elliott-double': ['W', 'X', 'Y'],
@@ -58,7 +58,7 @@ test('Пять моделей Эллиотта сохраняют начальн
     const points = Array.from({ length: steps[tool].length }, (_, i) => point(i, i % 2 ? 85 : 80));
     expect(validAnchors(tool, points)).toBe(true);
     const shape = projectShape(createDrawing(tool, points), transform)!;
-    expect(shape.overlay?.strokes[0]).toHaveLength(models[tool].length + Number(tool !== 'elliott-impulse'));
+    expect(shape.overlay?.strokes[0]).toHaveLength(models[tool].length + 1);
     expect(shape.overlay?.labels.map(label => label.text)).toEqual([...models[tool]]);
     expect(validAnchors(tool, [...points].reverse())).toBe(false);
   }
