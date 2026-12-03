@@ -44,7 +44,7 @@ export function measurement(drawing: Drawing, pixels: Pixel[], transform: Transf
         const price = extension ? third.price + ratio * (second.price - first.price)
           : second.price + ratio * (first.price - second.price);
         const at = transform.point({ time: first.time, price });
-        if (at) level(at.y, number.format(ratio) + ' · ' + number.format(price), Math.max(right, left + 68));
+        if (at) level(at.y, number.format(ratio) + ' · ' + transform.formatPriceLabel(price), Math.max(right, left + 68));
       }
       break;
     }
@@ -62,7 +62,7 @@ export function measurement(drawing: Drawing, pixels: Pixel[], transform: Transf
       const { count, estimated } = transform.candleSpan(first.time, second.time);
       if (right >= 0 && left < transform.size.width) overlay.labels.push({
         point: { x: labelX, y: (a.y + b.y) / 2 },
-        text: 'Δ ' + signed(second.price - first.price) + ' · ' + change(first.price, second.price)
+        text: 'Δ ' + transform.formatPriceLabel(second.price - first.price, true) + ' · ' + change(first.price, second.price)
           + ' · Свечей ' + (estimated ? '≈' : '') + count,
       });
       break;

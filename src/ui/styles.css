@@ -46,7 +46,6 @@ button:focus-visible {
   gap: 12px;
 }
 
-.debug-toggle,
 .debug-close {
   display: grid;
   place-items: center;
@@ -83,12 +82,6 @@ button:focus-visible {
   min-width: 0;
 }
 
-.diagnostics {
-  max-width: 82rem;
-  margin: 0 auto;
-  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
-}
-
 .board-footer {
   align-items: flex-end;
   padding: 9px 12px;
@@ -116,10 +109,6 @@ button:focus-visible {
   .shell {
     gap: 16px;
     padding: 22px 28px;
-  }
-
-  .diagnostics {
-    padding-inline: 28px;
   }
 
   .board-footer {

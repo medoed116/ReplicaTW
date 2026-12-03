@@ -60,58 +60,50 @@
 }
 
 .drawing-hud {
-  position: absolute;
-  right: 8px;
-  bottom: 30px;
-  left: 8px;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  pointer-events: none;
-}
-
-#chart.is-dragging-handle + .drawing-hud {
-  visibility: hidden;
+  flex: none;
+  min-width: 0;
+  border-top: 1px solid var(--border);
 }
 
 .drawing-hud[hidden] {
   display: none;
 }
 
+.board:has(.drawing-hud:not([hidden])) .drawing-area {
+  min-height: min(270px, 35dvh);
+}
+
+.drawing-hud-scroll,
 .drawing-hud-tools,
 .drawing-line-actions:not([hidden]) {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 4px;
 }
 
-.drawing-line-actions button {
-  padding-inline: 6px;
+.drawing-hud-scroll {
+  padding: 3px 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #344357 transparent;
+  overscroll-behavior-inline: contain;
 }
 
-.drawing-hud p {
-  margin: 0 auto 0 0;
-  max-width: max-content;
-  padding: 4px 6px;
-  border-radius: 6px;
-  background: #151e2b;
-  color: #cfdaea;
+.drawing-hud-tools,
+.drawing-line-actions {
+  flex: none;
+}
+
+#drawing-hint {
+  margin: 4px 6px 0;
+  color: var(--muted);
   font-size: 0.6875rem;
-}
-
-.drawing-hud-tools {
-  flex-wrap: wrap;
-}
-
-.drawing-hud-tools p {
-  flex: 1 0 100%;
 }
 
 .drawing-hud button {
   min-width: 44px;
-  pointer-events: auto;
+  padding-inline: 6px;
+  white-space: nowrap;
 }
 
 #drawing-undo,
@@ -248,18 +240,7 @@
     margin-block: 2px;
   }
 
-  .drawing-hud {
-    bottom: 4px;
-  }
-}
-
-@media (orientation: landscape) and (min-width: 40rem) {
-  .drawing-hud {
-    flex-direction: row;
-    align-items: center;
-  }
-
-  .drawing-hud-tools {
-    flex: 1;
+  .board:has(.drawing-hud:not([hidden])) .drawing-area {
+    min-height: 95px;
   }
 }

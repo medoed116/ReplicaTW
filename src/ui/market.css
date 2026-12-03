@@ -1,14 +1,10 @@
 .market-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto 44px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 6px 2px 4px;
   min-height: 64px;
-}
-
-.market-header .debug-toggle {
-  grid-column: 3;
 }
 
 .ticker-button {

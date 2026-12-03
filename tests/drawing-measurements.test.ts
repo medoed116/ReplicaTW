@@ -56,6 +56,23 @@ test('Линейка считает шаги между свечами чере�
   expect(shape('ruler', point(0, 0), point(2, 60)).overlay!.labels[0].text).toContain('—');
 });
 
+test('Подписи Фибоначчи и линейки используют шаг цены без изменения координат', () => {
+  const projected = createProjection(chart, series);
+  projected.setData(bars, '1h');
+  projected.setTicker('IRUS.P');
+  const moscowIndex = projected.transform()!;
+  const first = point(0, 2396.0334);
+  const second = point(1, 2396.49);
+  const fib = projectShape(createDrawing('fib-retracement', [first, second]), moscowIndex)!.overlay!;
+  expect(fib.labels.at(-1)!.text).toBe('1 · 2\u00a0396');
+  expect(fib.labels.at(-1)!.point.y).toBe(series.priceToCoordinate(first.price)!);
+  const ruler = createDrawing('ruler', [first, second]);
+  expect(projectShape(ruler, moscowIndex)!.overlay!.labels[0].text).toContain('Δ +0,5');
+
+  projected.setTicker('USDRUB.P');
+  expect(projectShape(ruler, projected.transform()!)!.overlay!.labels[0].text).toContain('Δ +0,46');
+});
+
 test('Длинная и короткая позиции различают риск и прибыль, защищают стоп при переносе', () => {
   for (const sign of [1, -1]) {
     const type = sign === 1 ? 'long-position' : 'short-position';
