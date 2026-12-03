@@ -1,5 +1,8 @@
 export const timeframes = ['1m', '5m', '10m', '15m', '30m', '1h', '3h', '4h', 'D', 'W', 'M'] as const;
 export type Timeframe = typeof timeframes[number];
+export const intradaySeconds: Partial<Record<Timeframe, number>> = {
+  '1m': 60, '5m': 300, '10m': 600, '15m': 900, '30m': 1800, '1h': 3600, '3h': 10800, '4h': 14400,
+};
 export const minuteFrames = ['5m', '15m', '30m'] as const;
 export const minuteGridVersion = 2;
 
