@@ -1,0 +1,21 @@
+.shell { gap: 4px; padding-top: max(4px, env(safe-area-inset-top)); }
+.market-header { min-height: 50px; padding-block: 0; }
+.ticker-name { font-size: 1.2rem; }
+.market-quote strong { font-size: 1.1rem; }
+.chart-header { min-height: 0; padding: 4px 8px; gap: 3px; }
+.chart-source { gap: 2px 6px; }
+.timeframes { padding: 1px 4px; }
+.timeframes button { flex-basis: 43px; min-height: 40px; }
+.compact-actions { display: flex; gap: 4px; padding: 2px 4px; align-items: stretch; }
+.compact-actions .drawing-toggle,
+.compact-actions .moex-check-button {
+  flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: 2px;
+  font-size: 0.625rem; line-height: 1.1;
+}
+.board-footer { min-height: 27px; padding: 2px 6px; align-items: center; }
+.compact-attribution { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font-size: 0.6rem; }
+.board-footer .build { font-size: 0.625rem; white-space: nowrap; }
+@media (max-width: 23rem) {
+  .board-footer .build time { display: inline; max-width: none; }
+  .board-footer .build > [aria-hidden] { display: inline; }
+}

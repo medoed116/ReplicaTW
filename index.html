@@ -33,7 +33,6 @@
             <span class="market-badge" id="market-delay" hidden>Данные с задержкой 15 мин</span>
             <span class="market-badge" id="market-closed" hidden>Биржа закрыта</span>
           </div>
-          <span id="market-volume">Объём</span>
         </header>
         <p class="market-status" id="market-status" role="status" hidden></p>
         <div class="chart drawing-area" id="chart-area">
@@ -54,20 +53,15 @@
           </div>
         </div>
         <div class="chart velocity-chart" id="velocity-chart" role="region" aria-label="График Brent от Velocity Trade" hidden></div>
-        <div class="chart-navigation">
-          <button class="drawing-toggle" id="drawing-toggle" type="button" aria-label="Режим рисования" aria-pressed="false" disabled>
-            Рисование
-          </button>
+        <div class="chart-navigation"><div id="timeframes" class="timeframes" role="group" aria-label="Таймфрейм"></div></div>
+        <div class="compact-actions">
+          <button class="drawing-toggle" id="drawing-toggle" type="button" aria-label="Режим рисования" aria-pressed="false" disabled>Рисование</button>
           <button class="drawing-toggle" id="indicators-toggle" type="button">Индикаторы</button>
-          <div id="timeframes" class="timeframes" role="group" aria-label="Таймфрейм"></div>
-        </div>
-        <footer class="board-footer">
           <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">Проверить MOEX</button>
           <button class="moex-check-button" type="button" id="about-toggle">О приложении</button>
-          <small class="attribution">
-            <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>
-            <span>Copyright (с) 2025 TradingView, Inc.</span>
-          </small>
+        </div>
+        <footer class="board-footer">
+          <a class="compact-attribution" href="https://www.tradingview.com/" aria-label="TradingView Lightweight Charts" title="TradingView Lightweight Charts">TV</a>
           <small class="build">v<span id="version"></span> <span aria-hidden="true">·</span>
             <time id="build-time" aria-label="Время сборки"></time></small>
         </footer>
@@ -129,10 +123,10 @@
         </div>
       </form>
     </dialog>
-    <dialog class="drawing-style" id="indicators" aria-labelledby="indicators-title"><header class="debug-heading"><h2 id="indicators-title">Индикаторы</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header><div class="indicator-list"><label data-kind="SMA"><span><input type="checkbox"> SMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период SMA"></span></label><label data-kind="EMA"><span><input type="checkbox"> EMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период EMA"></span></label><label data-kind="RSI"><span><input type="checkbox"> RSI</span><span>Период <input type="number" min="2" max="500" value="14" aria-label="Период RSI"></span></label><label data-kind="MACD"><span><input type="checkbox"> MACD</span><span>Период <input type="number" min="2" max="500" value="12" aria-label="Период MACD"></span></label><label data-kind="Профиль объёма"><span><input type="checkbox"> Профиль объёма</span><span>Период <input type="number" min="2" max="500" value="100" aria-label="Период Профиль объёма"></span></label></div><p class="indicator-note">MACD: медленный период вдвое больше выбранного, сигнальный — 9. Профиль распределяет объём по типичной цене свечи.</p></dialog>
+    <dialog class="drawing-style" id="indicators" aria-labelledby="indicators-title"><header class="debug-heading"><h2 id="indicators-title">Индикаторы</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header><div class="indicator-list"><label><span><input id="volume-toggle" type="checkbox" checked> Объём</span></label><label data-kind="SMA"><span><input type="checkbox"> SMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период SMA"></span></label><label data-kind="EMA"><span><input type="checkbox"> EMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период EMA"></span></label><label data-kind="RSI"><span><input type="checkbox"> RSI</span><span>Период <input type="number" min="2" max="500" value="14" aria-label="Период RSI"></span></label><label data-kind="MACD"><span><input type="checkbox"> MACD</span><span>Период <input type="number" min="2" max="500" value="12" aria-label="Период MACD"></span></label><label data-kind="Профиль объёма"><span><input type="checkbox"> Профиль объёма</span><span>Период <input type="number" min="2" max="500" value="100" aria-label="Период Профиль объёма"></span></label></div><p class="indicator-note">MACD: медленный период вдвое больше выбранного, сигнальный — 9. Профиль распределяет объём по типичной цене свечи.</p></dialog>
     <dialog class="drawing-style" id="about-dialog" aria-labelledby="about-title">
       <header class="debug-heading"><h2 id="about-title">О приложении</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
-      <div class="drawing-style-fields"><p>Графики построены с использованием <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>.</p>
+      <div class="drawing-style-fields"><p>Графики построены с использованием <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>. Copyright (с) 2025 TradingView, Inc.</p>
       <button class="drawing-dialog-button" id="backup-export" type="button">Экспортировать разметку и настройки</button>
       <button class="drawing-dialog-button" id="backup-import" type="button">Импортировать из JSON</button>
       <input id="backup-file" type="file" accept="application/json,.json" hidden><p id="backup-status" role="status"></p></div>

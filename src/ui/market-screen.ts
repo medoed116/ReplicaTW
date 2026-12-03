@@ -61,7 +61,6 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       link.textContent = instrument.source;
       source.replaceChildren(link);
     }
-    $('market-volume').textContent = instrument.ticker === 'XAGUSD' ? 'Тиковый объём' : 'Объём';
   }
 
   function setActiveFrame(frame: Timeframe, embedded = false): void {
@@ -88,7 +87,6 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     updated.removeAttribute('title');
     updated.textContent = '';
     delayBadge.hidden = closedBadge.hidden = true;
-    $('market-volume').hidden = true;
     marketQuote.hidden = true;
     localChart.hidden = true;
     $<HTMLButtonElement>('indicators-toggle').disabled = true;
@@ -139,7 +137,6 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       $<HTMLButtonElement>('indicators-toggle').disabled = false;
       $('indicators-toggle').title = '';
       marketQuote.hidden = false;
-      $('market-volume').hidden = false;
     }
     chart.show(history.candles, selection.frame, position >= 0 ? position : null, selection.instrument.ticker);
     setHeading(selection.instrument);
