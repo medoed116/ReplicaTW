@@ -57,7 +57,8 @@ async function collect(instrument: Instrument): Promise<{ history: History; clos
       const invalid = (time: unknown, reason: string) => skipped.push({
         ticker: instrument.ticker, interval, time: typeof time === 'string' || typeof time === 'number' ? time : null, reason,
       });
-      return filterCandles(await loadMoexHistory(instrument, contracts, interval, shiftDate(till, -lookback[frame]), till, invalid), instrument.ticker, interval, skipped);
+      const accept = (candle: MoexCandle) => filterCandles([candle], instrument.ticker, interval, skipped).length > 0;
+      return loadMoexHistory(instrument, contracts, interval, shiftDate(till, -lookback[frame]), till, invalid, accept);
     });
   }
 

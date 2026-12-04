@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { filterCandles } from '../scripts/candle-quality';
 import type { SkippedCandle } from '../scripts/candle-quality';
 import { preservePrevious } from '../scripts/market-fallback';
+import { getCandles } from '../src/data/moex';
 
 const time = Date.parse('2026-12-04T13:00:00+03:00') / 1000;
 const valid = { time, open: 100, high: 105, low: 95, close: 101, volume: 20 };
@@ -59,5 +60,27 @@ test('При обрыве копирования ранее сохранённы
     expect(saved.candles).toEqual([valid]);
   } finally {
     await rm(output, { recursive: true, force: true });
+  }
+});
+
+
+test('Плохой повтор минуты не заменяет ранее полученную валидную свечу', async () => {
+  const originalFetch = globalThis.fetch;
+  const columns = ['begin', 'open', 'high', 'low', 'close', 'volume'];
+  const begin = '2026-12-04 13:00:00';
+  const report: SkippedCandle[] = [];
+  globalThis.fetch = (async input => {
+    const start = new URL(String(input)).searchParams.get('start');
+    const data = start === '0' ? [[begin, 100, 105, 95, 101, 20], [begin, 100, 90, 95, 101, 20]] : [];
+    return new Response(JSON.stringify({ candles: { columns, data } }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const candles = await getCandles('SBER', '1m', '2026-12-04', '2026-12-04', 'shares', undefined,
+      candle => filterCandles([candle], 'SBER', '1m', report).length > 0);
+    expect(candles).toEqual([valid]);
+    expect(report).toHaveLength(1);
+    expect(report[0].reason).toBe('Нарушены границы OHLC');
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

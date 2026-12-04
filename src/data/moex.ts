@@ -155,6 +155,7 @@ export async function getCandles(
   till: string,
   market: 'shares' | 'forts' | 'index' = 'shares',
   onInvalid?: (time: unknown, reason: string) => void,
+  acceptCandle?: (candle: MoexCandle) => boolean,
 ): Promise<MoexCandle[]> {
   const symbol = ticker.trim().toUpperCase();
   if (!symbol || symbol === '.' || symbol === '..') throw new Error('Укажите тикер MOEX.');
@@ -182,14 +183,19 @@ export async function getCandles(
     for (const row of table.data) {
       try {
         const time = moscowTimeToUnixSeconds(readText(row[begin], 'begin'));
-        candles.set(time, {
+        const candle = {
           time,
           open: readNumber(row[open], 'open'),
           high: readNumber(row[high], 'high'),
           low: readNumber(row[low], 'low'),
           close: readNumber(row[close], 'close'),
           volume: market === 'index' && row[volume] == null ? 0 : readNumber(row[volume], 'volume'),
-        });
+        };
+        if (acceptCandle && !acceptCandle(candle)) {
+          invalid++;
+          continue;
+        }
+        candles.set(time, candle);
       } catch (error) {
         if (!onInvalid) throw error;
         invalid++;

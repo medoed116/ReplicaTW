@@ -57,9 +57,10 @@ export async function findContracts(instrument: Instrument): Promise<Contract[]>
 export async function loadMoexHistory(
   instrument: Instrument, contracts: Contract[], interval: MoexInterval, from: string, till: string,
   onInvalid?: (time: unknown, reason: string) => void,
+  acceptCandle?: (candle: MoexCandle) => boolean,
 ): Promise<MoexCandle[]> {
   if (!('series' in instrument)) {
-    return getCandles(instrument.contract, interval, from, till, instrument.ticker === 'IRUS' ? 'index' : instrument.ticker === 'SBER' ? 'shares' : 'forts', onInvalid);
+    return getCandles(instrument.contract, interval, from, till, instrument.ticker === 'IRUS' ? 'index' : instrument.ticker === 'SBER' ? 'shares' : 'forts', onInvalid, acceptCandle);
   }
 
   const candles: MoexCandle[] = [];
@@ -69,7 +70,7 @@ export async function loadMoexHistory(
     const begin = next > contract.first ? next : contract.first;
     const end = till < contract.last ? till : contract.last;
     if (begin > end) continue;
-    const page = await getCandles(contract.code, interval, begin, end, 'forts', onInvalid);
+    const page = await getCandles(contract.code, interval, begin, end, 'forts', onInvalid, acceptCandle);
     candles.push(...page.filter(candle => {
       const date = getMoscowDate(new Date(candle.time * 1000));
       return date >= begin && date <= end;
