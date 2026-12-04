@@ -1,3 +1,4 @@
+import { moscowTimeZone } from './data/moscow-time';
 import { clearCandleCache } from './data/market-storage';
 import { installBackup } from './storage/backup';
 import { installDebugPanel } from './ui/debug-panel';
@@ -33,9 +34,10 @@ document.querySelector<HTMLSpanElement>('#version')!.textContent = __APP_VERSION
 const buildTime = document.querySelector<HTMLTimeElement>('#build-time')!;
 buildTime.dateTime = __BUILD_TIME__;
 buildTime.textContent = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: moscowTimeZone,
   dateStyle: 'short',
   timeStyle: 'short',
-}).format(new Date(__BUILD_TIME__));
+}).format(new Date(__BUILD_TIME__)) + ' МСК';
 
 void import('./chart/candlesticks').then(({ mountChart }) => {
   installMarketScreen(mountChart(document.querySelector<HTMLElement>('#chart')!));

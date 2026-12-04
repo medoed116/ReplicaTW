@@ -100,7 +100,7 @@ export function installAlertEditor(actions: Actions) {
       selected = line;
       toolbar.disabled = !ready;
       action.hidden = !line || !supportsAlert(line);
-      if (line) action.textContent = line.alert && actions.status(line) === 'Включено' ? 'Оповещение ✓' : 'Оповещение';
+      if (line) action.textContent = line.alert && actions.status(line) === 'Включено' ? 'Сигнал ✓' : 'Сигнал';
       if (changed && editor.open) editor.close();
       if (dialog.open) list();
       editStatus();

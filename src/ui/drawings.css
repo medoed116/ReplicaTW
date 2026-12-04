@@ -260,3 +260,27 @@
 }
 #drawing-settings-status:empty { display: none; }
 #drawing-settings-done { margin-left: auto; }
+
+@media (max-width: 480px) and (orientation: portrait) {
+  .drawing-hud-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px 6px;
+  }
+
+  .drawing-hud-scroll,
+  .drawing-hud-tools,
+  .drawing-line-actions:not([hidden]) {
+    display: contents;
+  }
+
+  .drawing-hud-bar button {
+    min-width: 0;
+    padding-inline: 2px;
+  }
+
+  .drawing-hud .drawing-done {
+    margin: 0;
+  }
+}
