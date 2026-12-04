@@ -61,7 +61,7 @@ export function mountDrawingEngine(
       const alreadyActive = alerts.status(line) === 'Включено';
       if (enabled === alreadyActive && points === line.points) return;
       const alert = enabled && !alreadyActive
-        ? { enabled, activation: crypto.randomUUID(), since: minuteFromNow() }
+        ? { enabled, activation: crypto.randomUUID(), since: minuteFromNow(), frame: currentFrame }
         : { ...line.alert!, enabled, since: points !== line.points ? minuteFromNow() : line.alert!.since };
       replace({ ...line, points, alert });
     },
@@ -190,7 +190,7 @@ export function mountDrawingEngine(
       const original = workspace?.document.lines.find(value => value.id === line.id);
       if (!original) add(line);
       else if (original !== line) replace(line.alert && original.points !== line.points
-        ? { ...line, alert: { ...line.alert, since: minuteFromNow() } } : line);
+        ? { ...line, alert: { ...line.alert, since: minuteFromNow(), frame: currentFrame } } : line);
     },
   });
   function render(): void {

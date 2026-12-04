@@ -1,4 +1,3 @@
-import { alertPrice, supportsAlert } from './alert-rules';
 import { distance, distanceToLine, hitRadius, rayEnd } from './geometry';
 import type { createProjection, Pixel } from './geometry';
 import { isWave, waveOverlay } from './elliott';
@@ -91,19 +90,6 @@ export function projectShape(drawing: Drawing, transform: Transform): Shape | un
     case 'long-position':
     case 'short-position':
       return { ...base, path: [], overlay: measurement(drawing, points, transform) };
-    case 'trend-line': {
-      if (!drawing.alert || !supportsAlert(drawing)) return { ...base, path: points };
-      // Используем то же время и ту же цену, что при проверке оповещения.
-      const left = transform.unproject({ x: 0, y: 0 })?.time;
-      const right = transform.unproject({ x: width, y: 0 })?.time;
-      if (left === undefined || right === undefined) return { ...base, path: points };
-      const from = Math.max(left, Math.min(drawing.points[0].time, drawing.points[1].time));
-      if (from > right) return { ...base, path: [] };
-      const times = [from, ...transform.bars.filter(bar => bar.time > from && bar.time < right).map(bar => bar.time), right];
-      const path = times.map(time => transform.point({ time, price: alertPrice(drawing, time)! }))
-        .filter(pixel => pixel !== undefined);
-      return { ...base, path };
-    }
     case 'horizontal-line':
       return { ...base, path: [{ x: 0, y: start.y }, { x: width, y: start.y }] };
     case 'vertical-line':
@@ -198,7 +184,6 @@ export function translateDrawing(
     if (drawing.type === 'range-volume') return { time: transform.snapBarTime(moved.time), price: point.price };
     return moved;
   });
-  if (drawing.alert && drawing.type === 'trend-line' && points[0].time === points[1].time) return drawing;
   if ((handle !== undefined || drawing.type === 'range-volume' || isWave(drawing.type))
     && !validAnchors(drawing.type, points, transform)) return drawing;
   return { ...drawing, points };

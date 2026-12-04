@@ -2,6 +2,7 @@ import { findInstrument } from '../data/instruments';
 import { loadMarketPage } from '../data/market';
 import { createMarketPoller } from '../data/market-polling';
 import { createPriceLabelFormatter } from './price-labels';
+import { alertFrame, loadAlertScale } from './alert-history';
 import { checkAlert, supportsAlert } from './alert-rules';
 import type { AlertEvent } from './alert-rules';
 import type { Drawing } from './model';
@@ -77,13 +78,27 @@ export function installDrawingAlerts(onUpdate: () => void) {
       const earliest = Math.min(...active.map(line => Math.max(line.alert!.since, seen.get(line.id) ?? -Infinity)));
       if (page.candles[0].time > earliest) page = await loadMarketPage(instrument, '1m', 0, signal, 'no-store');
       if (signal.aborted) return;
-      for (const line of active) {
+      const candidates = active.filter(line => {
+        if (line.type !== 'trend-line') return true;
+        const times = line.points.map(point => point.time);
+        const start = Math.min(...times);
+        const end = Math.max(...times);
+        return end >= Math.max(earliest, page.candles[0].time) && start < page.candles.at(-1)!.time + 60;
+      });
+      const frames = [...new Set(candidates.map(alertFrame).filter(frame => frame !== undefined))];
+      const scales = new Map(await Promise.all(frames.map(async frame => [
+        frame, await loadAlertScale(instrument, frame, candidates.filter(line => alertFrame(line) === frame), signal),
+      ] as const)));
+      if (signal.aborted) return;
+      for (const line of candidates) {
         const current = documents.get(ticker)?.find(candidate => candidate.id === line.id);
         if (current !== line || !isActive(line)) continue;
         const start = Math.max(line.alert!.since, seen.get(line.id) ?? -Infinity);
+        const frame = alertFrame(line);
+        const scale = frame ? scales.get(frame) : undefined;
         for (const [index, candle] of page.candles.entries()) {
           if (candle.time < start) continue;
-          const result = checkAlert(line, candle, page.candles[index - 1]);
+          const result = checkAlert(line, candle, page.candles[index - 1], scale);
           if (result) {
             fire(ticker, line, result);
             break;
