@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
-import { alertPrice, checkAlert } from '../src/drawings/alert-rules';
+import type { IChartApi, ISeriesApi } from 'lightweight-charts';
+import { createProjection } from '../src/drawings/geometry';
+import { projectShape } from '../src/drawings/shapes';
+import { alertPrice, checkAlert, supportsAlert } from '../src/drawings/alert-rules';
 import { createDrawing } from '../src/drawings/model';
 
 const candle = (time: number, low: number, high: number, close = high) =>
@@ -12,13 +15,40 @@ test('Горизонтальный сигнал обнаруживает кас�
   expect(checkAlert(line, candle(120, 101, 110), candle(60, 101, 109))).toBeUndefined();
 });
 
-test('Трендовое оповещение учитывает линию во времени и её продолжение в обеих ориентациях рисования', () => {
-  const points = [{ time: 60, price: 100 }, { time: 180, price: 110 }];
+test('Включение оповещения сохраняет отрезок любой ориентации на графике с перерывом торгов', () => {
+  const projection = createProjection(
+    { timeScale: () => ({ logicalToCoordinate: (index: number) => 40 * index }), paneSize: () => ({ width: 400, height: 300 }) } as unknown as IChartApi,
+    { priceToCoordinate: (price: number) => 300 - price } as ISeriesApi<'Candlestick'>,
+  );
+  projection.setData([candle(60, 90, 100), candle(3600, 91, 110), candle(3660, 95, 110)], '1m');
+  const transform = projection.transform()!;
+  const first = { time: 60, price: 100 };
+  const alert = { enabled: true, activation: 'test', since: 0 };
+  for (const second of [{ time: 3660, price: 120 }, { time: 3660, price: 100 }, { time: 60, price: 120 }]) {
+    const line = createDrawing('trend-line', [first, second]);
+    expect(supportsAlert(line)).toBe(true);
+    const original = projectShape(line, transform);
+    expect(original?.path).toHaveLength(2);
+    expect(projectShape({ ...line, alert }, transform)?.path).toEqual(original?.path);
+    expect(projectShape({ ...line, alert: { ...alert, enabled: false } }, transform)?.path).toEqual(original?.path);
+  }
+});
+
+test('Сигнал наклонного отрезка использует шкалу графика и заканчивается в последней точке', () => {
+  const points = [{ time: 60, price: 100 }, { time: 3660, price: 120 }];
+  const scale = (time: number) => time <= 3600 ? (time - 60) / 3540 : 1 + (time - 3600) / 60;
   for (const anchors of [points, [...points].reverse()]) {
     const line = createDrawing('trend-line', anchors);
-    expect(alertPrice(line, 120)).toBe(105);
-    expect(checkAlert(line, candle(0, 85, 110))).toBeUndefined();
-    expect(checkAlert(line, candle(240, 114, 116))).toEqual({ time: 240, price: 115 });
-    expect(checkAlert(line, candle(240, 109, 114))).toBeUndefined();
+    expect(alertPrice(line, 3600, scale)).toBe(110);
+    expect(checkAlert(line, candle(3600, 109, 111), undefined, scale)).toEqual({ time: 3600, price: 110 });
+    expect(checkAlert(line, candle(0, 95, 130))).toBeUndefined();
+    expect(checkAlert(line, candle(3720, 95, 130), candle(3660, 85, 95))).toBeUndefined();
   }
+});
+
+test('Вертикальный отрезок срабатывает в своей минуте в пределах цен между точками', () => {
+  const line = createDrawing('trend-line', [{ time: 90, price: 100 }, { time: 90, price: 110 }]);
+  expect(checkAlert(line, candle(60, 85, 105))).toEqual({ time: 60, price: 100 });
+  expect(checkAlert(line, candle(60, 85, 99))).toBeUndefined();
+  expect(checkAlert(line, candle(120, 85, 105))).toBeUndefined();
 });
