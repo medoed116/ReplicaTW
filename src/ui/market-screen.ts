@@ -18,7 +18,6 @@ import { installTimeframePicker } from './timeframe-picker';
 const clock = new Intl.DateTimeFormat('ru-RU', {
   timeZone: moscowTimeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 });
-const minuteClock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, hour: '2-digit', minute: '2-digit' });
 const refreshError = 'Не удалось обновить свечи.';
 const demoHistory = demoCandles.map(candle => ({ ...candle, volume: 0 }));
 
@@ -93,8 +92,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     const lastMinute = history.lastMinute ?? (selection.frame === '1m' ? history.candles.at(-1)?.time : undefined);
     const age = lastMinute === undefined ? undefined : Math.max(0, Math.floor((Date.now() / 1000 - lastMinute) / 60));
     delayBadge.hidden = false;
-    delayBadge.textContent = lastMinute === undefined ? 'Последняя минута неизвестна'
-      : `Последняя минута ${minuteClock.format(lastMinute * 1000)} · ${age} мин назад`;
+    delayBadge.textContent = age === undefined ? 'возраст неизвестен' : `${age} мин назад`;
     delayBadge.title = 'Возраст начала последней опубликованной минутной свечи';
     staleBadge.hidden = Boolean(closure) || lastMinute === undefined || Date.now() - lastMinute * 1000 <= 20 * 60_000;
     closedBadge.hidden = !closure;

@@ -22,7 +22,6 @@
               </div>
               <div class="chart-source">
                 <span id="market-source">MOEX · IMOEXF</span>
-                <span class="market-badge" id="market-delay" hidden></span>
                 <span class="market-badge market-stale" id="market-stale" hidden>Данные устарели</span>
                 <span class="market-badge" id="market-closed" hidden>Биржа закрыта</span>
               </div>
@@ -127,7 +126,8 @@
       <section class="about-market-details" aria-label="Сведения о данных">
         <div class="market-times" aria-label="Время по Москве">
           <span>Начало свечи <time id="market-candle-time" title="Время начала выбранной свечи">—</time></span>
-          <span>1m <time id="market-minute-time" title="Начало последней доступной минутной свечи">—</time></span>
+          <span>Последняя минута <time id="market-minute-time" title="Начало последней доступной минутной свечи">—</time>
+            <span aria-hidden="true">·</span> <span class="market-badge" id="market-delay" hidden></span></span>
           <span>Проверено <time id="market-check-time" title="Время последней проверки данных">—</time></span>
         </div>
         <div class="about-market-actions">
