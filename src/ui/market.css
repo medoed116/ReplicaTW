@@ -35,6 +35,7 @@
 }
 
 .market-collection h3,
+#github-token-state,
 #market-collection-status {
   margin: 0;
 }
@@ -55,6 +56,7 @@
   min-width: 0;
 }
 
+#github-token-state,
 #market-collection-status {
   padding-top: 6px;
   font-size: 0.8125rem;

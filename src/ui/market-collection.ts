@@ -27,16 +27,31 @@ function dispatchError(status: number): string {
 export function installMarketCollection(currentSnapshot: () => string | undefined, setRapid: (value: boolean) => void) {
   const form = document.querySelector<HTMLFormElement>('#github-token-form')!;
   const input = document.querySelector<HTMLInputElement>('#github-token')!;
+  const tokenState = document.querySelector<HTMLElement>('#github-token-state')!;
   const remove = document.querySelector<HTMLButtonElement>('#github-token-remove')!;
   const start = document.querySelector<HTMLButtonElement>('#market-collect')!;
   const status = document.querySelector<HTMLElement>('#market-collection-status')!;
+  let countdownTimer: number | undefined;
   let sending = false;
   let waiting: { baseline: number; timer: number } | undefined;
 
   function render(): void {
     const available = Boolean(readToken());
+    tokenState.textContent = available ? 'Токен сохранён' : 'Токен не задан';
     remove.hidden = start.hidden = !available;
-    start.disabled = sending || waiting !== undefined;
+    let remaining = 0;
+    try {
+      remaining = Math.max(0, Number(localStorage.getItem(dispatchKey)) + cooldown - Date.now());
+    } catch {
+      // Проверка доступности хранилища выполняется при запуске сбора.
+    }
+    const seconds = Math.ceil(remaining / 1000);
+    start.disabled = sending || waiting !== undefined || seconds > 0;
+    start.textContent = seconds > 0
+      ? `Повторно через ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+      : waiting ? 'Сборка выполняется…' : sending ? 'Запускаем сборку…' : 'Собрать свежие данные';
+    if (countdownTimer !== undefined) window.clearTimeout(countdownTimer);
+    countdownTimer = available && seconds > 0 ? window.setTimeout(render, 1000) : undefined;
   }
 
   function finish(message: string): void {
@@ -142,7 +157,7 @@ export function installMarketCollection(currentSnapshot: () => string | undefine
   });
 
   window.addEventListener('storage', event => {
-    if (event.key === tokenKey || event.key === null) render();
+    if (event.key === tokenKey || event.key === dispatchKey || event.key === null) render();
   });
   render();
   return { observeSnapshot, isWaiting: () => waiting !== undefined };
