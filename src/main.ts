@@ -26,6 +26,25 @@ document.querySelector<HTMLButtonElement>('#clear-candle-cache')!.addEventListen
   button.disabled = false;
 });
 
+void fetch(import.meta.env.BASE_URL + 'data/data-report.json', { cache: 'no-store' })
+  .then(response => {
+    if (!response.ok) throw new Error('Отчёт недоступен');
+    return response.json() as Promise<{ builtAt: string; skipped: unknown[]; stale: { ticker: string }[] }>;
+  })
+  .then(report => {
+    if (!Number.isFinite(Date.parse(report.builtAt)) || !Array.isArray(report.skipped) || !Array.isArray(report.stale)) {
+      throw new Error('Некорректный отчёт');
+    }
+    const time = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, hour: '2-digit', minute: '2-digit' })
+      .format(new Date(report.builtAt));
+    const tickers = report.stale.map(item => item.ticker).join(', ') || 'нет';
+    document.querySelector<HTMLElement>('#data-report-status')!.textContent =
+      `Последняя сборка: ${time} МСК, пропущено свечей: ${report.skipped.length}, тикеры с устаревшими данными: ${tickers}`;
+  })
+  .catch(() => {
+    document.querySelector<HTMLElement>('#data-report-status')!.textContent = 'Последняя сборка: отчёт недоступен.';
+  });
+
 installBackup();
 installDebugPanel();
 installMoexCheck();
