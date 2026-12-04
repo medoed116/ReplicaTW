@@ -15,28 +15,17 @@
       <main class="board">
         <header class="chart-header">
           <div class="market-heading">
-            <div class="market-identity">
-              <div class="market-symbol-line">
-                <strong id="market-symbol">IRUS.P</strong>
-                <span id="instrument-name">Индекс Мосбиржи</span>
-              </div>
-              <div class="chart-source">
-                <span id="market-source">MOEX · IMOEXF</span>
-                <span class="market-badge market-stale" id="market-stale" hidden>Данные устарели</span>
-                <span class="market-badge" id="market-closed" hidden>Биржа закрыта</span>
-              </div>
-            </div>
+            <dl class="candle-legend" id="candle-legend" aria-label="Цены свечи">
+              <div><dt><abbr title="Открытие">Откр</abbr></dt><dd id="candle-open">—</dd></div>
+              <div><dt><abbr title="Максимум">Макс</abbr></dt><dd id="candle-high">—</dd></div>
+              <div><dt><abbr title="Минимум">Мин</abbr></dt><dd id="candle-low">—</dd></div>
+              <div><dt><abbr title="Закрытие">Закр</abbr></dt><dd id="candle-close">—</dd></div>
+            </dl>
             <div class="market-quote" aria-label="Последняя цена и изменение">
               <strong id="market-price">—</strong>
               <span id="market-change">—</span>
             </div>
           </div>
-          <dl class="candle-legend" id="candle-legend" aria-label="Цены свечи">
-            <div><dt><abbr title="Открытие">Откр</abbr></dt><dd id="candle-open">—</dd></div>
-            <div><dt><abbr title="Максимум">Макс</abbr></dt><dd id="candle-high">—</dd></div>
-            <div><dt><abbr title="Минимум">Мин</abbr></dt><dd id="candle-low">—</dd></div>
-            <div><dt><abbr title="Закрытие">Закр</abbr></dt><dd id="candle-close">—</dd></div>
-          </dl>
           <div class="chart-footprint">
             <span id="footprint-info" role="status" hidden></span>
             <button class="market-refresh" id="footprint-latest" type="button" hidden>К сделкам</button>
@@ -128,6 +117,8 @@
           <span>Начало свечи <time id="market-candle-time" title="Время начала выбранной свечи">—</time></span>
           <span>Последняя минута <time id="market-minute-time" title="Начало последней доступной минутной свечи">—</time>
             <span aria-hidden="true">·</span> <span class="market-badge" id="market-delay" hidden></span></span>
+          <span class="market-badge market-stale" id="market-stale" hidden>Данные устарели</span>
+          <span class="market-badge" id="market-closed" hidden>Биржа закрыта</span>
           <span>Проверено <time id="market-check-time" title="Время последней проверки данных">—</time></span>
         </div>
         <div class="about-market-actions">

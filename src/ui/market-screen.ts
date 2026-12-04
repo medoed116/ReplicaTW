@@ -216,7 +216,6 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
         legend.showCandle(last);
         setTime(candleTime, last.time);
         showFrame('D');
-        $('market-source').textContent = 'Демо-данные · МСК';
       }
       setStatus(`${instrument.ticker} · ${frame}. ${describeError(error)}`);
     } finally {
