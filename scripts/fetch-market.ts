@@ -88,7 +88,7 @@ async function publish(instrument: Instrument): Promise<boolean> {
     }
     await writeFile(`${dir}/tail.json`, JSON.stringify({ ...snapshot, candles: candles.slice(-16) }));
   }
-  if (security && available.length) await publishTape(instrument, security, updatedAt, output + '/' + instrument.ticker);
+  if (security && available.length && instrument.ticker !== 'IRUS') await publishTape(instrument, security, updatedAt, output + '/' + instrument.ticker);
   console.log(`${instrument.ticker}: опубликованы интервалы ${available.join(', ')}`);
   if (instrument.ticker === 'SBER') {
     console.log(`${instrument.ticker}: статус MOEX — ${closed === undefined ? 'неизвестен' : closed ? 'закрыто' : 'открыто'}`);

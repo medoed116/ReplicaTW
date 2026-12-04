@@ -58,7 +58,7 @@ export async function loadMoexHistory(
   instrument: Instrument, contracts: Contract[], interval: MoexInterval, from: string, till: string,
 ): Promise<MoexCandle[]> {
   if (!('series' in instrument)) {
-    return getCandles(instrument.contract, interval, from, till, instrument.ticker === 'SBER' ? 'shares' : 'forts');
+    return getCandles(instrument.contract, interval, from, till, instrument.ticker === 'IRUS' ? 'index' : instrument.ticker === 'SBER' ? 'shares' : 'forts');
   }
 
   const candles: MoexCandle[] = [];

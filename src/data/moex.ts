@@ -153,12 +153,12 @@ export async function getCandles(
   interval: MoexInterval,
   from: string,
   till: string,
-  market: 'shares' | 'forts' = 'shares',
+  market: 'shares' | 'forts' | 'index' = 'shares',
 ): Promise<MoexCandle[]> {
   const symbol = ticker.trim().toUpperCase();
   if (!symbol || symbol === '.' || symbol === '..') throw new Error('Укажите тикер MOEX.');
 
-  const path = boardPath(market);
+  const path = market === 'index' ? 'stock/markets/index' : boardPath(market);
   const url = new URL(`${baseUrl}/engines/${path}/securities/${encodeURIComponent(symbol)}/candles.json`);
   url.search = new URLSearchParams({ 'iss.meta': 'off', interval: String(intervals[interval]), from, till }).toString();
 
@@ -181,7 +181,7 @@ export async function getCandles(
         high: readNumber(row[high], 'high'),
         low: readNumber(row[low], 'low'),
         close: readNumber(row[close], 'close'),
-        volume: readNumber(row[volume], 'volume'),
+        volume: market === 'index' && row[volume] == null ? 0 : readNumber(row[volume], 'volume'),
       });
     }
 
