@@ -18,8 +18,10 @@ export function candleReason(candle: MoexCandle, interval: MoexInterval): string
     const seconds = interval === '1m' ? 60 : interval === '10m' ? 600 : 3600;
     const local = ((candle.time + 10800) % 86400 + 86400) % 86400;
     if (local % seconds !== 0) return 'Время не соответствует сетке интервала';
-    // Проверяем только гарантированно ночное окно, не предполагая календарь праздников.
-    if (local < 6 * 3600) return 'Время вне доступного окна торгов МСК';
+    // Часовая свеча может начинаться до открытия и пересекать окно торгов.
+    if (local + seconds <= 6 * 3600 + 50 * 60 || local >= 23 * 3600 + 50 * 60) {
+      return 'Время вне доступного окна торгов МСК';
+    }
   }
 }
 
