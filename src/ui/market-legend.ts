@@ -10,10 +10,7 @@ export type CandlePrices = Pick<MoexCandle, typeof fields[number] | 'time'>;
 
 export function installMarketLegend() {
   const element = (id: string) => document.getElementById(id)!;
-  const symbol = element('market-symbol');
   const ticker = element('current-ticker');
-  const name = element('instrument-name');
-  const source = element('market-source');
   const quote = element('market-price');
   const change = element('market-change');
   const legend = element('candle-legend');
@@ -21,9 +18,7 @@ export function installMarketLegend() {
 
   return {
     showInstrument(instrument: Instrument): void {
-      symbol.textContent = ticker.textContent = instrument.ticker;
-      name.textContent = name.title = instrument.name;
-      source.textContent = instrument.source;
+      ticker.textContent = instrument.ticker;
     },
     showQuote(candle: CandlePrices, previous: CandlePrices | undefined, frame: Timeframe): void {
       quote.textContent = price.format(candle.close);

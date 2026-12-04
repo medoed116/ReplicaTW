@@ -39,13 +39,6 @@ button:focus-visible {
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 
-.board-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .debug-close {
   display: grid;
   place-items: center;
@@ -66,7 +59,7 @@ button:focus-visible {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid #454549;
   border-radius: 16px;
   background: var(--surface);
 }
@@ -82,27 +75,8 @@ button:focus-visible {
   min-width: 0;
 }
 
-.board-footer {
-  align-items: flex-end;
-  padding: 9px 12px;
-  border-top: 1px solid var(--border);
-}
-
-.attribution {
-  color: var(--muted);
-  font-size: 0.625rem;
-  line-height: 1.4;
-}
-
-.attribution a {
-  display: block;
-  color: inherit;
-}
-
 .build {
   flex: none;
-  text-align: right;
-  white-space: nowrap;
 }
 
 @media (min-width: 48rem) {
@@ -111,7 +85,4 @@ button:focus-visible {
     padding: 22px 28px;
   }
 
-  .board-footer {
-    padding-inline: 20px;
-  }
 }

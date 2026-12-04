@@ -12,9 +12,10 @@
   flex: none;
   justify-content: space-between;
   gap: 6px;
-  padding: 1px 5px;
-  border-top: 1px solid var(--border);
-  background: #121b29;
+  min-height: 44px;
+  padding: 2px 5px;
+  border-top: 1px solid #454549;
+  background: #29292c;
 }
 
 .toolbar-market,
@@ -35,9 +36,9 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 40px;
-  min-height: 34px;
-  padding: 0 7px;
+  min-width: 36px;
+  min-height: 38px;
+  padding: 0 5px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -85,7 +86,7 @@
 }
 
 .toolbar-actions button + button {
-  margin-inline-start: 2px;
+  margin-inline-start: 1px;
 }
 
 .toolbar-actions button span {
@@ -117,50 +118,6 @@
   border-color: #285448;
   background: #142d2c;
   color: var(--accent);
-}
-
-.board-footer {
-  min-height: 28px;
-  gap: 4px;
-  padding: 1px 5px;
-  align-items: center;
-}
-
-.footer-actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.compact-attribution {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 0.6rem;
-}
-
-.footer-actions .market-refresh {
-  flex: none;
-  min-height: 25px;
-  font-size: 0.6875rem;
-}
-
-#market-refresh-status {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.625rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.board-footer .build {
-  font-size: 0.625rem;
 }
 
 @media (max-width: 359px) {

@@ -22,16 +22,13 @@
   }
 
   .chart-bottom {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: stretch;
     border-top: 1px solid var(--border);
-    background: #121b29;
+    background: #29292c;
   }
 
-  .chart-toolbar,
-  .chart-bottom .board-footer {
+  .chart-toolbar {
     border-top: 0;
+    min-height: 44px;
     padding: 1px 5px;
   }
 
@@ -49,17 +46,6 @@
 
   .toolbar-market {
     border-radius: 6px;
-  }
-
-  .chart-bottom .board-footer {
-    min-height: 25px;
-    gap: 5px;
-    border-inline-start: 1px solid var(--border);
-  }
-
-  .compact-attribution {
-    width: 21px;
-    height: 21px;
   }
 
   .drawing-hud:not([hidden]) {
