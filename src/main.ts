@@ -1,3 +1,4 @@
+import { clearCandleCache } from './data/market-storage';
 import { installBackup } from './storage/backup';
 import { installDebugPanel } from './ui/debug-panel';
 import { installMarketScreen } from './ui/market-screen';
@@ -13,6 +14,16 @@ import './ui/drawings.css';
 import './ui/alerts.css';
 import './ui/landscape.css';
 import './ui/candle-countdown.css';
+
+document.querySelector<HTMLButtonElement>('#clear-candle-cache')!.addEventListener('click', async () => {
+  if (!window.confirm('Очистить кэш свечей?')) return;
+  const button = document.querySelector<HTMLButtonElement>('#clear-candle-cache')!;
+  button.disabled = true;
+  const cleared = await clearCandleCache();
+  document.querySelector<HTMLElement>('#clear-candle-cache-status')!.textContent = cleared
+    ? 'Кэш свечей очищен.' : 'Не удалось очистить кэш свечей.';
+  button.disabled = false;
+});
 
 installBackup();
 installDebugPanel();

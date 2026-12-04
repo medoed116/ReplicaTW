@@ -1,3 +1,4 @@
+import manifest from '../public/data/market/manifest.json';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { aggregateCandles } from '../src/data/aggregate';
 import { instruments, minuteFrames, minuteGridVersion, timeframes, usesMinuteGrid } from '../src/data/instruments';
@@ -78,7 +79,7 @@ async function publish(instrument: Instrument): Promise<boolean> {
     const candles = history[frame]!;
     const dir = `${output}/${instrument.ticker}/${frame}`;
     const pages = Math.ceil(candles.length / pageSize);
-    const snapshot = { updatedAt, pages, closed, lastMinute,
+    const snapshot = { dataVersion: manifest.dataVersion, updatedAt, pages, closed, lastMinute,
       minuteGridVersion: usesMinuteGrid(frame) ? minuteGridVersion : undefined };
     await mkdir(dir, { recursive: true });
     for (let page = 0; page < pages; page++) {

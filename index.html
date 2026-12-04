@@ -214,6 +214,8 @@
     <dialog class="drawing-style" id="about-dialog" aria-labelledby="about-title">
       <header class="debug-heading"><h2 id="about-title">О приложении</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
       <div class="drawing-style-fields"><p>Графики построены с использованием <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>. Copyright (с) 2025 TradingView, Inc.</p>
+      <button class="drawing-dialog-button" id="clear-candle-cache" type="button">Очистить кэш свечей</button>
+      <p id="clear-candle-cache-status" role="status"></p>
       <button class="drawing-dialog-button" id="backup-export" type="button">Экспортировать разметку и настройки</button>
       <button class="drawing-dialog-button" id="backup-import" type="button">Импортировать из JSON</button>
       <input id="backup-file" type="file" accept="application/json,.json" hidden><p id="backup-status" role="status"></p>
