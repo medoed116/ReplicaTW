@@ -1,8 +1,22 @@
+import { appearanceEditor } from './appearance';
+import type { Appearance } from './appearance';
+import { quickStyle } from './quick-style';
+import { installLayerMenu } from './visibility';
+import { installCatalog } from './catalog';
+import { coordinateEditor } from './coordinates';
+import { degrees } from './degree';
+import { isWave } from './elliott';
+import { isAnnotation } from './model';
 import { fibonacciLevels, isFibonacci, parseLevels } from './fibonacci';
 import { drawingTools, parseMagnetMode } from './model';
 import type { Drawing, DrawingTool, LineStyle, MagnetMode } from './model';
 
 interface Actions {
+  coordinates(open: ReturnType<typeof coordinateEditor>): void;
+  finishPath(): void;
+  appearance(value: Appearance): void;
+  degree(value: number): void;
+  extension(start: boolean, end: boolean): void;
   edit(): void;
   done(): void;
   setMagnet(mode: MagnetMode): void;
@@ -19,6 +33,8 @@ interface Actions {
 }
 
 interface ToolState {
+  placing: boolean;
+  anchorCount: number;
   available: boolean;
   saveFailed?: boolean;
   magnet: MagnetMode;
@@ -73,7 +89,7 @@ export function installDrawingTools(actions: Actions) {
   const menu = get('drawing-menu');
   const magnetOptions = get<HTMLFieldSetElement>('drawing-magnet').querySelectorAll('input');
   const picker = get<HTMLDialogElement>('drawing-picker');
-  const list = get<HTMLElement>('drawing-tool-list');
+  const coordinates = coordinateEditor();
   const lineActions = get<HTMLElement>('drawing-line-actions');
   const dialog = get<HTMLDialogElement>('drawing-style');
   const color = get<HTMLInputElement>('drawing-color');
@@ -97,24 +113,28 @@ export function installDrawingTools(actions: Actions) {
   const textarea = get<HTMLTextAreaElement>('drawing-note-text');
   const noteSave = get('drawing-note-save');
   let onNoteSave: ((text: string) => void) | undefined;
-  const choices = (Object.keys(drawingTools) as DrawingTool[]).map(tool => {
-    if (tool === 'elliott-impulse') {
-      const heading = document.createElement('h3');
-      heading.textContent = 'Волны Эллиотта';
-      list.append(heading);
-    }
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'drawing-dialog-button';
-    button.dataset.tool = tool;
-    button.textContent = drawingTools[tool];
-    activate(button, () => {
-      picker.close();
-      actions.choose(tool);
-    });
-    list.append(button);
-    return { tool, button };
+  const showAppearance = appearanceEditor(actions.appearance);
+  const updateQuickStyle = quickStyle(actions.style);
+  installLayerMenu();
+  const extendStart = get<HTMLInputElement>('extend-start'), extendEnd = get<HTMLInputElement>('extend-end');
+  extendStart.onchange = extendEnd.onchange = () => actions.extension(extendStart.checked, extendEnd.checked);
+  const markTool = installCatalog(tool => {
+    picker.close();
+    actions.choose(tool);
   });
+  const degreeDialog = get<HTMLDialogElement>('degree-dialog');
+  const degreeButtons = [...degrees, 'Исходная разметка'].map((name, index) => {
+    const option = document.createElement('button');
+    option.textContent = name;
+    option.onclick = () => { actions.degree(index === degrees.length ? -1 : index); degreeDialog.close(); };
+    get('wave-degree').append(option);
+    return option;
+  });
+  activate(get('degree-field'), () => degreeDialog.showModal());
+  for (const id of ['edit-coordinates', 'place-coordinates']) {
+    activate(get(id), () => actions.coordinates(coordinates));
+  }
+  activate(get('finish-path'), actions.finishPath);
 
   activate(get('drawing-done'), actions.done);
   activate(get('drawing-edit-mode'), () => {
@@ -127,7 +147,10 @@ export function installDrawingTools(actions: Actions) {
   activate(undo, actions.undo);
   activate(redo, actions.redo);
   activate(menu, () => { if (!dialog.open) { settingsStatus.textContent = ''; dialog.showModal(); } });
-  activate(toolButton, () => { if (!picker.open) picker.showModal(); });
+  activate(toolButton, () => {
+    if (!picker.open) picker.showModal();
+    picker.querySelector('#drawing-groups [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
   activate(get('drawing-close'), () => dialog.close());
   activate(remove, actions.remove);
   activate(duplicate, actions.duplicate);
@@ -197,10 +220,14 @@ export function installDrawingTools(actions: Actions) {
       for (const option of magnetOptions) option.checked = option.value === state.magnet;
       hud.hidden = !state.enabled;
       hint.textContent = state.hint;
-      choices.forEach(({ tool, button }) => button.setAttribute('aria-pressed', String(tool === state.tool)));
+      markTool(state.tool);
+      if (!note.open) get('drawing-note-title').textContent = drawingTools[state.selected?.type ?? state.tool];
+      get('place-coordinates').hidden = !state.placing || ['path', 'brush'].includes(state.tool) || isAnnotation(state.tool);
+      get('finish-path').hidden = !state.placing || state.tool !== 'path' || state.anchorCount < 2;
       undo.disabled = !state.undo;
       redo.disabled = !state.redo;
       const line = state.selected;
+      updateQuickStyle(line);
       menu.disabled = !line;
       lineActions.hidden = !state.enabled || !line;
       if (!state.available && picker.open) picker.close();
@@ -217,6 +244,7 @@ export function installDrawingTools(actions: Actions) {
         levelsError.textContent = '';
       }
       selectedDrawing = line;
+      showAppearance(line);
       if (state.saveFailed) settingsStatus.textContent = 'Изменения применены, но не сохранены в браузере';
       fibonacci.hidden = !isFibonacci(line);
       label.disabled = labelSave.disabled = levels.disabled = levelsSave.disabled = levelsDefault.disabled = line.locked;
@@ -226,7 +254,17 @@ export function installDrawingTools(actions: Actions) {
       lock.setAttribute('aria-pressed', String(line.locked));
       remove.disabled = width.disabled = dash.disabled = color.disabled = line.locked;
       get('drawing-style-title').textContent = drawingTools[line.type];
-      editNote.hidden = line.type !== 'text-note';
+      get('edit-coordinates').hidden = line.type === 'brush';
+      get('edit-coordinates').disabled = line.locked;
+      get('drawing-extensions').hidden = line.type !== 'trend-line';
+      extendStart.checked = !!line.extendStart;
+      extendEnd.checked = !!line.extendEnd;
+      extendStart.disabled = extendEnd.disabled = line.locked;
+      get('degree-field').hidden = !isWave(line.type);
+      get('degree-field').disabled = line.locked;
+      get('degree-field').textContent = 'Степень · ' + (degrees[line.degree ?? -1] ?? 'Исходная');
+      degreeButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === (line.degree ?? degrees.length))));
+      editNote.hidden = !isAnnotation(line.type);
       editNote.disabled = line.locked;
       color.value = line.style.color;
       width.value = String(line.style.width);

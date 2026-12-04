@@ -1,3 +1,4 @@
+import { waveLabel } from './degree';
 import type { Pixel } from './geometry';
 import type { DrawingTool } from './model';
 import type { Overlay } from './measurements';
@@ -18,14 +19,14 @@ export function waveSteps(labels: readonly string[]): string[] {
   return ['Укажите начало модели', ...labels.slice(1).map(label => `Конец волны ${label} правее предыдущей точки`)];
 }
 
-export function waveOverlay(tool: keyof typeof waveLabels, points: Pixel[]): Overlay {
+export function waveOverlay(tool: keyof typeof waveLabels, points: Pixel[], degree?: number): Overlay {
   const labels: Overlay['labels'] = [];
   waveLabels[tool].forEach((text, index) => {
     const point = points[index];
     if (!text || !point) return;
     const neighbor = points[index - 1] ?? points[index + 1];
     const position = neighbor && point.y > neighbor.y ? 'below' : 'above';
-    labels.push({ point, text, position });
+    labels.push({ point, text: waveLabel(text, degree), position });
   });
   return { strokes: [points], fills: [], labels };
 }

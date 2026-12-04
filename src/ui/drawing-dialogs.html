@@ -1,0 +1,124 @@
+    <dialog class="drawing-style" id="alerts-dialog" aria-labelledby="alerts-title">
+      <header class="debug-heading"><h2 id="alerts-title">Оповещения</h2>
+        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
+        <div class="alert-head-actions">
+          <button id="alert-manage" aria-label="Редактировать список" title="Редактировать список" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 16L16 4l4 4L8 20H4z M13 7l4 4"/></svg></button>
+          <button id="alert-options" aria-label="Настройки оповещений" title="Настройки оповещений" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M7 2v12m0 5v3m10-20v4m0 5v11 M4 16.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14 8.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></button>
+        </div>
+      </header>
+      <input class="sheet-search" id="alert-search" type="search" placeholder="Поиск оповещений" aria-label="Поиск оповещений">
+      <nav id="alert-tabs" class="sheet-tabs"><button aria-pressed="true">Список</button><button aria-pressed="false">Журнал</button></nav>
+      <div id="alert-list"></div>
+      <section class="alert-settings" hidden>
+        <select id="alert-filter" aria-label="Фильтр по состоянию"><option value="">Все оповещения</option><option value="active">Активные</option><option value="triggered">Сработавшие</option><option value="stopped">Остановлены вручную</option></select>
+        <p>Проверка по опубликованным минутным свечам MOEX, пока приложение открыто и активно.</p>
+        <button class="drawing-dialog-button" id="alerts-check" type="button" disabled>Проверить сейчас</button>
+        <button class="drawing-dialog-button" id="alert-test-sound" type="button">Проверить звук</button>
+        <p id="alert-sound-status" role="status"></p><p id="alert-feed-status" role="status"></p>
+      </section>
+      <footer><button class="sheet-primary" id="alert-place" type="button">Создать оповещение</button></footer>
+    </dialog>
+    <dialog class="drawing-style" id="alert-editor" aria-labelledby="alert-editor-title">
+      <header class="debug-heading"><h2 id="alert-editor-title">Оповещение</h2>
+        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
+      </header>
+      <form class="alert-fields" id="alert-editor-form">
+        <label id="alert-price-row">Цена<input id="alert-price" type="text" inputmode="decimal"></label>
+        <p id="alert-trend-description" hidden>Сигнал при пересечении отрезка между двумя точками.</p>
+        <p id="alert-state" role="status"></p>
+        <div class="alert-editor-actions">
+          <button class="drawing-dialog-button" id="alert-disable" type="button">Выключить</button>
+          <button class="drawing-dialog-button" type="submit" id="alert-enable">Включить</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="drawing-style" id="drawing-style" aria-labelledby="drawing-style-title">
+      <header class="debug-heading">
+        <h2 id="drawing-style-title">Трендовая линия</h2>
+        <button class="debug-close" id="drawing-close" type="button" aria-label="Закрыть настройки рисунка">×</button>
+      </header>
+      <div class="drawing-style-fields">
+        <button class="drawing-dialog-button" id="edit-coordinates" type="button">Координаты</button>
+        <button class="drawing-dialog-button" id="degree-field" type="button" hidden>Степень</button>
+        <label>Цвет<input id="drawing-color" type="color" value="#f8bc62" aria-label="Цвет линии"></label>
+        <label>Толщина<select id="drawing-width" aria-label="Толщина линии">
+          <option value="1">1 px</option>
+          <option value="2" selected>2 px</option>
+          <option value="3">3 px</option>
+          <option value="4">4 px</option>
+          <option value="5">5 px</option>
+        </select></label>
+        <label>Пунктир<select id="drawing-dash" aria-label="Начертание линии">
+          <option value="solid">Сплошная</option>
+          <option value="dashed">Штрихи</option>
+          <option value="dotted">Точки</option>
+        </select></label>
+        <fieldset id="drawing-extensions" hidden><legend>Продлить линию</legend>
+          <label><input type="checkbox" id="extend-start">За начало</label><label><input type="checkbox" id="extend-end">За конец</label>
+        </fieldset>
+        <label>Подпись<input id="drawing-label" type="text" maxlength="160" placeholder="Текст на графике"></label>
+        <button class="drawing-dialog-button" id="drawing-label-save" type="button">Сохранить подпись</button>
+        <details id="drawing-appearance"><summary>Текст и отображение</summary>
+          <label>Размер подписи<select id="drawing-font"><option>10</option><option>12</option><option>14</option><option>16</option><option>20</option><option>24</option></select></label>
+          <label>Положение подписи<select id="drawing-align"><option value="start">Начало</option><option value="center">Середина</option><option value="end">Конец</option></select></label>
+          <label><input type="checkbox" id="drawing-prices">Цены опорных точек на шкале</label>
+          <fieldset id="drawing-frames"><legend>Видимость на интервалах</legend><span role="status"></span></fieldset>
+        </details>
+        <div id="drawing-fibonacci" hidden>
+          <label for="drawing-levels">Уровни Фибоначчи, по одному в строке</label>
+          <textarea id="drawing-levels" rows="6" spellcheck="false"></textarea>
+          <p id="drawing-levels-error" role="status"></p>
+          <button class="drawing-dialog-button" id="drawing-levels-save" type="button">Сохранить уровни</button>
+          <button class="drawing-dialog-button" id="drawing-levels-default" type="button">Вернуть стандартные</button>
+        </div>
+        <button class="drawing-dialog-button" id="drawing-edit-note" type="button" hidden>Изменить текст</button>
+        <p id="drawing-settings-status" role="status" aria-live="polite"></p>
+        <button class="drawing-dialog-button" id="drawing-settings-done" type="button">Готово</button>
+      </div>
+    </dialog>
+    <dialog class="drawing-style" id="drawing-picker" aria-labelledby="drawing-picker-title">
+      <header class="debug-heading">
+        <h2 id="drawing-picker-title">Инструменты рисования</h2>
+        <form method="dialog">
+          <button class="debug-close" type="submit" aria-label="Закрыть выбор инструмента">×</button>
+        </form>
+      </header>
+      <input class="sheet-search" id="drawing-search" type="search" aria-label="Поиск инструментов" placeholder="Поиск">
+      <nav id="drawing-groups" class="sheet-tabs" aria-label="Категории инструментов"></nav>
+      <div class="drawing-tool-list" id="drawing-tool-list"></div>
+      <section id="drawing-utilities" hidden>
+      <fieldset id="drawing-magnet">
+        <legend>Магнит к OHLC</legend>
+        <label><input type="radio" name="magnet" value="off" checked> Выкл.</label>
+        <label><input type="radio" name="magnet" value="weak"> Слабый</label>
+        <label><input type="radio" name="magnet" value="strong"> Сильный</label>
+      </fieldset>
+      <button class="drawing-dialog-button drawing-edit-mode" id="drawing-edit-mode" type="button">Редактировать разметку</button>
+      <details id="drawing-visibility"><summary>Видимость объектов</summary></details>
+      </section>
+    </dialog>
+    <dialog class="drawing-style" id="drawing-template" aria-label="Шаблоны стиля">
+      <header class="debug-heading"><h2>Шаблоны стиля</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
+      <div class="drawing-style-fields"><button class="drawing-dialog-button" data-save>Сохранить стиль инструмента</button><button class="drawing-dialog-button" data-load>Применить сохранённый</button><p role="status"></p></div>
+    </dialog>
+    <dialog class="drawing-style" id="degree-dialog" aria-labelledby="degree-title">
+      <header class="debug-heading"><h2 id="degree-title">Степень</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
+      <div id="wave-degree"></div>
+    </dialog>
+    <dialog class="drawing-style" id="coordinate-dialog" aria-labelledby="coordinate-title">
+      <header class="debug-heading"><h2 id="coordinate-title">Координаты</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
+      <form data-coordinates><section></section><p role="status"></p><button class="sheet-primary">Применить</button></form>
+    </dialog>
+    <dialog class="drawing-style" id="drawing-note" aria-labelledby="drawing-note-title">
+      <header class="debug-heading">
+        <h2 id="drawing-note-title">Текстовая заметка</h2>
+      </header>
+      <form class="drawing-note-form" id="drawing-note-form">
+        <label for="drawing-note-text">Текст</label>
+        <textarea id="drawing-note-text" rows="4" maxlength="160" required autofocus></textarea>
+        <div class="drawing-note-actions">
+          <button class="drawing-dialog-button" type="button" id="drawing-note-cancel">Отмена</button>
+          <button class="drawing-dialog-button" type="submit" id="drawing-note-save">Сохранить</button>
+        </div>
+      </form>
+    </dialog>

@@ -1,6 +1,7 @@
 import { distance, distanceToLine, hitRadius, rayEnd } from './geometry';
 import type { createProjection, Pixel } from './geometry';
 import { isWave, waveOverlay } from './elliott';
+import { figureOverlay } from './figure-overlay';
 import { infoLine } from './info-line';
 import type { Drawing, MagnetMode } from './model';
 import { measurement } from './measurements';
@@ -16,6 +17,8 @@ interface Note {
   width: number;
   height: number;
   rows: string[];
+  font: string;
+  lineHeight: number;
 }
 
 interface Shape {
@@ -31,14 +34,14 @@ export interface DrawingTarget {
   handle?: number;
 }
 
-export const noteFont = '13px system-ui, sans-serif';
-export const noteLineHeight = 17;
 export const notePadding = 7;
 let noteContext: CanvasRenderingContext2D | null;
 
-function layoutNote(anchor: Pixel, text: string, size: Transform['size']): Note {
+function layoutNote(anchor: Pixel, text: string, size: Transform['size'], fontSize = 13): Note {
   noteContext ??= document.createElement('canvas').getContext('2d');
-  if (noteContext) noteContext.font = noteFont;
+  const font = fontSize + 'px system-ui, sans-serif';
+  const lineHeight = fontSize + 4;
+  if (noteContext) noteContext.font = font;
   const measure = (line: string) => noteContext?.measureText(line).width ?? line.length * 8;
   const rows: string[] = [];
   for (const paragraph of text.split('\n')) {
@@ -54,7 +57,7 @@ function layoutNote(anchor: Pixel, text: string, size: Transform['size']): Note 
   }
   if (rows.length > 6) rows.splice(5, rows.length - 5, '…');
   const width = Math.ceil(Math.max(...rows.map(measure))) + 2 * notePadding;
-  const height = rows.length * noteLineHeight + 2 * notePadding;
+  const height = rows.length * lineHeight + 2 * notePadding;
   let x = anchor.x + 8;
   let y = anchor.y - 8;
   if (anchor.x >= 0 && anchor.x <= size.width && anchor.y >= 0 && anchor.y <= size.height) {
@@ -62,12 +65,12 @@ function layoutNote(anchor: Pixel, text: string, size: Transform['size']): Note 
     y = Math.max(0, Math.min(size.height - height, y));
   }
   return {
-    origin: { x, y }, width, height, rows,
+    origin: { x, y }, width, height, rows, font, lineHeight,
   };
 }
 
 export function projectShape(drawing: Drawing, transform: Transform): Shape | undefined {
-  if (drawing.type !== 'brush' && drawing.points.length !== steps[drawing.type].length) return undefined;
+  if (drawing.type === 'path' ? drawing.points.length < 2 : drawing.type !== 'brush' && drawing.points.length !== steps[drawing.type].length) return undefined;
   const anchors = drawing.points.map(transform.point);
   if (anchors.some(point => point === undefined)) return undefined;
   const points = anchors.filter(point => point !== undefined);
@@ -75,8 +78,20 @@ export function projectShape(drawing: Drawing, transform: Transform): Shape | un
   if (!start) return undefined;
   const { width, height } = transform.size;
   const base = { drawing, anchors: points };
-  if (isWave(drawing.type)) return { ...base, path: [], overlay: waveOverlay(drawing.type, points) };
+  if (isWave(drawing.type)) return { ...base, path: [], overlay: waveOverlay(drawing.type, points, drawing.degree) };
   switch (drawing.type) {
+    case 'trend-angle':
+    case 'path':
+    case 'ellipse':
+    case 'rotated-rectangle':
+      return { ...base, path: [], overlay: figureOverlay(drawing, points) };
+    case 'trend-line':
+      return { ...base, path: [drawing.extendStart ? rayEnd(end, start, width, height) : start,
+        drawing.extendEnd ? rayEnd(start, end, width, height) : end] };
+    case 'extended-line':
+      return { ...base, path: [rayEnd(end, start, width, height), rayEnd(start, end, width, height)] };
+    case 'horizontal-ray':
+      return { ...base, path: [start, { x: Math.max(width, start.x), y: start.y }] };
     case 'info-line':
       return { ...base, path: [], overlay: infoLine(drawing.points, points, transform) };
     case 'pitchfork':
@@ -100,8 +115,14 @@ export function projectShape(drawing: Drawing, transform: Transform): Shape | un
       return end ? {
         ...base, path: [start, { x: end.x, y: start.y }, end, { x: start.x, y: end.y }, start],
       } : undefined;
+    case 'price-note': {
+      const text = [transform.formatPriceLabel(drawing.points[0].price), drawing.text].filter(Boolean).join(' · ');
+      return { ...base, path: [], note: layoutNote(start, text, transform.size, drawing.appearance?.fontSize) };
+    }
+    case 'comment':
+    case 'text':
     case 'text-note':
-      return { ...base, path: [], note: layoutNote(start, drawing.text, transform.size) };
+      return { ...base, path: [], note: layoutNote(start, drawing.text, transform.size, drawing.appearance?.fontSize) };
     default:
       return { ...base, path: points };
   }

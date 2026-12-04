@@ -1,3 +1,4 @@
+import { defaultCoordinates } from './coordinates';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import { instruments } from '../data/instruments';
@@ -8,15 +9,16 @@ import { supportsAlert } from './alert-rules';
 import { installDrawingAlerts } from './alerts';
 import { createProjection } from './geometry';
 import { mountHandleCrosshair } from './handle-crosshair';
+import { isHidden, onLayerChange } from './visibility';
 import { installDrawingInput } from './input';
-import { createDrawing, editDocument, emptyDocument, stepHistory } from './model';
-import type { Drawing, DrawingDocument, DrawingPoint, DrawingTool, LineStyle } from './model';
+import { isAnnotation, createDrawing, editDocument, emptyDocument, stepHistory } from './model';
+import type { Drawing, DrawingDocument, DrawingPoint, DrawingTool } from './model';
 import { createDrawingPrimitive } from './primitive';
-import { projectShape, translateDrawing } from './shapes';
+import { editingActions } from './editing-actions';
 import { steps, validAnchors } from './placement';
 import { installDrawingTools } from './tools';
 type Ticker = Instrument['ticker'];
-type Bars = readonly MoexCandle[];
+
 interface Workspace {
   ticker: Ticker;
   ready: boolean;
@@ -40,8 +42,8 @@ export function mountDrawingEngine(
   let editingOnly = false;
   let magnet = readMagnetMode();
   const alerts = installDrawingAlerts(render);
-  const alertStart = () => ({ since: Math.ceil(Date.now() / 60_000) * 60,
-    afterMinute: alerts.latestMinute(workspace?.ticker) ?? null, frame: currentFrame });
+  const alertStart = (ticker = workspace?.ticker) => ({ since: Math.ceil(Date.now() / 60_000) * 60,
+    afterMinute: alerts.latestMinute(ticker) ?? null, frame: currentFrame });
   const alertEditor = installAlertEditor({
     place() {
       input.cancel();
@@ -55,31 +57,40 @@ export function mountDrawingEngine(
       selected = id; anchors = []; placing = placingAlert = false; editingOnly = true;
       setMode(true);
     },
-    change(enabled, price) {
-      const line = activeLine();
-      if (!line || !supportsAlert(line)) return;
+    rows: alerts.rows,
+    remove(row) {
+      const state = workspaces.get(row.ticker);
+      if (state?.ready) save(editDocument(state.document, state.document.lines.map(line =>
+        line.id === row.line.id ? { ...line, alert: undefined } : line)), state);
+    },
+    change(row, enabled, price) {
+      const state = workspaces.get(row.ticker);
+      const line = state?.document.lines.find(item => item.id === row.line.id);
+      if (!state?.ready || !line || !supportsAlert(line)) return;
       const points = price !== undefined && price !== line.points[0].price ? [{ ...line.points[0], price }] : line.points;
       const alreadyActive = alerts.status(line) === 'Включено';
       if (enabled === alreadyActive && points === line.points) return;
+      const start = { ...alertStart(state.ticker), frame: state === workspace ? currentFrame : line.alert?.frame };
       const alert = enabled && !alreadyActive
-        ? { enabled, activation: crypto.randomUUID(), ...alertStart() }
-        : { ...line.alert!, enabled, ...(points === line.points ? {} : { ...alertStart(), activation: crypto.randomUUID() }) };
-      replace({ ...line, points, alert });
+        ? { enabled, activation: crypto.randomUUID(), ...start }
+        : { ...line.alert!, enabled, ...(points === line.points ? {} : { ...start, activation: crypto.randomUUID() }) };
+      save(editDocument(state.document, state.document.lines.map(item => item === line ? { ...line, points, alert } : item)), state);
     },
     status: alerts.status,
     sound: alerts.unlockSound,
     feed: alerts.feed,
   });
+  const visibleLines = () => (workspace?.document.lines ?? []).filter(line =>
+    !isHidden(line.type === 'long-position' || line.type === 'short-position' ? 'positions' : 'drawings')
+    && (line.id === selected || !line.appearance?.frames || (currentFrame && line.appearance.frames.includes(currentFrame))));
   const drawing = createDrawingPrimitive(projection, () => {
-    const lines = workspace?.document.lines ?? [];
+    const lines = visibleLines();
     if (!draft) return { lines, selected, anchors, alertStatus: alerts.status };
     return { lines: [...lines.filter(line => line.id !== draft?.id), draft], selected, anchors, alertStatus: alerts.status };
   });
   series.attachPrimitive(drawing.primitive);
   const { show: showHandleCrosshair, volumeGuide } = mountHandleCrosshair(chart, series, projection);
-  function activeLine(): Drawing | undefined {
-    return workspace?.document.lines.find(line => line.id === selected);
-  }
+  const activeLine = () => workspace?.document.lines.find(line => line.id === selected);
   const tools = installDrawingTools({
     edit() {
       input.cancel();
@@ -107,45 +118,29 @@ export function mountDrawingEngine(
       editingOnly = false;
       setMode(true);
     },
-    editNote() {
-      const note = activeLine();
-      if (note?.type !== 'text-note' || note.locked) return;
-      tools.note(note.text, text => {
-        if (text !== note.text && activeLine() === note) replace({ ...note, text });
-      });
-    },
-    label(text) {
+    ...editingActions(activeLine, () => workspace?.document.lines ?? [], replace, commit, add,
+      () => { selected = undefined; }, projection.transform, (text, save) => tools.note(text, save)),
+    extension(extendStart, extendEnd) {
       const line = activeLine();
-      if (line && !line.locked && text !== (line.label ?? '')) replace({ ...line, label: text });
+      if (line?.type === 'trend-line' && !line.locked) finish({ ...line, points: [...line.points], extendStart, extendEnd });
     },
-    levels(values) {
-      const line = activeLine();
-      if (line && !line.locked && (line.type === 'fib-retracement' || line.type === 'fib-extension')) replace({ ...line, levels: values });
+    finishPath() {
+      if (placing && tool === 'path' && anchors.length >= 2) add(createDrawing('path', anchors));
     },
-    remove() {
-      const line = activeLine();
-      if (!workspace || !line || line.locked) return;
-      selected = undefined;
-      commit(workspace.document.lines.filter(value => value !== line));
-    },
-    duplicate() {
-      const line = activeLine();
-      if (!workspace || !line) return;
+    coordinates(open) {
+      const line = activeLine(), origin = workspace, kind = line?.type ?? tool;
       const transform = projection.transform();
-      const shape = transform && projectShape(line, transform);
-      const copy = shape && transform ? translateDrawing({ shape }, transform, 18, 18) : line;
-      add({ ...copy, id: crypto.randomUUID(), locked: false, alert: undefined });
-    },
-    lock() {
-      const line = activeLine();
-      if (line) replace({ ...line, locked: !line.locked });
-    },
-    style(value: Partial<LineStyle>) {
-      const line = activeLine();
-      if (!line || line.locked) return;
-      const style = { ...line.style, ...value };
-      if (style.color === line.style.color && style.width === line.style.width && style.dash === line.style.dash) return;
-      replace({ ...line, style });
+      if (!origin?.ready || !transform || line?.locked || kind === 'brush') return;
+      open(kind, line?.points ?? defaultCoordinates(kind, transform.bars).map((p, i) => anchors[i] ?? p), points => {
+        if (workspace !== origin || activeLine() !== line || !validAnchors(kind, points, transform)) return false;
+        if (line) finish({ ...line, points });
+        else if (!isAnnotation(kind)) {
+          const configure = placingAlert;
+          add(createDrawing(kind, points));
+          if (configure) queueMicrotask(alertEditor.open);
+        }
+        return true;
+      });
     },
   });
   const input = installDrawingInput(element, chart, projection, {
@@ -153,7 +148,7 @@ export function mountDrawingEngine(
     magnet: () => magnet,
     tool: () => editingOnly ? 'trend-line' : tool,
     canSelect: () => !placing && !anchors.length,
-    lines: () => workspace?.document.lines ?? [],
+    lines: visibleLines,
     selected: () => selected,
     select(id) {
       anchors = [];
@@ -162,10 +157,12 @@ export function mountDrawingEngine(
     },
     tap(point) {
       if (!workspace?.ready || editingOnly || tool === 'brush') return;
-      if (tool === 'text-note') {
+      if (isAnnotation(tool)) {
+        const kind = tool;
+        if (kind === 'price-note') { add(createDrawing(kind, [point], '')); return; }
         const origin = workspace;
         tools.note('', text => {
-          if (workspace === origin && enabled) add(createDrawing('text-note', [point], text));
+          if (workspace === origin && enabled) add(createDrawing(kind, [point], text));
         });
         return;
       }
@@ -173,12 +170,13 @@ export function mountDrawingEngine(
       const anchor = tool === 'range-volume' && transform ? { ...point, time: transform.snapBarTime(point.time) } : point;
       const points = [...anchors, anchor];
       if (!validAnchors(tool, points, transform)) return;
-      if (points.length === steps[tool].length) {
+      if (tool !== 'path' && points.length === steps[tool].length) {
         const configure = placingAlert;
         add(createDrawing(tool, points));
         if (configure) alertEditor.open();
       } else {
         selected = undefined;
+        placing = true;
         anchors = points;
         render();
       }
@@ -188,26 +186,27 @@ export function mountDrawingEngine(
       showHandleCrosshair(handlePoint);
       drawing.redraw();
     },
-    finish(line) {
-      const original = workspace?.document.lines.find(value => value.id === line.id);
-      if (!original) add(line);
-      else if (original !== line) replace(line.alert && original.points !== line.points
-        ? { ...line, alert: { ...line.alert, ...alertStart(),
-          activation: alerts.status(original) === 'Включено' ? crypto.randomUUID() : line.alert.activation } } : line);
-    },
+    finish,
   });
+  function finish(line: Drawing) {
+    const original = workspace?.document.lines.find(value => value.id === line.id);
+    if (!original) add(line);
+    else if (original !== line) replace(line.alert && original.points !== line.points
+      ? { ...line, alert: { ...line.alert, ...alertStart(),
+        activation: alerts.status(original) === 'Включено' ? crypto.randomUUID() : line.alert.activation } } : line);
+  }
   function render(): void {
     const line = activeLine();
-    let hint = editingOnly ? 'Коснитесь рисунка для редактирования' : steps[tool][anchors.length];
+    let hint = editingOnly ? 'Коснитесь рисунка для редактирования' : steps[tool][tool === 'path' ? 0 : anchors.length];
     if (placingAlert) hint = 'Коснитесь графика на нужной цене';
     if (line) hint = line.locked ? 'Рисунок заблокирован' : 'Перетащите рисунок';
     if (magnet !== 'off') hint += magnet === 'strong' ? ' · Сильный магнит' : ' · Слабый магнит';
     if (workspace?.saveFailed) hint = 'Рисунок в памяти. Сохранение недоступно.';
     tools.render({
-      available: !!workspace?.ready, saveFailed: workspace?.saveFailed, enabled, selected: line, hint, tool, magnet,
+      placing, anchorCount: anchors.length, available: !!workspace?.ready, saveFailed: workspace?.saveFailed, enabled, selected: line, hint, tool, magnet,
       undo: !!workspace?.document.undo.length, redo: !!workspace?.document.redo.length,
     });
-    alertEditor.render(!!workspace?.ready, workspace?.ticker, workspace?.document.lines ?? [], line);
+    alertEditor.render(!!workspace?.ready, workspace?.ticker, line);
     drawing.redraw();
   }
   function setMode(value: boolean): void {
@@ -225,8 +224,7 @@ export function mountDrawingEngine(
     setDrawingMode(enabled);
     render();
   }
-  function save(value: DrawingDocument): void {
-    const state = workspace;
+  function save(value: DrawingDocument, state = workspace): void {
     if (!state) return;
     state.document = value;
     alerts.update(state.ticker, value.lines);
@@ -274,10 +272,12 @@ export function mountDrawingEngine(
     });
     return state;
   }
-  for (const instrument of instruments) load(instrument.ticker);  render();
+  onLayerChange(() => setMode(false));
+  for (const instrument of instruments) load(instrument.ticker);
+  render();
   return {
     volumeGuide, alertSnapshot: alerts.snapshot, checkAlerts: alerts.checkNow,
-    setMarket(data: Bars, frame?: Timeframe, ticker?: Ticker): void {
+    setMarket(data: readonly MoexCandle[], frame?: Timeframe, ticker?: Ticker): void {
       projection.setData(data, frame);
       if (ticker !== workspace?.ticker) {
         projection.setTicker(ticker);
@@ -292,7 +292,7 @@ export function mountDrawingEngine(
       currentFrame = frame;
       render();
     },
-    updateData(data: Bars): void {
+    updateData(data: readonly MoexCandle[]): void {
       projection.setData(data);
       drawing.redraw();
     },

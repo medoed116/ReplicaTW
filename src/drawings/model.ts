@@ -1,3 +1,4 @@
+import type { Appearance } from './appearance';
 import type { DrawingAlert } from './alert-rules';
 
 export interface DrawingPoint {
@@ -18,13 +19,22 @@ export interface LineStyle {
 }
 
 export const drawingTools = {
-  'trend-line': 'Трендовая линия',
-  'info-line': 'Линия с данными',
+  'trend-line': 'Линия тренда',
+  'info-line': 'Линия данных',
   'horizontal-line': 'Горизонтальная линия',
   'vertical-line': 'Вертикальная линия',
   ray: 'Луч',
   rectangle: 'Прямоугольник',
-  'text-note': 'Текстовая заметка',
+  'text-note': 'Заметка',
+  text: 'Текст',
+  'price-note': 'Заметка цены',
+  comment: 'Комментарий',
+  'extended-line': 'Удлинённая линия',
+  'horizontal-ray': 'Горизонтальный луч',
+  'trend-angle': 'Угол тренда',
+  'rotated-rectangle': 'Вращающийся прямоугольник',
+  path: 'Траектория',
+  ellipse: 'Эллипс',
   brush: 'Кисть',
   'fib-retracement': 'Коррекция Фибоначчи',
   'fib-extension': 'Расширение Фибоначчи',
@@ -50,11 +60,20 @@ interface DrawingObject {
   locked: boolean;
   label?: string;
   alert?: DrawingAlert;
+  appearance?: Appearance;
+  degree?: number;
+  extendStart?: boolean;
+  extendEnd?: boolean;
   levels?: readonly number[];
 }
 
+export type Annotation = 'text-note' | 'text' | 'price-note' | 'comment';
+export function isAnnotation(tool: DrawingTool): tool is Annotation {
+  return tool === 'text-note' || tool === 'text' || tool === 'price-note' || tool === 'comment';
+}
+
 export type Drawing = DrawingObject & (
-  { type: Exclude<DrawingTool, 'text-note'> } | { type: 'text-note'; text: string }
+  { type: Exclude<DrawingTool, Annotation> } | { type: Annotation; text: string }
 );
 
 export interface DrawingDocument {
@@ -66,11 +85,11 @@ export interface DrawingDocument {
 export const defaultStyle: LineStyle = { color: '#f8bc62', width: 2, dash: 'solid' };
 export const emptyDocument: DrawingDocument = { lines: [], undo: [], redo: [] };
 
-export function createDrawing(type: Exclude<DrawingTool, 'text-note'>, points: readonly DrawingPoint[]): Drawing;
-export function createDrawing(type: 'text-note', points: readonly DrawingPoint[], text: string): Drawing;
+export function createDrawing(type: Exclude<DrawingTool, Annotation>, points: readonly DrawingPoint[]): Drawing;
+export function createDrawing(type: Annotation, points: readonly DrawingPoint[], text: string): Drawing;
 export function createDrawing(type: DrawingTool, points: readonly DrawingPoint[], text = ''): Drawing {
   const base = { id: crypto.randomUUID(), points, style: defaultStyle, locked: false };
-  return type === 'text-note' ? { ...base, type, text } : { ...base, type };
+  return isAnnotation(type) ? { ...base, type, text } : { ...base, type };
 }
 
 export function editDocument(document: DrawingDocument, lines: readonly Drawing[]): DrawingDocument {

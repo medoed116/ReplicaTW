@@ -3,6 +3,7 @@ import type { IChartApi, ISeriesApi, ISeriesPrimitive, UTCTimestamp } from 'ligh
 import type { MoexCandle } from '../data/moex';
 import { indicatorLabel } from './indicator-label';
 import { alligator, fractals, williamsOscillators } from './williams';
+import { isHidden, onLayerChange } from '../drawings/visibility';
 import { readVolumePreference, saveVolumePreference } from '../storage/indicator-settings';
 
 type Kind = 'AO' | 'AC' | 'Alligator' | 'Fractals' | 'SMA' | 'EMA' | 'RSI' | 'MACD' | 'Профиль объёма';
@@ -43,7 +44,7 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
   let profile: ISeriesPrimitive | undefined;
   const markers = createSeriesMarkers(candles, []);
   const configs = new Map<Kind, number>();
-  const refreshLabels = indicatorLabel(candles, () => [...configs].flatMap(([kind, period]) => {
+  const refreshLabels = indicatorLabel(candles, () => isHidden('indicators') ? [] : [...configs].flatMap(([kind, period]) => {
     if (kind === 'Alligator') return ['Alligator (13, 8, 5)'];
     if (kind === 'Fractals') return ['Fractals (5)'];
     if (kind === 'SMA' || kind === 'EMA' || kind === 'Профиль объёма') return [kind + ' (' + period + ')'];
@@ -63,18 +64,23 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
   const volumeToggle = document.querySelector<HTMLInputElement>('#volume-toggle')!;
   volumeToggle.checked = readVolumePreference();
   if (volumeToggle.checked) setVolume(true);
-  volumeToggle.onchange = () => {
+  function updateLayers() {
     for (const item of series) chart.removeSeries(item);
     series = [];
-    setVolume(volumeToggle.checked);
-    saveVolumePreference(volumeToggle.checked);
+    setVolume(volumeToggle.checked && !isHidden('indicators'));
     render();
+  }
+  onLayerChange(updateLayers);
+  volumeToggle.onchange = () => {
+    saveVolumePreference(volumeToggle.checked);
+    updateLayers();
   };
   function render() {
     if (profile) { candles.detachPrimitive(profile); profile = undefined; }
     for (const item of series) chart.removeSeries(item);
     series = [];
     refreshLabels();
+    if (isHidden('indicators')) { markers.setMarkers([]); return; }
     markers.setMarkers(configs.has('Fractals') ? fractals(data) : []);
     const close = data.map(c => point(c, c.close));
     const line = (values: Point[], color: string, pane: number) => {
