@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { IChartApi, ISeriesApi } from 'lightweight-charts';
 import { createProjection } from '../src/drawings/geometry';
 import { projectShape } from '../src/drawings/shapes';
-import { alertPrice, checkAlert, supportsAlert } from '../src/drawings/alert-rules';
+import { alertCursor, alertPrice, checkAlert, supportsAlert } from '../src/drawings/alert-rules';
 import { createDrawing } from '../src/drawings/model';
 
 const candle = (time: number, low: number, high: number, close = high) =>
@@ -51,4 +51,13 @@ test('Вертикальный отрезок срабатывает в свое
   expect(checkAlert(line, candle(60, 85, 105))).toEqual({ time: 60, price: 100 });
   expect(checkAlert(line, candle(60, 85, 99))).toBeUndefined();
   expect(checkAlert(line, candle(120, 85, 105))).toBeUndefined();
+});
+
+test('Задержанные свечи проверяются после последней увиденной минуты, включая сохранённые оповещения', () => {
+  const legacy = { enabled: true, activation: 'test', since: 3600 };
+  expect(alertCursor({ ...legacy, afterMinute: 1560 }, 1620)).toBe(1560);
+  expect(alertCursor({ ...legacy, afterMinute: null }, 1620)).toBe(1620);
+  expect(alertCursor(legacy, 1620)).toBe(1620);
+  expect(alertCursor(legacy, 3660)).toBe(3540);
+  expect(alertCursor(legacy, 3660, 1620)).toBe(1620);
 });

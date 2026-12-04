@@ -16,6 +16,7 @@ function validDrawing(value: unknown): boolean {
     && (value.type === 'brush' || value.points.length === steps[value.type as DrawingTool].length)
     && (value.alert === undefined || ((value.type === 'horizontal-line' || value.type === 'trend-line') && object(value.alert)
       && typeof value.alert.enabled === 'boolean' && typeof value.alert.activation === 'string' && Number.isSafeInteger(value.alert.since)
+      && (value.alert.afterMinute == null || Number.isSafeInteger(value.alert.afterMinute))
       && (value.alert.frame === undefined || timeframes.includes(value.alert.frame as Timeframe))))
     && (value.label === undefined || (typeof value.label === 'string' && value.label.length <= 160))
     && (value.levels === undefined || (Array.isArray(value.levels) && value.levels.length > 0 && value.levels.length <= 100

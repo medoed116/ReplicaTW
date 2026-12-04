@@ -59,12 +59,17 @@ export function createMarketPoller(onError: (error: unknown) => void) {
   });
 
   return {
-    setTask(next?: Poll): void {
+    checkNow(): void {
+      if (running) return;
+      window.clearTimeout(timer);
+      schedule(0);
+    },
+    setTask(next?: Poll, immediate = false): void {
       cancel();
       delay = interval;
       retryAt = 0;
       task = next;
-      schedule(rapid ? rapidInterval : interval);
+      schedule(immediate ? 0 : rapid ? rapidInterval : interval);
     },
     setRapid(value: boolean): void {
       rapid = value;
