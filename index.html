@@ -34,9 +34,9 @@
               aria-label="Автомасштаб цены" aria-pressed="true" disabled>Авто</button>
           </div>
           <div class="market-times" aria-label="Время по Москве">
-            <span>Свеча <time id="market-candle-time" title="Время начала выбранной свечи">—</time></span>
+            <span>Начало свечи <time id="market-candle-time" title="Время начала выбранной свечи">—</time></span>
             <span>1m <time id="market-minute-time" title="Начало последней доступной минутной свечи">—</time></span>
-            <span>Проверка <time id="market-check-time" title="Время последней проверки данных">—</time></span>
+            <span>Проверено <time id="market-check-time" title="Время последней проверки данных">—</time></span>
           </div>
           <dl class="candle-legend" id="candle-legend" aria-label="Цены свечи">
             <div><dt><abbr title="Открытие">Откр</abbr></dt><dd id="candle-open">—</dd></div>
@@ -226,9 +226,10 @@
       </section>
       <section class="market-collection" aria-labelledby="market-collection-title">
         <h3 id="market-collection-title">Сбор данных</h3>
+        <p id="github-token-state">Токен не задан</p>
         <form id="github-token-form" autocomplete="off">
           <label for="github-token">Fine-grained токен GitHub</label>
-          <input id="github-token" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+          <input id="github-token" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="none" spellcheck="false" required>
           <button class="drawing-dialog-button" type="submit">Сохранить токен</button>
         </form>
         <button class="drawing-dialog-button" id="github-token-remove" type="button" hidden>Удалить токен</button>
