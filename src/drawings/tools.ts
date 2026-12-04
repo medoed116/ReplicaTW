@@ -220,7 +220,9 @@ export function installDrawingTools(actions: Actions) {
       if (state.saveFailed) settingsStatus.textContent = 'Изменения применены, но не сохранены в браузере';
       fibonacci.hidden = !isFibonacci(line);
       label.disabled = labelSave.disabled = levels.disabled = levelsSave.disabled = levelsDefault.disabled = line.locked;
-      lock.textContent = line.locked ? 'Разблокировать' : 'Заблокировать';
+      lock.textContent = line.locked ? 'Снять блок' : 'Блок';
+      lock.title = line.locked ? 'Разблокировать' : 'Заблокировать';
+      lock.setAttribute('aria-label', lock.title);
       lock.setAttribute('aria-pressed', String(line.locked));
       remove.disabled = width.disabled = dash.disabled = color.disabled = line.locked;
       get('drawing-style-title').textContent = drawingTools[line.type];
