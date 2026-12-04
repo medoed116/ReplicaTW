@@ -18,73 +18,7 @@
   }
 
   .chart-header {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 2px 6px;
-    padding: 1px 6px;
-    font-size: 0.6875rem;
-    line-height: 1.15;
-  }
-
-  .market-heading {
-    grid-template-columns: minmax(0, max-content) auto auto;
-    gap: 6px;
-  }
-
-  .market-identity,
-  .market-quote {
-    gap: 1px;
-  }
-
-  .market-identity span {
-    max-width: 21ch;
-  }
-
-  .market-identity strong,
-  .market-quote strong {
-    font-size: 0.8125rem;
-  }
-
-  .price-scale-auto {
-    min-width: 38px;
-    min-height: 30px;
-  }
-
-  .candle-legend {
-    border-radius: 6px;
-    align-items: stretch;
-  }
-
-  .candle-legend > div {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 3px;
-    padding: 5px 6px;
-  }
-
-  .chart-source {
-    grid-column: 1 / -1;
-    flex-wrap: nowrap;
-    min-width: 0;
-    gap: 4px;
-    white-space: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .chart-source > * {
-    flex: none;
-  }
-
-  .chart-source .market-refresh {
-    min-height: 25px;
-  }
-
-  .market-times {
-    flex-wrap: nowrap;
-    gap: 4px;
-    margin-inline-start: auto;
+    padding: 2px 6px;
   }
 
   .chart-bottom {
@@ -103,7 +37,7 @@
 
   .chart-toolbar button {
     min-width: 38px;
-    min-height: 34px;
+    min-height: 24px;
     padding-inline: 6px;
     font-size: 0.6875rem;
   }
@@ -118,6 +52,7 @@
   }
 
   .chart-bottom .board-footer {
+    min-height: 25px;
     gap: 5px;
     border-inline-start: 1px solid var(--border);
   }
@@ -158,17 +93,5 @@
   #drawing-undo,
   #drawing-redo {
     font-size: 1rem;
-  }
-}
-
-@media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
-  .candle-legend > div {
-    display: grid;
-    gap: 1px;
-    padding-block: 2px;
-  }
-
-  .toolbar-actions button span {
-    display: none;
   }
 }
