@@ -84,3 +84,13 @@ test('Плохой повтор минуты не заменяет ранее п
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test('Итоговая минута индекса в 23:50 сохраняется', () => {
+  const report: SkippedCandle[] = [];
+  const close = { ...valid, time: Date.parse('2026-12-04T23:50:00+03:00') / 1000 };
+  const afterClose = { ...valid, time: Date.parse('2026-12-04T23:51:00+03:00') / 1000 };
+  expect(filterCandles([close, afterClose], 'IRUS', '1m', report)).toEqual([close]);
+  expect(report).toHaveLength(1);
+  expect(report[0].reason).toBe('Время вне доступного окна торгов МСК');
+});
