@@ -60,7 +60,7 @@ export function mountChart(container: HTMLElement) {
   chart.panes()[0].setStretchFactor(4);
   const types = installChartTypes(chart, candles, container);
   const setCountdown = installCandleCountdown(container, chart, candles);
-  const priceScale = installPriceScaleControls(chart, document.querySelector<HTMLButtonElement>('#price-scale-auto')!);
+  const priceScale = installPriceScaleControls(chart);
   const drawings = mountDrawingEngine(container, chart, candles, priceScale.setDrawingMode);
   let volume: ISeriesApi<'Histogram'> | undefined;
   let currentData: MoexCandle[] = [];

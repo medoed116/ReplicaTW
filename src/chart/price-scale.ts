@@ -1,6 +1,6 @@
 import type { IChartApi } from 'lightweight-charts';
 
-export function installPriceScaleControls(chart: IChartApi, button: HTMLButtonElement) {
+export function installPriceScaleControls(chart: IChartApi) {
   const element = chart.chartElement();
   const scale = chart.priceScale('right');
   let drawing = false;
@@ -15,7 +15,6 @@ export function installPriceScaleControls(chart: IChartApi, button: HTMLButtonEl
 
   function sync(): void {
     const auto = scale.options().autoScale;
-    button.setAttribute('aria-pressed', String(auto));
     chart.applyOptions({ handleScroll: {
       horzTouchDrag: !drawing,
       pressedMouseMove: !drawing,
@@ -54,10 +53,7 @@ export function installPriceScaleControls(chart: IChartApi, button: HTMLButtonEl
     axisMouse = false;
     sync();
   });
-  button.addEventListener('click', () => {
-    scale.setAutoScale(!scale.options().autoScale);
-    sync();
-  });
+
 
   return {
     setDrawingMode(enabled: boolean): void {
@@ -65,7 +61,6 @@ export function installPriceScaleControls(chart: IChartApi, button: HTMLButtonEl
       sync();
     },
     showMarket(reset: boolean): void {
-      button.disabled = false;
       if (reset && !scale.options().autoScale) {
         scale.setAutoScale(true);
         sync();

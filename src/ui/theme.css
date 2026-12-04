@@ -67,10 +67,9 @@ input[type=checkbox], input[type=radio] { accent-color: #ccccd2; }
 }
 .wheel-list [aria-selected=true] { background: #444448; color: #fff; }
 .wheel-close { position: absolute; right: 8px; top: 2px; border: 0; background: transparent; color: #b8b8c0; font-size: 23px; }
-#about-dialog .moex-check-button, #price-scale-auto {
+#about-dialog .moex-check-button {
   background: #303033; color: #e7e7eb; border-color: #48484c;
 }
-#price-scale-auto[aria-pressed=true] { background: #444448; color: #fff; border-color: #77777f; }
 .indicator-note, .footprint-help { color: #aaaab3; }
 
 .wheel-picker, .wheel-picker * {
