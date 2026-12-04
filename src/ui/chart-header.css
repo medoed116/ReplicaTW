@@ -12,7 +12,7 @@
 
 .market-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
 }
@@ -80,19 +80,6 @@
 .market-quote .down,
 .candle-legend[data-direction="down"] dd {
   color: #ff9ba8;
-}
-
-.price-scale-auto {
-  min-width: 36px;
-  min-height: 30px;
-  color: var(--muted);
-  touch-action: manipulation;
-}
-
-.price-scale-auto[aria-pressed="true"] {
-  border-color: #285448;
-  background: #142d2c;
-  color: var(--accent);
 }
 
 .market-times,
