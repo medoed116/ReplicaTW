@@ -35,6 +35,13 @@ jobs:
         run: bun scripts/fetch-market.ts
         env:
           NODE_EXTRA_CA_CERTS: scripts/certificates/russian-trusted-root.crt
+      - name: Сохранить отчёт о данных
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-report
+          path: dist/data/data-report.json
+          if-no-files-found: ignore
       - name: Проверить группировку и сверить 10m и 60m с ISS
         run: bun scripts/verify-market-frames.ts
       - name: Сохранить список расхождений с ISS

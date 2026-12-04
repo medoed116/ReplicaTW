@@ -1,0 +1,63 @@
+import { expect, test } from 'bun:test';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { filterCandles } from '../scripts/candle-quality';
+import type { SkippedCandle } from '../scripts/candle-quality';
+import { preservePrevious } from '../scripts/market-fallback';
+
+const time = Date.parse('2026-12-04T13:00:00+03:00') / 1000;
+const valid = { time, open: 100, high: 105, low: 95, close: 101, volume: 20 };
+
+test('Некорректные свечи пропускаются с причиной, валидные сохраняются', () => {
+  const report: SkippedCandle[] = [];
+  const input = [valid, { ...valid, time: time + 60, high: 90 },
+    { ...valid, time: time + 120, open: 0 },
+    { ...valid, time: Date.parse('2026-12-04T03:00:00+03:00') / 1000 }];
+  expect(filterCandles(input, 'IRUS.P', '1m', report)).toEqual([valid]);
+  expect(report.map(item => item.reason)).toEqual([
+    'Нарушены границы OHLC', 'Некорректная или нулевая цена', 'Время вне доступного окна торгов МСК',
+  ]);
+  expect(report.every(item => item.ticker === 'IRUS.P' && item.interval === '1m')).toBe(true);
+});
+
+test('При ошибке источника можно сохранить прежний снимок всех интервалов', async () => {
+  const output = await mkdtemp(join(tmpdir(), 'replicatw-fallback-'));
+  const updatedAt = '2026-12-04T09:00:00.000Z';
+  const snapshot = { updatedAt, pages: 1, dataVersion: 1, lastMinute: time, candles: [valid] };
+  try {
+    const lastSuccess = await preservePrevious('IRUS.P', output, 2, async path => {
+      if (path.endsWith('footprint.json')) throw new Error('Лента недоступна');
+      return snapshot;
+    });
+    const saved = JSON.parse(await readFile(join(output, 'IRUS.P/30m/0.json'), 'utf8'));
+    const tail = JSON.parse(await readFile(join(output, 'IRUS.P/30m/tail.json'), 'utf8'));
+    expect(lastSuccess).toBe(updatedAt);
+    expect(saved.updatedAt).toBe(updatedAt);
+    expect(saved.dataVersion).toBe(2);
+    expect(saved.candles).toEqual([valid]);
+    expect(tail.candles).toEqual([valid]);
+  } finally {
+    await rm(output, { recursive: true, force: true });
+  }
+});
+
+test('При обрыве копирования ранее сохранённый снимок не повреждается', async () => {
+  const output = await mkdtemp(join(tmpdir(), 'replicatw-fallback-'));
+  const snapshot = { updatedAt: '2026-12-04T09:00:00.000Z', pages: 1, dataVersion: 2, candles: [valid] };
+  try {
+    await preservePrevious('IRUS.P', output, 2, async path => {
+      if (path.endsWith('footprint.json')) throw new Error('Нет ленты');
+      return snapshot;
+    });
+    await expect(preservePrevious('IRUS.P', output, 2, async path => {
+      if (path.includes('/15m/')) throw new Error('HTTP 503');
+      return { ...snapshot, updatedAt: '2026-12-04T10:00:00.000Z' };
+    })).rejects.toThrow('HTTP 503');
+    const saved = JSON.parse(await readFile(join(output, 'IRUS.P/30m/0.json'), 'utf8'));
+    expect(saved.updatedAt).toBe(snapshot.updatedAt);
+    expect(saved.candles).toEqual([valid]);
+  } finally {
+    await rm(output, { recursive: true, force: true });
+  }
+});

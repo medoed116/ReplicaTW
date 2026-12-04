@@ -91,7 +91,14 @@ function compareIss(ticker: string, frame: '10m' | '1h', minute: MoexCandle[], r
   console.log(`${ticker} ${frame === '1h' ? '60m' : frame} ↔ ISS: ${times.length} интервалов, расхождений ${csv.length - before}`);
 }
 
+const report = JSON.parse(await readFile('dist/data/data-report.json', 'utf8')) as {
+  incomplete: { ticker: string }[];
+};
 for (const instrument of instruments) {
+  if (report.incomplete.some(item => item.ticker === instrument.ticker)) {
+    console.warn(`${instrument.ticker}: неполный снимок, сверка полного набора интервалов недоступна`);
+    continue;
+  }
   const root = `dist/data/market/${instrument.ticker}`;
   const [minute, ten, hour] = await Promise.all(['1m', '10m', '1h'].map(frame => readHistory(`${root}/${frame}`)));
   const lastMinute = minute.candles.at(-1)!.time;

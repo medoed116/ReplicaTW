@@ -154,6 +154,7 @@ export async function getCandles(
   from: string,
   till: string,
   market: 'shares' | 'forts' | 'index' = 'shares',
+  onInvalid?: (time: unknown, reason: string) => void,
 ): Promise<MoexCandle[]> {
   const symbol = ticker.trim().toUpperCase();
   if (!symbol || symbol === '.' || symbol === '..') throw new Error('Укажите тикер MOEX.');
@@ -164,28 +165,39 @@ export async function getCandles(
 
   const candles = new Map<number, MoexCandle>();
   let start = 0;
+  const pagesSeen = new Set<string>();
 
   while (true) {
     url.searchParams.set('start', String(start));
     const table = await fetchTable(url, 'candles');
     if (table.data.length === 0) break;
+    const signature = JSON.stringify(table.data);
+    if (pagesSeen.has(signature)) throw new Error('MOEX ISS повторила страницу свечей.');
+    pagesSeen.add(signature);
 
     const [begin, open, high, low, close, volume] = ['begin', 'open', 'high', 'low', 'close', 'volume']
       .map((column) => columnIndex(table, column));
     const previousCount = candles.size;
+    let invalid = 0;
     for (const row of table.data) {
-      const time = moscowTimeToUnixSeconds(readText(row[begin], 'begin'));
-      candles.set(time, {
-        time,
-        open: readNumber(row[open], 'open'),
-        high: readNumber(row[high], 'high'),
-        low: readNumber(row[low], 'low'),
-        close: readNumber(row[close], 'close'),
-        volume: market === 'index' && row[volume] == null ? 0 : readNumber(row[volume], 'volume'),
-      });
+      try {
+        const time = moscowTimeToUnixSeconds(readText(row[begin], 'begin'));
+        candles.set(time, {
+          time,
+          open: readNumber(row[open], 'open'),
+          high: readNumber(row[high], 'high'),
+          low: readNumber(row[low], 'low'),
+          close: readNumber(row[close], 'close'),
+          volume: market === 'index' && row[volume] == null ? 0 : readNumber(row[volume], 'volume'),
+        });
+      } catch (error) {
+        if (!onInvalid) throw error;
+        invalid++;
+        onInvalid(row[begin], error instanceof Error ? error.message : String(error));
+      }
     }
 
-    if (candles.size === previousCount) throw new Error('MOEX ISS повторила страницу свечей.');
+    if (candles.size === previousCount && invalid < table.data.length) throw new Error('MOEX ISS повторила страницу свечей.');
     start += table.data.length;
   }
 
