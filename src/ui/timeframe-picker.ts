@@ -1,3 +1,4 @@
+import { installWheelPicker } from './wheel-picker';
 import { timeframes } from '../data/instruments';
 import type { Timeframe } from '../data/instruments';
 
@@ -26,6 +27,8 @@ export function installTimeframePicker(frame: Timeframe, choose: (value: Timefra
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.frame === value));
   }
 
+  installWheelPicker(opener, () => buttons.map(b => ({ value: b.dataset.frame!, label: b.textContent! })),
+    () => current.textContent!, value => choose(value as Timeframe));
   opener.addEventListener('click', () => {
     dialog.showModal();
     group.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();

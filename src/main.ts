@@ -65,3 +65,5 @@ buildTime.textContent = new Intl.DateTimeFormat('ru-RU', {
 void import('./chart/candlesticks').then(({ mountChart }) => {
   installMarketScreen(mountChart(document.querySelector<HTMLElement>('#chart')!));
 });
+
+import './ui/theme.css';

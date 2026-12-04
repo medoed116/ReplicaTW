@@ -1,3 +1,4 @@
+import { swipeToDelete } from './journal-delete';
 import type { Instrument } from '../data/instruments';
 import { drawingTools } from './model';
 import type { Drawing } from './model';
@@ -5,7 +6,7 @@ import { isLevel } from './alert-rules';
 import { createPriceLabelFormatter } from './price-labels';
 
 export type AlertRow = { ticker: Instrument['ticker']; line: Drawing };
-export type JournalEntry = { ticker: Instrument['ticker']; title: string; time: number; price: number; activation: string };
+export type JournalEntry = { ticker: Instrument['ticker']; title: string; time: number; price: number; activation: string; deleted?: boolean };
 const prefix = 'replicatw.alert-event.';
 const memory = new Map<string, JournalEntry>();
 const stamp = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: 'short', year: '2-digit',
@@ -33,7 +34,7 @@ function journal(): JournalEntry[] {
       if (entry && typeof entry.title === 'string' && Number.isFinite(entry.time)) memory.set(entry.activation, entry);
     }
   } catch { /* Используем уже прочитанные записи. */ }
-  return [...memory.values()].sort((a, b) => b.time - a.time);
+  return [...memory.values()].filter(entry => !entry.deleted).sort((a, b) => b.time - a.time);
 }
 
 export function alertList(rows: () => AlertRow[], status: (line: Drawing) => string, edit: (row: AlertRow) => void, remove: (row: AlertRow) => void) {
@@ -72,12 +73,16 @@ export function alertList(rows: () => AlertRow[], status: (line: Drawing) => str
       meta.append(badge, ticker + ' · ', label, detail ? ' · ' + detail : '');
       row.append(name, meta);
       container.append(row);
-      return true;
+      return row;
     }
     if (log) {
       for (const entry of journal()) {
         const price = createPriceLabelFormatter(entry.ticker)(entry.price);
-        append(entry.title, entry.ticker, 'Сработало', price + ' · ' + stamp.format(entry.time * 1000) + ' МСК', 'triggered');
+        const row = append(entry.title, entry.ticker, 'Сработало', price + ' · ' + stamp.format(entry.time * 1000) + ' МСК', 'triggered');
+        if (row) {
+          swipeToDelete(row, () => { recordEvent({ ...entry, deleted: true }); render(); });
+          row.parentElement!.toggleAttribute('data-reveal', managing);
+        }
       }
     } else {
       for (const row of rows().sort((a, b) => b.line.alert!.since - a.line.alert!.since)) {
@@ -101,7 +106,7 @@ export function alertList(rows: () => AlertRow[], status: (line: Drawing) => str
   for (const [i, tab] of tabs.entries()) tab.onclick = () => {
     log = i === 1;
     for (const other of tabs) other.setAttribute('aria-pressed', String(other === tab));
-    filter.hidden = manage.disabled = log;
+    filter.hidden = log;
     render();
   };
   filter.onchange = input.oninput = render;
