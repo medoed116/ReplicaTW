@@ -1,3 +1,4 @@
+import { installWheelPicker } from './wheel-picker';
 import { instruments } from '../data/instruments';
 import type { Instrument } from '../data/instruments';
 import type { Preferences } from '../data/market-storage';
@@ -64,6 +65,8 @@ export function installTickerSearch(preferences: Preferences, select: (instrumen
     results.replaceChildren(...rows);
   }
 
+  installWheelPicker(opener, () => instruments.map(i => ({ value: i.ticker, label: i.ticker })),
+    () => preferences.ticker, value => select(instruments.find(i => i.ticker === value)!));
   opener.addEventListener('click', () => {
     input.value = '';
     favoritesOnly = true;

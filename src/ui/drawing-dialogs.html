@@ -78,6 +78,7 @@
     </dialog>
     <dialog class="drawing-style" id="drawing-picker" aria-labelledby="drawing-picker-title">
       <header class="debug-heading">
+        <button id="drawing-edit-mode" class="sheet-edit" type="button" aria-label="Редактировать разметку" title="Редактировать разметку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4l4 4L8 20H4z M13 7l4 4"/></svg></button>
         <h2 id="drawing-picker-title">Инструменты рисования</h2>
         <form method="dialog">
           <button class="debug-close" type="submit" aria-label="Закрыть выбор инструмента">×</button>
@@ -93,7 +94,7 @@
         <label><input type="radio" name="magnet" value="weak"> Слабый</label>
         <label><input type="radio" name="magnet" value="strong"> Сильный</label>
       </fieldset>
-      <button class="drawing-dialog-button drawing-edit-mode" id="drawing-edit-mode" type="button">Редактировать разметку</button>
+
       <details id="drawing-visibility"><summary>Видимость объектов</summary></details>
       </section>
     </dialog>

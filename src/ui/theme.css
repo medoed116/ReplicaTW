@@ -1,0 +1,74 @@
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --surface: #232325;
+  --border: #414145;
+  --muted: #aaaab3;
+  --accent: #e8e8ed;
+}
+button, input, select, textarea { font-family: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+button:focus-visible { outline-color: #a0a0a8; }
+:is(.chart-toolbar, .board-footer, .drawing-hud) button {
+  background: #29292c; color: #d9d9df; border-color: #454549; font-weight: 500;
+}
+:is(.chart-toolbar, .drawing-hud) :is([data-active], [aria-pressed=true]),
+.toolbar-market, .toolbar-market button { background: #3a3a3e; color: #fff; border-color: #55555b; }
+:is(#indicators, #about-dialog, #chart-types, #debug-panel) {
+  background: #232325; color: #e7e7eb; border: 1px solid #414145;
+  border-radius: 24px; padding: 0 10px 12px;
+}
+:is(#indicators, #about-dialog, #chart-types, #debug-panel) .debug-heading {
+  position: relative; justify-content: center; padding: 14px 45px; border: 0; min-height: 54px;
+}
+:is(#indicators, #about-dialog, #chart-types, #debug-panel) h2 { font-size: 17px; font-weight: 600; }
+:is(#indicators, #about-dialog, #chart-types, #debug-panel) .debug-close {
+  position: absolute; right: 2px; top: 7px; min-width: 38px; min-height: 38px;
+  border-radius: 50%; background: #202022; color: #e7e7eb;
+}
+:is(dialog, #drawing-hud) :is(input, select, textarea, .drawing-dialog-button) {
+  background-color: #303033; border-color: #48484c; color: #e7e7eb;
+}
+:is(dialog, #drawing-hud) :is([aria-pressed=true], .drawing-dialog-button[aria-pressed=true]),
+#drawing-magnet label:has(:checked), #drawing-note-save {
+  background: #444448; border-color: #77777f; color: #fff;
+}
+.indicator-list label { color: #d8d8de; border-color: #444448; }
+input[type=checkbox], input[type=radio] { accent-color: #ccccd2; }
+#chart-types .timeframes button { background: #343437; color: #dddde0; border-radius: 12px; font-weight: 400; }
+#chart-types .timeframes [aria-pressed=true] { background: #f2f2f3; color: #202022; }
+.sheet-edit {
+  position: absolute; top: 4px; left: 2px; display: grid; place-items: center;
+  width: 38px; height: 38px; border: 1px solid #48484c; border-radius: 50%; background: #202022; color: #ddd;
+}
+.sheet-edit svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+#alerts-dialog .debug-close { left: auto; right: 2px; }
+#alerts-dialog .alert-head-actions { right: auto; left: 2px; }
+#alerts-dialog .debug-heading { padding-inline: 74px 40px; }
+#alerts-dialog .debug-heading h2 { font-size: 16px; }
+.journal-swipe { position: relative; overflow: hidden; border-bottom: 1px solid #464649; }
+.journal-swipe .alert-row { position: relative; background: #232325; border-bottom: 0; touch-action: pan-y; transition: transform 120ms; }
+.journal-delete { position: absolute; right: 0; top: 0; bottom: 0; width: 90px; border: 0; background: #b63747; color: #fff; cursor: pointer; }
+.journal-swipe[data-reveal] .alert-row { transform: translateX(-90px); }
+#ticker-button, #timeframe-button { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.wheel-picker {
+  width: min(280px, 86vw); height: 302px; padding: 24px 8px; overflow: hidden;
+  background: #242426; color: #dddde2; border: 1px solid #48484d; border-radius: 26px; box-shadow: 0 8px 32px #0008;
+}
+.wheel-picker::backdrop { background: #0003; }
+.wheel-list {
+  height: 252px; padding-block: 105px; overflow-y: auto; overscroll-behavior: contain;
+  scroll-snap-type: y mandatory; scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
+}
+.wheel-list button {
+  display: block; width: 100%; height: 42px; min-height: 42px; padding: 0 12px;
+  border: 0; border-radius: 18px; background: transparent; color: inherit; font-size: 19px;
+  scroll-snap-align: center; font-weight: 400;
+}
+.wheel-list [aria-selected=true] { background: #444448; color: #fff; }
+.wheel-close { position: absolute; right: 8px; top: 2px; border: 0; background: transparent; color: #b8b8c0; font-size: 23px; }
+#about-dialog .moex-check-button, #price-scale-auto {
+  background: #303033; color: #e7e7eb; border-color: #48484c;
+}
+#price-scale-auto[aria-pressed=true] { background: #444448; color: #fff; border-color: #77777f; }
+.indicator-note, .footprint-help { color: #aaaab3; }
