@@ -15,6 +15,7 @@ export const instruments = [
   { ticker: 'USDRUB.P', name: 'Доллар США / рубль', source: 'MOEX · USDRUBF', contract: 'USDRUBF' },
   { ticker: 'GD1', name: 'Золото', source: 'MOEX · фьючерсы GOLD', contract: 'GD', series: 'GOLD' },
   { ticker: 'NG1', name: 'Природный газ', source: 'MOEX · фьючерсы NG', contract: 'NG', series: 'NG' },
+  { ticker: 'IRUS', name: 'Индекс Мосбиржи', source: 'MOEX · IMOEX', contract: 'IMOEX' },
   { ticker: 'SBER', name: 'Сбербанк', source: 'MOEX · акции', contract: 'SBER' },
 ] as const;
 

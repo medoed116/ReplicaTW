@@ -1,6 +1,7 @@
 import type { Instrument } from '../data/instruments';
 
 const priceSteps: Record<Instrument['ticker'], { step: number; decimals: number }> = {
+  IRUS: { step: 0.01, decimals: 2 },
   'IRUS.P': { step: 0.5, decimals: 1 },
   'USDRUB.P': { step: 0.01, decimals: 2 },
   GD1: { step: 0.1, decimals: 1 },
