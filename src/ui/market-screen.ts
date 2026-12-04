@@ -18,6 +18,7 @@ import { installTimeframePicker } from './timeframe-picker';
 const clock = new Intl.DateTimeFormat('ru-RU', {
   timeZone: moscowTimeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 });
+const minuteClock = new Intl.DateTimeFormat('ru-RU', { timeZone: moscowTimeZone, hour: '2-digit', minute: '2-digit' });
 const refreshError = 'Не удалось обновить свечи.';
 const demoHistory = demoCandles.map(candle => ({ ...candle, volume: 0 }));
 
@@ -43,6 +44,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   const refreshButton = $<HTMLButtonElement>('market-refresh');
   const refreshStamp = $('market-refresh-status');
   const delayBadge = $('market-delay');
+  const staleBadge = $('market-stale');
   const closedBadge = $('market-closed');
   const poll = createMarketPoller(error => setStatus(`${refreshError} ${describeError(error)}`));
   let requested: Selection | undefined;
@@ -83,13 +85,18 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     chart.alertSnapshot(selection.instrument.ticker, lastMinute);
     setTime(minuteTime, lastMinute);
     setTime(checkTime, selection.checkedAt);
-    delayBadge.hidden = false;
-    delayBadge.title = 'Задержка источника MOEX. История публикуется отдельными снимками.';
     updateSession(selection, history);
   }
 
   function updateSession(selection: Selection, history: CachedHistory): void {
     const closure = moexClosure(history.updatedAt, history.closed);
+    const lastMinute = history.lastMinute ?? (selection.frame === '1m' ? history.candles.at(-1)?.time : undefined);
+    const age = lastMinute === undefined ? undefined : Math.max(0, Math.floor((Date.now() / 1000 - lastMinute) / 60));
+    delayBadge.hidden = false;
+    delayBadge.textContent = lastMinute === undefined ? 'Последняя минута неизвестна'
+      : `Последняя минута ${minuteClock.format(lastMinute * 1000)} · ${age} мин назад`;
+    delayBadge.title = 'Возраст начала последней опубликованной минутной свечи';
+    staleBadge.hidden = Boolean(closure) || lastMinute === undefined || Date.now() - lastMinute * 1000 <= 20 * 60_000;
     closedBadge.hidden = !closure;
     closedBadge.title = closure === 'hours' ? 'По московскому расписанию торгов' : 'Статус торгов на момент снимка';
     chart.setCountdown(history.candles.at(-1)!, selection.frame, history);
@@ -281,5 +288,8 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     legend.showCandle(shown, Boolean(candle));
     setTime(candleTime, shown?.time);
   });
+  window.setInterval(() => {
+    if (displayed?.history) updateSession(displayed, displayed.history);
+  }, 30_000);
   void select(findInstrument(preferences.ticker)!, preferences.timeframe);
 }
