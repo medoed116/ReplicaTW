@@ -40,7 +40,8 @@ export function mountDrawingEngine(
   let editingOnly = false;
   let magnet = readMagnetMode();
   const alerts = installDrawingAlerts(render);
-  const minuteFromNow = () => Math.ceil(Date.now() / 60_000) * 60;
+  const alertStart = () => ({ since: Math.ceil(Date.now() / 60_000) * 60,
+    afterMinute: alerts.latestMinute(workspace?.ticker) ?? null, frame: currentFrame });
   const alertEditor = installAlertEditor({
     place() {
       input.cancel();
@@ -61,12 +62,13 @@ export function mountDrawingEngine(
       const alreadyActive = alerts.status(line) === 'Включено';
       if (enabled === alreadyActive && points === line.points) return;
       const alert = enabled && !alreadyActive
-        ? { enabled, activation: crypto.randomUUID(), since: minuteFromNow(), frame: currentFrame }
-        : { ...line.alert!, enabled, since: points !== line.points ? minuteFromNow() : line.alert!.since };
+        ? { enabled, activation: crypto.randomUUID(), ...alertStart() }
+        : { ...line.alert!, enabled, ...(points === line.points ? {} : { ...alertStart(), activation: crypto.randomUUID() }) };
       replace({ ...line, points, alert });
     },
     status: alerts.status,
     sound: alerts.unlockSound,
+    feed: alerts.feed,
   });
   const drawing = createDrawingPrimitive(projection, () => {
     const lines = workspace?.document.lines ?? [];
@@ -190,7 +192,8 @@ export function mountDrawingEngine(
       const original = workspace?.document.lines.find(value => value.id === line.id);
       if (!original) add(line);
       else if (original !== line) replace(line.alert && original.points !== line.points
-        ? { ...line, alert: { ...line.alert, since: minuteFromNow(), frame: currentFrame } } : line);
+        ? { ...line, alert: { ...line.alert, ...alertStart(),
+          activation: alerts.status(original) === 'Включено' ? crypto.randomUUID() : line.alert.activation } } : line);
     },
   });
   function render(): void {
@@ -271,10 +274,9 @@ export function mountDrawingEngine(
     });
     return state;
   }
-  for (const instrument of instruments) load(instrument.ticker);
-  render();
+  for (const instrument of instruments) load(instrument.ticker);  render();
   return {
-    volumeGuide,
+    volumeGuide, alertSnapshot: alerts.snapshot, checkAlerts: alerts.checkNow,
     setMarket(data: Bars, frame?: Timeframe, ticker?: Ticker): void {
       projection.setData(data, frame);
       if (ticker !== workspace?.ticker) {

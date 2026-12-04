@@ -79,7 +79,9 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     legend.showQuote(last, history.candles.at(-2), selection.frame);
     legend.showCandle(selected ?? last, Boolean(selected));
     setTime(candleTime, (selected ?? last).time);
-    setTime(minuteTime, history.lastMinute ?? (selection.frame === '1m' ? last.time : undefined));
+    const lastMinute = history.lastMinute ?? (selection.frame === '1m' ? last.time : undefined);
+    chart.alertSnapshot(selection.instrument.ticker, lastMinute);
+    setTime(minuteTime, lastMinute);
     setTime(checkTime, selection.checkedAt);
     delayBadge.hidden = false;
     delayBadge.title = 'Задержка источника MOEX. История публикуется отдельными снимками.';
@@ -166,6 +168,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       }
     } finally {
       window.clearTimeout(timeout);
+      chart.checkAlerts();
       setLoading(selection, false);
     }
   });

@@ -82,6 +82,8 @@ export function mountChart(container: HTMLElement) {
 
   return {
     setCountdown,
+    alertSnapshot: drawings.alertSnapshot,
+    checkAlerts: drawings.checkAlerts,
     setTapeMarket: types.setMarket,
     show(data: MoexCandle[], timeframe: Timeframe, prepend: number | null, ticker?: Instrument['ticker']): void {
       const scale = chart.timeScale();

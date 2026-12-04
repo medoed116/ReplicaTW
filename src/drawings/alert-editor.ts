@@ -11,6 +11,7 @@ interface Actions {
   change(enabled: boolean, price?: number): void;
   status(line: Drawing): string;
   sound(): void;
+  feed(ticker?: Ticker): string;
 }
 
 export function installAlertEditor(actions: Actions) {
@@ -70,6 +71,7 @@ export function installAlertEditor(actions: Actions) {
   };
 
   function list(): void {
+    get('alert-feed-status').textContent = actions.feed(ticker);
     const container = get('alert-list');
     container.replaceChildren();
     const format = createPriceLabelFormatter(ticker);

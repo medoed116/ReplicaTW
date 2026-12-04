@@ -6,6 +6,7 @@ export interface DrawingAlert {
   enabled: boolean;
   activation: string;
   since: number;
+  afterMinute?: number | null;
   frame?: Timeframe;
 }
 
@@ -15,6 +16,13 @@ export interface AlertEvent {
 }
 
 const minute = 60;
+export function alertCursor(alert: DrawingAlert, latest: number, saved?: number): number {
+  if (saved !== undefined) return saved;
+  if (alert.afterMinute !== undefined) return alert.afterMinute ?? latest;
+  // Старые оповещения хранят время устройства и могут опережать биржевой снимок.
+  return Math.min(alert.since - minute, latest);
+}
+
 type TimeScale = (time: number) => number;
 
 export function supportsAlert(line: Drawing): boolean {
