@@ -9,7 +9,7 @@ export function installTickerSearch(preferences: Preferences, select: (instrumen
   const input = document.querySelector<HTMLInputElement>('#ticker-query')!;
   const filter = document.querySelector<HTMLButtonElement>('#favorite-filter')!;
   const results = document.querySelector<HTMLUListElement>('#ticker-results')!;
-  let favoritesOnly = true;
+  let favoritesOnly = false;
 
   function render(): void {
     const query = input.value.trim().toLocaleLowerCase('ru-RU');
@@ -69,7 +69,7 @@ export function installTickerSearch(preferences: Preferences, select: (instrumen
     () => preferences.ticker, value => select(instruments.find(i => i.ticker === value)!));
   opener.addEventListener('click', () => {
     input.value = '';
-    favoritesOnly = true;
+    favoritesOnly = false;
     render();
     dialog.showModal();
   });

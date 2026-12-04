@@ -3,6 +3,8 @@ export interface WheelItem { value: string; label: string }
 export function installWheelPicker(opener: HTMLElement, items: () => WheelItem[], current: () => string, choose: (value: string) => void) {
   const dialog = document.createElement('dialog');
   dialog.className = 'wheel-picker';
+  dialog.addEventListener('selectstart', event => event.preventDefault());
+  dialog.addEventListener('contextmenu', event => event.preventDefault());
   dialog.setAttribute('aria-label', opener.getAttribute('aria-label') || 'Выбор');
   const list = document.createElement('div');
   list.className = 'wheel-list';
