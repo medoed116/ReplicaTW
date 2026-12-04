@@ -1,9 +1,10 @@
+import { alertTitle, hasEvent, recordEvent } from './alert-list';
 import { findInstrument } from '../data/instruments';
 import { loadMarketPage } from '../data/market';
 import { createMarketPoller } from '../data/market-polling';
 import { createPriceLabelFormatter } from './price-labels';
 import { alertFrame, extendAlertHistory, loadAlertScale } from './alert-history';
-import { alertCursor, checkAlert, supportsAlert } from './alert-rules';
+import { alertBounds, alertCursor, checkAlert, supportsAlert } from './alert-rules';
 import { installAlertSound } from './alert-sound';
 import type { AlertEvent } from './alert-rules';
 import type { Drawing } from './model';
@@ -36,6 +37,7 @@ function save(key: string, value: object): void {
 export function installDrawingAlerts(onUpdate: () => void) {
   const documents = new Map<Ticker, readonly Drawing[]>();
   const latest = new Map<Ticker, number>();
+  const migrated = new Set<string>();
   const checked = new Map<Ticker, number>();
   const failures = new Set<Ticker>();
   const seen = read<Cursor>(cursorKey);
@@ -60,6 +62,7 @@ export function installDrawingAlerts(onUpdate: () => void) {
     Object.assign(fired, read<Fire>(storageKey));
     if (!isActive(line)) return;
     fired[line.id] = { ...result, activation: line.alert!.activation };
+    recordEvent({ ticker, title: alertTitle({ ticker, line }), ...fired[line.id] });
     save(storageKey, fired);
     const price = createPriceLabelFormatter(ticker)(result.price);
     const entry = document.createElement('span');
@@ -89,9 +92,8 @@ export function installDrawingAlerts(onUpdate: () => void) {
       return { line, after, frame: alertFrame(line) };
     }).filter(({ line, after }) => {
       if (after >= last) return false;
-      if (line.type !== 'trend-line') return true;
-      const times = line.points.map(point => point.time);
-      return Math.max(...times) >= after + 60 && Math.min(...times) < last + 60;
+      const [start, end] = alertBounds(line);
+      return end >= after + 60 && start < last + 60;
     });
 
     if (!candidates.length) return;
@@ -170,10 +172,18 @@ export function installDrawingAlerts(onUpdate: () => void) {
   });
 
   return {
+    rows: () => [...documents].flatMap(([ticker, lines]) => lines.map(line => ({ ticker, line }))),
     snapshot,
     checkNow: poll.checkNow,
     latestMinute: (ticker?: Ticker) => ticker && latest.get(ticker),
     update(ticker: Ticker, lines: readonly Drawing[]): void {
+      for (const line of lines) {
+        const event = fired[line.id];
+        if (event && line.alert && !migrated.has(event.activation)) {
+          migrated.add(event.activation);
+          if (!hasEvent(event.activation)) recordEvent({ ticker, title: alertTitle({ ticker, line }), ...event });
+        }
+      }
       documents.set(ticker, lines.filter(line => line.alert && supportsAlert(line)));
       watch();
       poll.checkNow();

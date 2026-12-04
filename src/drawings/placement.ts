@@ -9,6 +9,15 @@ export const steps: Record<DrawingTool, string[]> = {
   'vertical-line': ['Коснитесь нужного момента'],
   ray: ['Коснитесь начала луча', 'Укажите направление луча'],
   rectangle: ['Коснитесь первого угла', 'Коснитесь противоположного угла'],
+  'horizontal-ray': ['Укажите начало луча'],
+  'extended-line': ['Укажите первую точку', 'Укажите вторую точку'],
+  'trend-angle': ['Укажите вершину угла', 'Укажите направление'],
+  'rotated-rectangle': ['Укажите первый угол', 'Конец стороны', 'Укажите ширину'],
+  ellipse: ['Укажите начало оси', 'Укажите конец оси', 'Укажите ширину эллипса'],
+  path: ['Касайтесь точек траектории, затем нажмите «Завершить»'],
+  text: ['Укажите место текста'],
+  'price-note': ['Коснитесь нужной цены'],
+  comment: ['Укажите место комментария'],
   'text-note': ['Коснитесь места для заметки'],
   brush: ['Проведите пальцем по графику'],
   'fib-retracement': ['Укажите начало движения', 'Укажите конец движения'],
@@ -29,6 +38,13 @@ export const steps: Record<DrawingTool, string[]> = {
 export function validAnchors(tool: DrawingTool, points: readonly DrawingPoint[], transform?: Transform): boolean {
   const [a, b, c] = points;
   if (!b) return true;
+  if (tool === 'path') {
+    return points.every((p, i) => !i || p.time !== points[i - 1].time || p.price !== points[i - 1].price);
+  }
+  if ((tool === 'ellipse' || tool === 'rotated-rectangle') && c && transform) {
+    const p = transform.point(a), q = transform.point(b), r = transform.point(c);
+    return !!p && !!q && !!r && Math.abs((q.x-p.x)*(r.y-p.y) - (q.y-p.y)*(r.x-p.x)) > 0.01;
+  }
   if (isWave(tool)) return points.every((point, i) => !i || point.time > points[i - 1].time);
   if (tool === 'range-volume') return a.time !== b.time;
   if (tool === 'pitchfork') {

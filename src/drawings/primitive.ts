@@ -3,7 +3,7 @@ import type { createProjection, Pixel } from './geometry';
 import { isWave } from './elliott';
 import type { Drawing, DrawingPoint } from './model';
 import { paintOverlay } from './measurements';
-import { noteFont, noteLineHeight, notePadding, projectShape, shapeHandles } from './shapes';
+import { notePadding, projectShape, shapeHandles } from './shapes';
 
 function handle(context: CanvasRenderingContext2D, point: Pixel, color: string): void {
   context.beginPath();
@@ -46,14 +46,23 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
               isWave(line.type) || line.type === 'fib-retracement' || line.type === 'fib-extension');
           } else if (note) {
             const { x, y } = note.origin;
-            context.fillStyle = '#151e2b';
-            context.fillRect(x, y, note.width, note.height);
-            context.strokeRect(x, y, note.width, note.height);
-            context.fillStyle = '#edf2fa';
-            context.font = noteFont;
+            if (line.type !== 'text') {
+              const anchor = projected.anchors[0];
+              context.beginPath();
+              context.moveTo(anchor.x, anchor.y);
+              context.lineTo(x + notePadding, y + note.height / 2);
+              context.stroke();
+              context.beginPath();
+              context.roundRect(x, y, note.width, note.height, line.type === 'comment' ? 12 : 3);
+              context.fillStyle = '#242427';
+              context.fill();
+              context.stroke();
+            }
+            context.fillStyle = line.type === 'text' ? color : '#edf2fa';
+            context.font = note.font;
             context.textBaseline = 'top';
             note.rows.forEach((row, index) => {
-              context.fillText(row, x + notePadding, y + notePadding + index * noteLineHeight);
+              context.fillText(row, x + notePadding, y + notePadding + index * note.lineHeight);
             });
           } else if (path.length > 1) {
             context.beginPath();
@@ -80,16 +89,22 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
             context.stroke();
           }
           if (line.label && projected.anchors[0]) {
-            const anchor = projected.anchors[0];
-            if (anchor.x >= 0 && anchor.x <= transform.size.width && anchor.y >= 0 && anchor.y <= transform.size.height) {
+            const first = projected.anchors[0], last = projected.anchors.at(-1)!;
+            const fraction = line.appearance?.textAlign === 'end' ? 1 : line.appearance?.textAlign === 'center' ? 0.5 : 0;
+            const x = first.x + fraction * (last.x - first.x), y = first.y + fraction * (last.y - first.y);
+            if (x >= 0 && x <= transform.size.width && y >= 0 && y <= transform.size.height) {
+              context.save();
               context.fillStyle = color;
-              context.font = '12px system-ui, sans-serif';
+              const font = line.appearance?.fontSize ?? 12;
+              context.font = font + 'px system-ui, sans-serif';
+              context.textAlign = fraction === 1 ? 'right' : fraction ? 'center' : 'left';
               context.textBaseline = 'bottom';
-              context.fillText(line.label, Math.max(0, anchor.x + 5), Math.max(12, anchor.y - 4), Math.max(1, transform.size.width - anchor.x - 5));
+              context.fillText(line.label, x, Math.max(font, y - 4));
+              context.restore();
             }
           }
           if (line.alert && alertStatus) {
-            const anchor = [...path].reverse().find(point => point.y >= 10 && point.y < transform.size.height && point.x >= 0);
+            const anchor = [...(path.length ? path : projected.anchors)].reverse().find(point => point.y >= 10 && point.y < transform.size.height && point.x >= 0);
             if (anchor) {
               const active = alertStatus(line) === 'Включено';
               context.font = '11px system-ui, sans-serif';
@@ -125,6 +140,17 @@ export function createDrawingPrimitive(projection: ReturnType<typeof createProje
     attached(parameters) { requestUpdate = parameters.requestUpdate; },
     detached() { requestUpdate = undefined; },
     paneViews: () => views,
+    priceAxisViews() {
+      const transform = projection.transform();
+      if (!transform) return [];
+      return scene().lines.filter(line => line.appearance?.prices).flatMap(line =>
+        [...new Set(line.points.map(point => point.price))].flatMap(price => {
+          const y = transform.priceY(price);
+          if (y === null || y < 0 || y >= transform.size.height) return [];
+          return [{ coordinate: () => y, text: () => transform.formatPriceLabel(price),
+            textColor: () => '#101014', backColor: () => line.style.color }];
+        }));
+    },
   };
 
   return { primitive, redraw: () => requestUpdate?.() };

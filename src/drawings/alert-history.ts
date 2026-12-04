@@ -6,7 +6,7 @@ import type { Drawing } from './model';
 
 export function alertFrame(line: Drawing): Timeframe | undefined {
   const [a, b] = line.points;
-  if (line.type === 'trend-line' && b && a.time !== b.time && a.price !== b.price) return line.alert?.frame;
+  if (b && a.time !== b.time && a.price !== b.price) return line.alert?.frame;
 }
 
 export async function extendAlertHistory(
@@ -24,7 +24,7 @@ export async function extendAlertHistory(
 export async function loadAlertScale(
   instrument: Instrument, frame: Timeframe, lines: readonly Drawing[], signal: AbortSignal,
 ) {
-  const oldest = Math.min(...lines.map(line => Math.min(line.points[0].time, line.points[1].time)));
+  const oldest = Math.min(...lines.map(line => Math.min(...line.points.map(point => point.time))));
   const first = await loadMarketPage(instrument, frame, 0, signal, 'no-store');
   const bars = await extendAlertHistory(instrument, frame, first, oldest, signal);
   return (time: number) => timeToLogical(bars, frame, time);

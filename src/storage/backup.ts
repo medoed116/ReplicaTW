@@ -1,7 +1,9 @@
 import { timeframes } from '../data/instruments';
 import type { Timeframe } from '../data/instruments';
-import { drawingTools } from '../drawings/model';
+import { drawingTools, isAnnotation } from '../drawings/model';
 import type { DrawingDocument, DrawingTool } from '../drawings/model';
+import { validAppearance } from '../drawings/appearance';
+import { supportsAlert } from '../drawings/alert-rules';
 import { steps } from '../drawings/placement';
 import { exportDrawings, replaceDrawings } from './drawings';
 
@@ -13,15 +15,18 @@ function validDrawing(value: unknown): boolean {
     || !Array.isArray(value.points) || !value.points.length || !object(value.style) || typeof value.locked !== 'boolean') return false;
   const style = value.style;
   return typeof style.color === 'string' && Number.isFinite(style.width) && ['solid', 'dashed', 'dotted'].includes(String(style.dash))
-    && (value.type === 'brush' || value.points.length === steps[value.type as DrawingTool].length)
-    && (value.alert === undefined || ((value.type === 'horizontal-line' || value.type === 'trend-line') && object(value.alert)
+    && (value.type === 'brush' || (value.type === 'path' ? value.points.length >= 2 : value.points.length === steps[value.type as DrawingTool].length))
+    && (value.alert === undefined || (supportsAlert({ type: value.type as DrawingTool }) && object(value.alert)
       && typeof value.alert.enabled === 'boolean' && typeof value.alert.activation === 'string' && Number.isSafeInteger(value.alert.since)
       && (value.alert.afterMinute == null || Number.isSafeInteger(value.alert.afterMinute))
       && (value.alert.frame === undefined || timeframes.includes(value.alert.frame as Timeframe))))
     && (value.label === undefined || (typeof value.label === 'string' && value.label.length <= 160))
     && (value.levels === undefined || (Array.isArray(value.levels) && value.levels.length > 0 && value.levels.length <= 100
       && value.levels.every(level => typeof level === 'number' && Number.isFinite(level) && Math.abs(level) <= 1000)))
-    && (value.type !== 'text-note' || typeof value.text === 'string')
+    && validAppearance(value.appearance)
+    && [value.extendStart, value.extendEnd].every(flag => flag === undefined || typeof flag === 'boolean')
+    && (value.degree === undefined || (typeof value.degree === 'number' && Number.isInteger(value.degree) && value.degree >= 0 && value.degree <= 14))
+    && (!isAnnotation(value.type as DrawingTool) || typeof value.text === 'string')
     && value.points.every(point => object(point) && Number.isFinite(point.time) && Number.isFinite(point.price));
 }
 function validDocument(value: unknown): value is DrawingDocument {

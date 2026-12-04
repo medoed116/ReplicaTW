@@ -59,7 +59,14 @@
           <div id="chart" role="region" aria-label="Свечной график"></div>
         </div>
         <div class="drawing-hud" id="drawing-hud" role="group" aria-label="Инструменты рисования" hidden>
+          <div id="drawing-quick" hidden aria-label="Быстрый стиль">
+            <button type="button" title="Шаблоны стиля" aria-label="Шаблоны стиля">⊞</button>
+            <label title="Цвет линии">✎<input type="color" aria-label="Быстрый выбор цвета"></label>
+            <select aria-label="Толщина штриха"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option><option value="5">5 px</option></select>
+          </div>
           <p id="drawing-hint" role="status"></p>
+          <button type="button" id="place-coordinates" hidden>Установить по координатам</button>
+          <button type="button" id="finish-path" hidden>Завершить траекторию</button>
           <div class="drawing-hud-bar">
             <div class="drawing-hud-scroll">
               <div class="drawing-hud-tools">
@@ -120,97 +127,7 @@
         </div>
       </main>
     </div>
-    <dialog class="drawing-style" id="alerts-dialog" aria-labelledby="alerts-title">
-      <header class="debug-heading"><h2 id="alerts-title">Оповещения</h2>
-        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
-      </header>
-      <div class="alert-fields">
-        <button class="drawing-dialog-button" id="alert-place" type="button">Поставить на графике</button>
-        <p>Для трендовой линии выберите её в режиме рисования и нажмите «Оповещение».</p>
-        <p>Сигнал срабатывает один раз. Проверка идёт по минутным свечам MOEX, пока страница открыта и активна.</p>
-        <button class="drawing-dialog-button" id="alerts-check" type="button" disabled>Проверить сейчас</button>
-        <button class="drawing-dialog-button" id="alert-test-sound" type="button">Проверить звук</button>
-        <p id="alert-sound-status" role="status"></p>
-        <p id="alert-feed-status" role="status"></p>
-        <div id="alert-list"></div>
-      </div>
-    </dialog>
-    <dialog class="drawing-style" id="alert-editor" aria-labelledby="alert-editor-title">
-      <header class="debug-heading"><h2 id="alert-editor-title">Оповещение</h2>
-        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
-      </header>
-      <form class="alert-fields" id="alert-editor-form">
-        <label id="alert-price-row">Цена<input id="alert-price" type="text" inputmode="decimal"></label>
-        <p id="alert-trend-description" hidden>Сигнал при пересечении отрезка между двумя точками.</p>
-        <p id="alert-state" role="status"></p>
-        <div class="alert-editor-actions">
-          <button class="drawing-dialog-button" id="alert-disable" type="button">Выключить</button>
-          <button class="drawing-dialog-button" type="submit" id="alert-enable">Включить</button>
-        </div>
-      </form>
-    </dialog>
-    <dialog class="drawing-style" id="drawing-style" aria-labelledby="drawing-style-title">
-      <header class="debug-heading">
-        <h2 id="drawing-style-title">Трендовая линия</h2>
-        <button class="debug-close" id="drawing-close" type="button" aria-label="Закрыть настройки рисунка">×</button>
-      </header>
-      <div class="drawing-style-fields">
-        <label>Цвет<input id="drawing-color" type="color" value="#f8bc62" aria-label="Цвет линии"></label>
-        <label>Толщина<select id="drawing-width" aria-label="Толщина линии">
-          <option value="1">1 px</option>
-          <option value="2" selected>2 px</option>
-          <option value="3">3 px</option>
-          <option value="4">4 px</option>
-          <option value="5">5 px</option>
-        </select></label>
-        <label>Пунктир<select id="drawing-dash" aria-label="Начертание линии">
-          <option value="solid">Сплошная</option>
-          <option value="dashed">Штрихи</option>
-          <option value="dotted">Точки</option>
-        </select></label>
-        <label>Подпись<input id="drawing-label" type="text" maxlength="160" placeholder="Текст на графике"></label>
-        <button class="drawing-dialog-button" id="drawing-label-save" type="button">Сохранить подпись</button>
-        <div id="drawing-fibonacci" hidden>
-          <label for="drawing-levels">Уровни Фибоначчи, по одному в строке</label>
-          <textarea id="drawing-levels" rows="6" spellcheck="false"></textarea>
-          <p id="drawing-levels-error" role="status"></p>
-          <button class="drawing-dialog-button" id="drawing-levels-save" type="button">Сохранить уровни</button>
-          <button class="drawing-dialog-button" id="drawing-levels-default" type="button">Вернуть стандартные</button>
-        </div>
-        <button class="drawing-dialog-button" id="drawing-edit-note" type="button" hidden>Изменить текст</button>
-        <p id="drawing-settings-status" role="status" aria-live="polite"></p>
-        <button class="drawing-dialog-button" id="drawing-settings-done" type="button">Готово</button>
-      </div>
-    </dialog>
-    <dialog class="drawing-style" id="drawing-picker" aria-labelledby="drawing-picker-title">
-      <header class="debug-heading">
-        <h2 id="drawing-picker-title">Инструмент рисования</h2>
-        <form method="dialog">
-          <button class="debug-close" type="submit" aria-label="Закрыть выбор инструмента">×</button>
-        </form>
-      </header>
-      <fieldset id="drawing-magnet">
-        <legend>Магнит к OHLC</legend>
-        <label><input type="radio" name="magnet" value="off" checked> Выкл.</label>
-        <label><input type="radio" name="magnet" value="weak"> Слабый</label>
-        <label><input type="radio" name="magnet" value="strong"> Сильный</label>
-      </fieldset>
-      <button class="drawing-dialog-button drawing-edit-mode" id="drawing-edit-mode" type="button">Редактировать разметку</button>
-      <div class="drawing-tool-list" id="drawing-tool-list"></div>
-    </dialog>
-    <dialog class="drawing-style" id="drawing-note" aria-labelledby="drawing-note-title">
-      <header class="debug-heading">
-        <h2 id="drawing-note-title">Текстовая заметка</h2>
-      </header>
-      <form class="drawing-note-form" id="drawing-note-form">
-        <label for="drawing-note-text">Текст</label>
-        <textarea id="drawing-note-text" rows="4" maxlength="160" required autofocus></textarea>
-        <div class="drawing-note-actions">
-          <button class="drawing-dialog-button" type="button" id="drawing-note-cancel">Отмена</button>
-          <button class="drawing-dialog-button" type="submit" id="drawing-note-save">Сохранить</button>
-        </div>
-      </form>
-    </dialog>
+    <template id="drawing-dialogs"></template>
     <dialog class="drawing-style" id="indicators" aria-labelledby="indicators-title"><header class="debug-heading"><h2 id="indicators-title">Индикаторы</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header><div class="indicator-list"><label><span><input id="volume-toggle" type="checkbox"> Объём</span></label><label data-kind="AO"><span><input type="checkbox"> Awesome Oscillator (AO)</span></label><label data-kind="AC"><span><input type="checkbox"> Accelerator Oscillator (AC)</span></label><label data-kind="Alligator"><span><input type="checkbox"> Williams Alligator</span></label><label data-kind="Fractals"><span><input type="checkbox"> Williams Fractals</span></label><label data-kind="SMA"><span><input type="checkbox"> SMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период SMA"></span></label><label data-kind="EMA"><span><input type="checkbox"> EMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период EMA"></span></label><label data-kind="RSI"><span><input type="checkbox"> RSI</span><span>Период <input type="number" min="2" max="500" value="14" aria-label="Период RSI"></span></label><label data-kind="MACD"><span><input type="checkbox"> MACD</span><span>Период <input type="number" min="2" max="500" value="12" aria-label="Период MACD"></span></label><label data-kind="Профиль объёма"><span><input type="checkbox"> Профиль объёма</span><span>Период <input type="number" min="2" max="500" value="100" aria-label="Период Профиль объёма"></span></label></div><p class="indicator-note">MACD: медленный период вдвое больше выбранного, сигнальный — 9. Профиль распределяет объём по типичной цене свечи.</p></dialog>
     <dialog class="drawing-style" id="about-dialog" aria-labelledby="about-title">
       <header class="debug-heading"><h2 id="about-title">О приложении</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
