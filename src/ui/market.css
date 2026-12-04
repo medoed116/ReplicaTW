@@ -7,37 +7,6 @@
   height: 0;
 }
 
-.chart-source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 8px;
-}
-
-.chart-source span {
-  color: #e2e9f4;
-}
-
-.market-times {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  font-variant-numeric: tabular-nums;
-}
-
-.market-times span {
-  white-space: nowrap;
-  color: var(--muted);
-}
-
-.chart-source .market-badge {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: #24303e;
-  color: #cfdaea;
-}
-
 .market-refresh {
   min-height: 32px;
   padding: 0 6px;

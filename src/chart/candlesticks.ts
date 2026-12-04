@@ -42,7 +42,7 @@ export function mountChart(container: HTMLElement) {
     localization: { locale: 'ru-RU', timeFormatter: formatMoscowCrosshair },
     crosshair: { mode: CrosshairMode.Normal },
     trackingMode: { exitMode: TrackingModeExitMode.OnTouchEnd },
-    rightPriceScale: { borderColor: '#2a3647' },
+    rightPriceScale: { borderColor: '#2a3647', scaleMargins: { top: 0.08, bottom: 0.1 } },
     timeScale: {
       borderColor: '#2a3647',
       rightOffset: 3,

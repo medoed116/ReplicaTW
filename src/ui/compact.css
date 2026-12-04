@@ -1,114 +1,6 @@
 .shell {
-  padding-top: max(4px, env(safe-area-inset-top));
-}
-
-.chart-header {
-  display: grid;
-  flex: none;
-  gap: 5px;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-  background: #121b29;
-  color: var(--muted);
-  font-size: 0.6875rem;
-}
-
-.market-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.market-identity {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.market-identity strong,
-.market-quote strong {
-  color: #edf2fa;
-  font-size: 0.875rem;
-  line-height: 1.15;
-}
-
-.market-identity span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.market-quote {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.market-quote .up,
-.candle-legend[data-direction="up"] dd {
-  color: var(--accent);
-}
-
-.market-quote .down,
-.candle-legend[data-direction="down"] dd {
-  color: #ff9ba8;
-}
-
-.price-scale-auto {
-  min-width: 44px;
-  min-height: 44px;
-  color: var(--muted);
-  touch-action: manipulation;
-}
-
-.price-scale-auto[aria-pressed="true"] {
-  border-color: #285448;
-  background: #142d2c;
-  color: var(--accent);
-}
-
-.candle-legend {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  font-variant-numeric: tabular-nums;
-}
-
-.candle-legend[data-inspected] {
-  border-color: #4d837b;
-}
-
-.candle-legend > div {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  padding: 4px 6px;
-}
-
-.candle-legend > div + div {
-  border-inline-start: 1px solid var(--border);
-}
-
-.candle-legend abbr {
-  text-decoration: none;
-}
-
-.candle-legend dd {
-  margin: 0;
-  color: #edf2fa;
-  font-size: 0.75rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.chart-source {
-  gap: 3px 6px;
+  padding: max(2px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+    max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
 }
 
 .chart-bottom {
@@ -120,7 +12,7 @@
   flex: none;
   justify-content: space-between;
   gap: 6px;
-  padding: 4px 6px;
+  padding: 1px 5px;
   border-top: 1px solid var(--border);
   background: #121b29;
 }
@@ -134,7 +26,7 @@
 
 .toolbar-market {
   border: 1px solid #354660;
-  border-radius: 9px;
+  border-radius: 7px;
   background: #1a2740;
 }
 
@@ -143,8 +35,8 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 40px;
+  min-height: 34px;
   padding: 0 7px;
   border: 0;
   border-radius: 8px;
@@ -228,44 +120,56 @@
 }
 
 .board-footer {
-  min-height: 27px;
-  padding: 2px 6px;
+  min-height: 28px;
+  gap: 4px;
+  padding: 1px 5px;
   align-items: center;
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 .compact-attribution {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 23px;
+  height: 23px;
   border: 1px solid var(--border);
   border-radius: 4px;
   color: var(--muted);
   font-size: 0.6rem;
 }
 
+.footer-actions .market-refresh {
+  flex: none;
+  min-height: 25px;
+  font-size: 0.6875rem;
+}
+
+#market-refresh-status {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .board-footer .build {
   font-size: 0.625rem;
 }
 
-@media (min-width: 360px) {
-  .candle-legend > div { padding-inline: 8px; }
+@media (max-width: 359px) {
+  .chart-toolbar button { min-width: 34px; }
+  #ticker-button svg { display: none; }
 }
 
-@media (min-width: 390px) {
+@media (min-width: 57rem) {
   .toolbar-actions button span { display: inline; }
-}
-
-@media (min-width: 48rem) {
-  .chart-header {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    padding-inline: 10px;
-  }
-
-  .chart-source {
-    grid-column: 1 / -1;
-  }
 }
 
 .chart-types-list {
@@ -275,7 +179,4 @@
   margin: 0 14px 14px;
   color: var(--muted);
   font-size: 0.8rem;
-}
-@media (max-width: 449px) {
-  .toolbar-actions button span { display: none; }
 }
