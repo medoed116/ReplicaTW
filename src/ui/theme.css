@@ -8,7 +8,7 @@
 button, input, select, textarea { font-family: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
 button:focus-visible { outline-color: #a0a0a8; }
-:is(.chart-toolbar, .board-footer, .drawing-hud) button {
+:is(.chart-toolbar, .drawing-hud) button {
   background: #29292c; color: #d9d9df; border-color: #454549; font-weight: 500;
 }
 :is(.chart-toolbar, .drawing-hud) :is([data-active], [aria-pressed=true]),
@@ -70,6 +70,21 @@ input[type=checkbox], input[type=radio] { accent-color: #ccccd2; }
 #about-dialog .moex-check-button {
   background: #303033; color: #e7e7eb; border-color: #48484c;
 }
+#about-dialog .drawing-style-fields { align-items: flex-start; }
+#about-dialog :is(#clear-candle-cache-status, #backup-status):empty { display: none; }
+#about-dialog .about-market-details,
+#about-dialog .about-information {
+  width: 100%; padding: 10px 12px; border: 1px solid #454549; border-radius: 13px; background: #29292c;
+}
+#about-dialog .market-times { display: grid; gap: 7px; color: #bcbcc4; font-size: 13px; }
+#about-dialog .market-times time { color: #eeeef1; font-variant-numeric: tabular-nums; }
+#about-dialog .about-market-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
+#about-dialog .about-market-actions button { min-height: 38px; }
+#about-dialog #market-refresh-status { color: #bcbcc4; font-size: 12px; }
+#about-dialog .build { display: block; color: #aaaab3; font-size: 12px; }
+#about-dialog .about-information p { margin: 0; color: #c7c7ce; font-size: 13px; line-height: 1.45; }
+#about-dialog .about-information p + p { margin-top: 10px; }
+#about-dialog .about-information a { color: #d6a5e7; }
 .indicator-note, .footprint-help { color: #aaaab3; }
 
 .wheel-picker, .wheel-picker * {

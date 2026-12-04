@@ -32,11 +32,6 @@
               <span id="market-change">—</span>
             </div>
           </div>
-          <div class="market-times" aria-label="Время по Москве">
-            <span>Начало свечи <time id="market-candle-time" title="Время начала выбранной свечи">—</time></span>
-            <span>1m <time id="market-minute-time" title="Начало последней доступной минутной свечи">—</time></span>
-            <span>Проверено <time id="market-check-time" title="Время последней проверки данных">—</time></span>
-          </div>
           <dl class="candle-legend" id="candle-legend" aria-label="Цены свечи">
             <div><dt><abbr title="Открытие">Откр</abbr></dt><dd id="candle-open">—</dd></div>
             <div><dt><abbr title="Максимум">Макс</abbr></dt><dd id="candle-high">—</dd></div>
@@ -113,15 +108,6 @@
               </button>
             </div>
           </nav>
-          <footer class="board-footer">
-            <div class="footer-actions">
-              <a class="compact-attribution" href="https://www.tradingview.com/" aria-label="TradingView Lightweight Charts" title="TradingView Lightweight Charts">TV</a>
-              <button class="market-refresh" id="market-refresh" type="button" disabled>Обновить</button>
-              <span id="market-refresh-status" role="status"></span>
-            </div>
-            <small class="build">v<span id="version"></span> <span aria-hidden="true">·</span>
-              <time id="build-time" aria-label="Время сборки"></time></small>
-          </footer>
         </div>
       </main>
     </div>
@@ -129,7 +115,7 @@
     <dialog class="drawing-style" id="indicators" aria-labelledby="indicators-title"><header class="debug-heading"><h2 id="indicators-title">Индикаторы</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header><div class="indicator-list"><label><span><input id="volume-toggle" type="checkbox"> Объём</span></label><label data-kind="AO"><span><input type="checkbox"> Awesome Oscillator (AO)</span></label><label data-kind="AC"><span><input type="checkbox"> Accelerator Oscillator (AC)</span></label><label data-kind="Alligator"><span><input type="checkbox"> Williams Alligator</span></label><label data-kind="Fractals"><span><input type="checkbox"> Williams Fractals</span></label><label data-kind="SMA"><span><input type="checkbox"> SMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период SMA"></span></label><label data-kind="EMA"><span><input type="checkbox"> EMA</span><span>Период <input type="number" min="2" max="500" value="20" aria-label="Период EMA"></span></label><label data-kind="RSI"><span><input type="checkbox"> RSI</span><span>Период <input type="number" min="2" max="500" value="14" aria-label="Период RSI"></span></label><label data-kind="MACD"><span><input type="checkbox"> MACD</span><span>Период <input type="number" min="2" max="500" value="12" aria-label="Период MACD"></span></label><label data-kind="Профиль объёма"><span><input type="checkbox"> Профиль объёма</span><span>Период <input type="number" min="2" max="500" value="100" aria-label="Период Профиль объёма"></span></label></div><p class="indicator-note">MACD: медленный период вдвое больше выбранного, сигнальный — 9. Профиль распределяет объём по типичной цене свечи.</p></dialog>
     <dialog class="drawing-style" id="about-dialog" aria-labelledby="about-title">
       <header class="debug-heading"><h2 id="about-title">О приложении</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
-      <div class="drawing-style-fields"><p>Данные MOEX ISS публикуются снимками через GitHub. Возраст последней минуты на экране отражает доступные опубликованные данные и зависит от времени публикации снимка, а не от заявленной задержки биржи.</p><p>Графики построены с использованием <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>. Copyright (с) 2025 TradingView, Inc.</p>
+      <div class="drawing-style-fields">
       <button class="drawing-dialog-button" id="clear-candle-cache" type="button">Очистить кэш свечей</button>
       <p id="clear-candle-cache-status" role="status"></p>
       <button class="drawing-dialog-button" id="backup-export" type="button">Экспортировать разметку и настройки</button>
@@ -138,6 +124,23 @@
       <button class="moex-check-button" type="button" aria-controls="moex-check" id="moex-check-button">Проверить данные</button>
       <button class="drawing-dialog-button" type="button" aria-label="Открыть отладку" aria-haspopup="dialog"
         aria-controls="debug-panel" id="debug-toggle">🐞 Отладка</button>
+      <section class="about-market-details" aria-label="Сведения о данных">
+        <div class="market-times" aria-label="Время по Москве">
+          <span>Начало свечи <time id="market-candle-time" title="Время начала выбранной свечи">—</time></span>
+          <span>1m <time id="market-minute-time" title="Начало последней доступной минутной свечи">—</time></span>
+          <span>Проверено <time id="market-check-time" title="Время последней проверки данных">—</time></span>
+        </div>
+        <div class="about-market-actions">
+          <button class="market-refresh drawing-dialog-button" id="market-refresh" type="button" disabled>Обновить данные</button>
+          <span id="market-refresh-status" role="status"></span>
+        </div>
+        <small class="build">Версия <span id="version"></span> <span aria-hidden="true">·</span>
+          <time id="build-time" aria-label="Время сборки"></time></small>
+      </section>
+      <div class="about-information">
+        <p>Данные MOEX ISS публикуются снимками через GitHub. Возраст последней минуты на экране отражает доступные опубликованные данные и зависит от времени публикации снимка, а не от заявленной задержки биржи.</p>
+        <p>Графики построены с использованием <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>. Copyright (с) 2025 TradingView, Inc.</p>
+      </div>
       <section class="moex-check" id="moex-check" aria-label="Проверка MOEX" hidden>
         <p class="moex-check-status" id="moex-check-status" role="status"></p>
         <ul class="moex-check-candles" id="moex-check-candles"></ul>
