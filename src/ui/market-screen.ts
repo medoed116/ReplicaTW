@@ -108,7 +108,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   }
 
   function applySnapshot(selection: Selection, first: MarketPage): void {
-    const current = selection.history;
+    const current = selection.history?.dataVersion === first.dataVersion ? selection.history : undefined;
     if (current && Date.parse(current.updatedAt) >= Date.parse(first.updatedAt)) return;
     const history = { ...first, nextPage: 1 };
     if (current && displayed === selection && current.candles.at(-1)!.time >= first.candles[0].time) {
@@ -132,7 +132,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
     const cache = fresh ? 'no-store' : 'no-cache';
     try {
       let data = await loadMarketPage(instrument, frame, tail ? 'tail' : 0, signal, cache);
-      if (tail && (!history || data.candles[0].time > history.candles.at(-1)!.time)) {
+      if (tail && (!history || data.dataVersion !== history.dataVersion || data.candles[0].time > history.candles.at(-1)!.time)) {
         data = await loadMarketPage(instrument, frame, 0, signal, cache);
       }
       if (signal?.aborted) throw signal.reason;
@@ -245,7 +245,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
       while (history.nextPage < history.pages) {
         const page = await loadMarketPage(selection.instrument, selection.frame, history.nextPage);
         if (requested !== selection) return;
-        if (page.updatedAt !== history.updatedAt) {
+        if (page.dataVersion !== history.dataVersion || page.updatedAt !== history.updatedAt) {
           await refresh(selection);
           break;
         }

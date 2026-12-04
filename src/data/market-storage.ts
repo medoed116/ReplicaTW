@@ -1,5 +1,6 @@
 import { defaultFavorites, findInstrument, instruments, timeframes } from './instruments';
 import type { Instrument, Timeframe } from './instruments';
+import { loadDataVersion } from './market';
 import type { MarketPage } from './market';
 
 const preferencesKey = 'replicatw.market.preferences';
@@ -52,15 +53,49 @@ function openDatabase(): Promise<IDBDatabase | undefined> {
   return database;
 }
 
-export async function readHistory(key: string): Promise<CachedHistory | undefined> {
+const versionKey = '__dataVersion';
+
+async function versionedStore(db: IDBDatabase, version: number, key?: string, history?: CachedHistory): Promise<CachedHistory | undefined> {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(store, 'readwrite');
+    const candles = transaction.objectStore(store);
+    let result: CachedHistory | undefined;
+    const request = candles.get(versionKey);
+    request.onsuccess = () => {
+      if (request.result !== version) {
+        candles.clear();
+        candles.put(version, versionKey);
+      } else if (key && !history) {
+        const cached = candles.get(key);
+        cached.onsuccess = () => { result = cached.result as CachedHistory | undefined; };
+      }
+      if (key && history && history.dataVersion === version) candles.put(history, key);
+    };
+    transaction.oncomplete = () => resolve(result?.dataVersion === version ? result : undefined);
+    transaction.onerror = transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+export async function clearCandleCache(): Promise<boolean> {
   try {
     const db = await openDatabase();
-    if (!db) return undefined;
-    return await new Promise<CachedHistory | undefined>(resolve => {
-      const request = db.transaction(store, 'readonly').objectStore(store).get(key);
-      request.onsuccess = () => resolve(request.result as CachedHistory | undefined);
-      request.onerror = () => resolve(undefined);
+    if (!db) return false;
+    return await new Promise<boolean>(resolve => {
+      const transaction = db.transaction(store, 'readwrite');
+      transaction.objectStore(store).clear();
+      transaction.oncomplete = () => resolve(true);
+      transaction.onerror = transaction.onabort = () => resolve(false);
     });
+  } catch {
+    return false;
+  }
+}
+
+export async function readHistory(key: string): Promise<CachedHistory | undefined> {
+  try {
+    const version = await loadDataVersion();
+    const db = await openDatabase();
+    return db ? await versionedStore(db, version, key) : undefined;
   } catch {
     return undefined;
   }
@@ -68,8 +103,9 @@ export async function readHistory(key: string): Promise<CachedHistory | undefine
 
 export async function saveHistory(key: string, history: CachedHistory): Promise<void> {
   try {
+    const version = await loadDataVersion();
     const db = await openDatabase();
-    db?.transaction(store, 'readwrite').objectStore(store).put(history, key);
+    if (db && history.dataVersion === version) await versionedStore(db, version, key, history);
   } catch {
     // Сетевой ответ уже отображён на экране.
   }

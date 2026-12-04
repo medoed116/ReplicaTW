@@ -3,6 +3,7 @@ import { minuteGridVersion, usesMinuteGrid } from './instruments';
 import type { MoexCandle } from './moex';
 
 export interface MarketPage {
+  dataVersion: number;
   updatedAt: string;
   pages: number;
   candles: MoexCandle[];
@@ -11,16 +12,27 @@ export interface MarketPage {
   minuteGridVersion?: number;
 }
 
+export async function loadDataVersion(): Promise<number> {
+  const response = await fetch(import.meta.env.BASE_URL + 'data/market/manifest.json', { cache: 'no-store' });
+  if (!response.ok) throw new Error('Не удалось проверить версию данных.');
+  const manifest = await response.json() as { dataVersion?: unknown };
+  if (!Number.isSafeInteger(manifest.dataVersion) || Number(manifest.dataVersion) < 1) {
+    throw new Error('Некорректная версия данных.');
+  }
+  return Number(manifest.dataVersion);
+}
+
 export async function loadMarketPage(
   instrument: Instrument, frame: Timeframe, page: number | 'tail', signal?: AbortSignal, cache: RequestCache = 'no-cache',
 ): Promise<MarketPage> {
+  const version = await loadDataVersion();
   const path = `data/market/${encodeURIComponent(instrument.ticker)}/${frame}/${page}.json`;
   const response = await fetch(import.meta.env.BASE_URL + path, { cache, signal });
   if (response.status === 404) throw new Error('Свечи пока недоступны.');
   if (!response.ok) throw new Error(`История недоступна (HTTP ${response.status}).`);
 
   const data = await response.json() as MarketPage;
-  if (!Number.isFinite(Date.parse(data.updatedAt)) || !Number.isInteger(data.pages) || data.pages <= (page === 'tail' ? 0 : page)
+  if (data.dataVersion !== version || !Number.isFinite(Date.parse(data.updatedAt)) || !Number.isInteger(data.pages) || data.pages <= (page === 'tail' ? 0 : page)
     || (usesMinuteGrid(frame) && data.minuteGridVersion !== minuteGridVersion)
     || (data.lastMinute !== undefined && !Number.isSafeInteger(data.lastMinute))
     || !Array.isArray(data.candles) || data.candles.length === 0 || !data.candles.every((candle, index) =>
