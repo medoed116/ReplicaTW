@@ -2,6 +2,7 @@ import { createSeriesMarkers, HistogramSeries, LineSeries } from 'lightweight-ch
 import type { IChartApi, ISeriesApi, ISeriesPrimitive, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import { indicatorLabel } from './indicator-label';
+import { findDivergences } from './ao-divergence';
 import { alligator, fractals, williamsOscillators } from './williams';
 import { isHidden, onLayerChange } from '../drawings/visibility';
 import { readVolumePreference, saveVolumePreference } from '../storage/indicator-settings';
@@ -44,6 +45,9 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
   let profile: ISeriesPrimitive | undefined;
   const markers = createSeriesMarkers(candles, []);
   const configs = new Map<Kind, number>();
+  const divergenceToggle = document.querySelector<HTMLInputElement>('#ao-divergence')!;
+  const divergenceKey = 'replicatw.indicators.ao-divergence';
+  try { divergenceToggle.checked = localStorage.getItem(divergenceKey) === 'true'; } catch { /* Хранилище может быть недоступно. */ }
   const refreshLabels = indicatorLabel(candles, () => isHidden('indicators') ? [] : [...configs].flatMap(([kind, period]) => {
     if (kind === 'Alligator') return ['Alligator (13, 8, 5)'];
     if (kind === 'Fractals') return ['Fractals (5)'];
@@ -59,8 +63,13 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     const period = row.querySelector<HTMLInputElement>('input[type=number]')!;
     if (period) period.value = String(Math.max(2, Math.min(500, Math.floor(Number(period.value) || 14))));
     if (enabled) configs.set(kind, period ? Number(period.value) : 0); else configs.delete(kind);
+    if (kind === 'AO') divergenceToggle.disabled = !enabled;
     render();
   });
+  divergenceToggle.onchange = () => {
+    try { localStorage.setItem(divergenceKey, String(divergenceToggle.checked)); } catch { /* Настройка действует до закрытия страницы. */ }
+    render();
+  };
   const volumeToggle = document.querySelector<HTMLInputElement>('#volume-toggle')!;
   volumeToggle.checked = readVolumePreference();
   if (volumeToggle.checked) setVolume(true);
@@ -81,7 +90,15 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     series = [];
     refreshLabels();
     if (isHidden('indicators')) { markers.setMarkers([]); return; }
-    markers.setMarkers(configs.has('Fractals') ? fractals(data) : []);
+    const priceMarkers = configs.has('Fractals') ? fractals(data) : [];
+    const divergences = configs.has('AO') && divergenceToggle.checked
+      ? findDivergences(data, williamsOscillators(data).ao) : [];
+    markers.setMarkers([...priceMarkers, ...divergences.map(item => ({
+      time: item.price[1].time as UTCTimestamp,
+      position: item.kind === 'bullish' ? 'belowBar' as const : 'aboveBar' as const,
+      color: item.kind === 'bullish' ? '#36c8a5' : '#ef7083',
+      shape: item.kind === 'bullish' ? 'arrowUp' as const : 'arrowDown' as const,
+    }))].sort((a, b) => Number(a.time) - Number(b.time)));
     const close = data.map(c => point(c, c.close));
     const line = (values: Point[], color: string, pane: number) => {
       const item = chart.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true }, pane);
@@ -96,6 +113,12 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
         histogram.setData(values.map((item, index) => ({ ...item,
           color: index === 0 || item.value >= values[index - 1].value ? '#36c8a5' : '#ef7083' })));
         series.push(histogram);
+        if (kind === 'AO') for (const pair of divergences) {
+          const segment = chart.addSeries(LineSeries, { color: pair.kind === 'bullish' ? '#36c8a5' : '#ef7083',
+            lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane);
+          segment.setData(pair.ao.map(item => ({ time: item.time as UTCTimestamp, value: item.value })));
+          series.push(segment);
+        }
       }
       if (kind === 'Alligator') {
         line(alligator(data, 13, 8), '#4c8dff', 0);
