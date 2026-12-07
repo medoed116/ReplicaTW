@@ -10,7 +10,7 @@ export type Model = keyof typeof rules;
 export interface Pivot { time: number; price: number; high: boolean; confirmedAt: number }
 export interface Pattern {
   id: string; name: Model; bull: boolean; points: Pivot[]; low: number; high: number;
-  d: number; sl: number; tp1: number; tp2: number; depth: number; touch?: number;
+  d: number; sl: number; tp1: number; tp2: number; depth: number; touch?: number; endedAt?: number;
   status: 'forming' | 'in_prz' | 'completed' | 'invalidated';
 }
 
@@ -56,47 +56,78 @@ export function project(points: Pivot[], name: Model, tick: number, depth: numbe
     sl:sign*round(lo-bufferTicks*tick),tp1:sign*tp1,tp2:sign*tp2,status:'forming'};
 }
 
-export function advance(p: Pattern, bar: MoexCandle) {
-  if (p.status === 'completed' || p.status === 'invalidated') return;
-  if (p.bull ? bar.low <= p.sl : bar.high >= p.sl) { p.status='invalidated'; return; }
+// Возвращаем false для несостоявшейся структуры: в историю она не попадает.
+export function advance(p: Pattern, bar: MoexCandle): boolean {
+  if (p.endedAt !== undefined) return true;
+  const brokeC = p.bull ? bar.high > p.points[3].price : bar.low < p.points[3].price;
+  const stopped = p.bull ? bar.low <= p.sl : bar.high >= p.sl;
   if (p.touch === undefined) {
-    if (bar.low <= p.high && bar.high >= p.low) { p.touch=bar.time; p.status='in_prz'; }
-  } else if (bar.time > p.touch && (p.bull ? bar.high >= p.tp1 : bar.low <= p.tp1)) {
-    p.status='completed';
+    if (brokeC) return false;
+    if (bar.low > p.high || bar.high < p.low) return !stopped;
+    p.touch = bar.time;
+    p.status = 'in_prz';
   }
+  // По OHLC порядок внутри бара неизвестен. При конфликте первым учитываем SL,
+  // а достижение цели подтверждаем только баром, следующим за касанием.
+  if (stopped) p.status = 'invalidated';
+  else if (bar.time > p.touch && (p.bull ? bar.high >= p.tp2 : bar.low <= p.tp2)) p.status = 'completed';
+  else return !brokeC;
+  p.endedAt = bar.time;
+  return true;
 }
 
+function ratioError(p: Pattern, observedD: number): number {
+  const [x,a,b,c] = p.points.map(point => point.price);
+  const rule = rules[p.name];
+  // Для диапазона любой коэффициент внутри него соответствует правилу.
+  const distance = (value:number, [min,max]:readonly [number,number]) =>
+    Math.max(0, min-Math.abs(value), Math.abs(value)-max);
+  return distance((b-a)/(a-x),rule.ab) + distance((c-b)/(b-a),[.382,.886])
+    + distance((observedD-c)/(c-b),rule.cd) + distance((observedD-a)/(a-x),rule.ad);
+}
+
+export const historyLimit = 25;
 export const defaults = {minDepth:5,maxDepth:30,step:5,tolerance:.04,bufferTicks:1,basis:'CD' as 'CD'|'AD'};
-export function detect(bars: readonly MoexCandle[], tick:number, config=defaults): Pattern[] {
-  const found = new Map<string,Pattern>();
-  const neighbours = new Map<string, Pattern[]>();
+export function detect(bars: readonly MoexCandle[], tick:number, config=defaults,
+  include:(p:Pattern)=>boolean = ()=>true): Pattern[] {
+  const winners = new Map<boolean,{pattern:Pattern; error:number}>();
+  const history = new Map<string,Pattern>();
   const indices = new Map(bars.map((bar,i)=>[bar.time,i]));
   for (let depth=config.minDepth; depth<=config.maxDepth && config.step>0; depth+=config.step) {
     const swing=pivots(bars,depth);
     for (let end=3;end<swing.length;end++) {
       const points=swing.slice(end-3,end+1);
+      const [x,a,,c] = points.map(point=>indices.get(point.time)!);
+      const deadline = c + Math.min(40, 2.5*(a-x));
+      const nextConfirmation = swing[end+1]?.confirmedAt ?? Infinity;
       for (const name of Object.keys(rules) as Model[]) {
         const p=project(points,name,tick,depth,config.tolerance,config.bufferTicks,config.basis);
-        if (!p || found.has(p.id)) continue;
-        const cIndex = indices.get(points[3].time)!;
-        const groupKey = (index:number) => name+'/'+p.bull+'/'+index;
-        let duplicate = false;
-        for (let j=cIndex-1;j<=cIndex+1 && !duplicate;j++) {
-          duplicate = neighbours.get(groupKey(j))?.some(other => other.depth !== depth &&
-            points.every((point,k)=>Math.abs(indices.get(point.time)!-indices.get(other.points[k].time)!)<=1 &&
-              Math.abs(point.price-other.points[k].price)<=tick)) ?? false;
+        if (!p) continue;
+        let observedD = points[3].price;
+        let valid = true;
+        for (let i=c+1; i<bars.length; i++) {
+          const bar = bars[i];
+          if (p.touch === undefined) {
+            if (i > deadline || bar.time >= nextConfirmation) { valid = false; break; }
+            observedD = p.bull ? Math.min(observedD,bar.low) : Math.max(observedD,bar.high);
+          }
+          valid = advance(p,bar);
+          if (!valid || p.endedAt !== undefined) break;
         }
-        if (duplicate) continue;
-        const group = neighbours.get(groupKey(cIndex)) ?? [];
-        group.push(p);
-        neighbours.set(groupKey(cIndex),group);
-        for (let i=indices.get(points[3].confirmedAt)!; i<bars.length; i++) {
-          advance(p,bars[i]);
-          if (p.status==='completed' || p.status==='invalidated') break;
+        if (!valid || !include(p)) continue;
+        if (p.endedAt !== undefined) {
+          history.set(p.id,p);
+          continue;
         }
-        found.set(p.id,p);
+        const error = ratioError(p,observedD);
+        const last = winners.get(p.bull);
+        if (!last || (p.status !== last.pattern.status ? p.status === 'in_prz' :
+          error < last.error || (error === last.error && points[3].time > last.pattern.points[3].time))) {
+          winners.set(p.bull,{pattern:p,error});
+        }
       }
     }
   }
-  return [...found.values()].sort((a,b)=>b.points[3].confirmedAt-a.points[3].confirmedAt);
+  const recent = [...history.values()].sort((a,b)=>b.endedAt!-a.endedAt!).slice(0,historyLimit);
+  return [...Array.from(winners.values(),winner=>winner.pattern), ...recent];
 }

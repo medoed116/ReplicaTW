@@ -10,7 +10,20 @@ export function harmonicOverlay(chart:IChartApi, series:ISeriesApi<'Candlestick'
   let format = createPriceLabelFormatter();
   let ratios=true, fill=true;
   const scale=chart.timeScale();
+  const levels = [
+    {key:'d', label:'Entry', color:'#596677'},
+    {key:'sl', label:'SL', color:'#9e4151'},
+    {key:'tp1', label:'TP1', color:'#227764'},
+    {key:'tp2', label:'TP2', color:'#227764'},
+  ] as const;
+  const axisLabels = levels.map(level=>({
+    coordinate:()=>model ? series.priceToCoordinate(model[level.key]) ?? -1000 : -1000,
+    visible:()=>Boolean(model) && !isHidden('indicators'),
+    text:()=>model ? level.label+' '+format(model[level.key]) : '',
+    textColor:()=>'#fff', backColor:()=>level.color,
+  }));
   const primitive:ISeriesPrimitive={
+    priceAxisViews:()=>axisLabels,
     attached(params){ refresh=params.requestUpdate; },
     paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw(target){
       const p=model;
@@ -50,12 +63,14 @@ export function harmonicOverlay(chart:IChartApi, series:ISeriesApi<'Candlestick'
         const top=series.priceToCoordinate(p.high)!,bottom=series.priceToCoordinate(p.low)!;
         const width=Math.min(96,size.width*.25), left=dx-width/2;
         g.fillStyle=color+(p.status==='in_prz'?'60':'30'); g.fillRect(left,top,width,Math.max(2,bottom-top));
-        g.fillStyle=color; g.fillText('PRZ',left,bottom+12);
+        g.fillStyle=color; g.fillText('PRZ',left+2,(top+bottom)/2-2);
         for (const [i,v] of [...vertices,d].entries()) g.fillText('XABCD'[i],v.x+3,v.y-4);
-        for (const [label,price] of [['TP1',p.tp1],['TP2',p.tp2],['SL',p.sl]] as const) {
-          const y=series.priceToCoordinate(price)!;
-          g.fillStyle=g.strokeStyle=label==='SL'?'#ef7083':'#36c8a5';
-          path([{x:left,y},{x:left+width,y}]);g.stroke();g.fillText(label+' '+format(price),left,y-2);
+        for (const level of levels) {
+          const y=series.priceToCoordinate(p[level.key]);
+          if (y===null) continue;
+          g.strokeStyle=level.color;
+          g.setLineDash(level.key==='d' ? [3,2] : []);
+          path([{x:left,y},{x:left+width,y}]);g.stroke();
         }
         g.restore();
       });

@@ -5,7 +5,7 @@ import { loadDataVersion,loadMarketPage } from '../data/market';
 import type { MarketPage } from '../data/market';
 import type { harmonicOverlay } from '../chart/harmonic-overlay';
 import { priceStep } from '../drawings/price-labels';
-import { defaults,detect,rules } from '../harmonic/patterns';
+import { defaults,detect,historyLimit,rules } from '../harmonic/patterns';
 import type { Pattern } from '../harmonic/patterns';
 import './harmonic.css';
 
@@ -83,7 +83,7 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
       const config={...defaults};
       for (const field of ['minDepth','maxDepth','step','bufferTicks','tolerance'] as const) config[field]=Number(values.get(field)!.value);
       config.basis=values.get('basis')!.value==='AD'?'AD':'CD';
-      result={stamp,models:detect(page.candles.slice(-500),priceStep(i.ticker)!,config)};
+      result={stamp,models:detect(page.candles.slice(-500),priceStep(i.ticker)!,config,visible)};
       cache.set(k,result);
     }
     return result.models;
@@ -98,11 +98,12 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
     const {i,f,page}=active;
     const models=calculate(i,f,page).filter(visible);
     const selection=pending?.key===mkKey(i,f)?pending:undefined;
-    const p=selection?models.find(m=>m.id===selection.id):models.find(m=>m.status==='in_prz')??models.find(m=>m.status==='forming');
+    const p=selection ? models.find(m=>m.id===selection.id) : undefined;
     card(models.filter(m=>m===p || m.status==='forming' || m.status==='in_prz'),p,i.ticker);
     draw(p,i.ticker,Boolean(selection?.focus),checked('ratios'),checked('fill'));
     if (selection && p) selection.focus=false;
   }
+  let recentHistory = new Set<Pattern>();
   function renderCell(i:Instrument,f:Timeframe) {
     const k=mkKey(i,f),cell=cells.get(k)!;
     cell.replaceChildren();
@@ -110,6 +111,7 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
     const result=cache.get(k);
     if (!result) {cell.textContent='…';return;}
     for (const p of result.models) {
+      if (tab===2 && !recentHistory.has(p)) continue;
       if (!visible(p) || tab!==(p.status==='in_prz'?0:p.status==='forming'?1:2)) continue;
       const btn=document.createElement('button');
       btn.className=p.bull?'hunter-up':'hunter-down';btn.textContent=(p.bull?'▲ ':'▼ ')+p.name;
@@ -124,11 +126,24 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
     }
   }
   function render() {
+    if (tab===2) {
+      const history = [...cache.entries()].filter(([key])=>!failures.has(key))
+        .flatMap(([,result])=>result.models.filter(p=>p.endedAt!==undefined));
+      recentHistory = new Set(history.sort((a,b)=>b.endedAt!-a.endedAt!).slice(0,historyLimit));
+    }
     Array.from(nav.children).forEach((button,n)=>button.setAttribute('aria-pressed',String(n===tab)));
     for (const i of instruments) for (const f of timeframes) renderCell(i,f);
   }
   for (const [n,label] of ['В зоне PRZ','Формируются','История'].entries()) {
     const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{tab=n;render();};nav.append(btn);
+  }
+  let scheduledRender = 0;
+  function scheduleRender() {
+    if (scheduledRender) return;
+    scheduledRender = requestAnimationFrame(()=>{
+      scheduledRender = 0;
+      if (dialog.open) render();
+    });
   }
   function validateDepths() {
     const maximum=values.get('maxDepth')!;
@@ -160,7 +175,7 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
             if (signal.aborted) return;
             calculate(i,f,page);
           } catch { if (signal.aborted) return; failures.add(mkKey(i,f)); }
-          renderCell(i,f);
+          if (tab===2) scheduleRender(); else renderCell(i,f);
         }
       }
       await Promise.all([worker(),worker(),worker()]);
@@ -168,5 +183,13 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
       if (!signal.aborted) { for (const k of cells.keys()) failures.add(k);render(); }
     }
   };
-  return (i:Instrument,f:Timeframe,page:MarketPage)=>{active={i,f,page};showActive();};
+  return (i:Instrument,f:Timeframe,page:MarketPage)=>{
+    active={i,f,page};
+    showActive();
+    if (dialog.open) {
+      calculate(i,f,page);
+      failures.delete(mkKey(i,f));
+      scheduleRender();
+    }
+  };
 }
