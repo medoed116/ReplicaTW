@@ -1,5 +1,5 @@
 import { harmonicCard,patternStatus } from './harmonic-card';
-import { instruments,timeframes } from '../data/instruments';
+import { instruments, intradaySeconds, timeframes } from '../data/instruments';
 import type { Instrument,Timeframe } from '../data/instruments';
 import { loadDataVersion,loadMarketPage } from '../data/market';
 import type { MarketPage } from '../data/market';
@@ -8,6 +8,8 @@ import { priceStep } from '../drawings/price-labels';
 import { defaults,detect,historyLimit,rules } from '../harmonic/patterns';
 import type { Pattern } from '../harmonic/patterns';
 import './harmonic.css';
+
+const hunterFrames = timeframes.filter(frame => (intradaySeconds[frame] ?? Infinity) >= 3600);
 
 export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(instrument:Instrument,frame:Timeframe)=>Promise<void>) {
   const enabled=document.querySelector<HTMLInputElement>('#hunter-enabled')!;
@@ -58,11 +60,11 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
   const cells= new Map<string,HTMLTableCellElement>();
   const mkKey=(i:Instrument,f:Timeframe)=>i.ticker+'/'+f;
   const header=table.createTHead().insertRow();
-  for (const label of ['Тикер',...timeframes]) header.appendChild(document.createElement('th')).textContent=label;
+  for (const label of ['Тикер',...hunterFrames]) header.appendChild(document.createElement('th')).textContent=label;
   const body=table.createTBody();
   for (const instrument of instruments) {
     const row=body.insertRow();row.appendChild(document.createElement('th')).textContent=instrument.ticker;
-    for (const frame of timeframes) cells.set(mkKey(instrument,frame),row.insertCell());
+    for (const frame of hunterFrames) cells.set(mkKey(instrument,frame),row.insertCell());
   }
   let tab=0;
   const cache=new Map<string,{stamp:string;models:Pattern[]}>();
@@ -132,7 +134,7 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
       recentHistory = new Set(history.sort((a,b)=>b.endedAt!-a.endedAt!).slice(0,historyLimit));
     }
     Array.from(nav.children).forEach((button,n)=>button.setAttribute('aria-pressed',String(n===tab)));
-    for (const i of instruments) for (const f of timeframes) renderCell(i,f);
+    for (const i of instruments) for (const f of hunterFrames) renderCell(i,f);
   }
   for (const [n,label] of ['В зоне PRZ','Формируются','История'].entries()) {
     const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{tab=n;render();};nav.append(btn);
@@ -163,7 +165,7 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
     dialog.showModal();scan?.abort();scan=new AbortController();
     const signal=scan.signal;
     failures.clear();render();
-    const jobs=instruments.flatMap(i=>timeframes.map(f=>({i,f})));
+    const jobs=instruments.flatMap(i=>hunterFrames.map(f=>({i,f})));
     try {
       const version=await loadDataVersion(signal);
       let next=0;
@@ -184,6 +186,14 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
     }
   };
   return (i:Instrument,f:Timeframe,page:MarketPage)=>{
+    if (!hunterFrames.includes(f)) {
+      if (active) {
+        active = undefined;
+        draw();
+        card([]);
+      }
+      return;
+    }
     active={i,f,page};
     showActive();
     if (dialog.open) {
