@@ -12,15 +12,15 @@
 
 .market-heading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 6px;
 }
 
 .candle-legend {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
   min-width: 0;
   margin: 0;
   font-variant-numeric: tabular-nums;
@@ -51,7 +51,7 @@
 }
 
 .market-quote {
-  display: grid;
+  display: none;
   justify-items: end;
   gap: 2px;
   white-space: nowrap;
