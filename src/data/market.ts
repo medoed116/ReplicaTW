@@ -12,8 +12,8 @@ export interface MarketPage {
   minuteGridVersion?: number;
 }
 
-export async function loadDataVersion(): Promise<number> {
-  const response = await fetch(import.meta.env.BASE_URL + 'data/market/manifest.json', { cache: 'no-store' });
+export async function loadDataVersion(signal?: AbortSignal): Promise<number> {
+  const response = await fetch(import.meta.env.BASE_URL + 'data/market/manifest.json', { cache: 'no-store', signal });
   if (!response.ok) throw new Error('Не удалось проверить версию данных.');
   const manifest = await response.json() as { dataVersion?: unknown };
   if (!Number.isSafeInteger(manifest.dataVersion) || Number(manifest.dataVersion) < 1) {
@@ -23,9 +23,9 @@ export async function loadDataVersion(): Promise<number> {
 }
 
 export async function loadMarketPage(
-  instrument: Instrument, frame: Timeframe, page: number | 'tail', signal?: AbortSignal, cache: RequestCache = 'no-cache',
+  instrument: Instrument, frame: Timeframe, page: number | 'tail', signal?: AbortSignal, cache: RequestCache = 'no-cache', versionHint?: number,
 ): Promise<MarketPage> {
-  const version = await loadDataVersion();
+  const version = versionHint ?? await loadDataVersion(signal);
   const path = `data/market/${encodeURIComponent(instrument.ticker)}/${frame}/${page}.json`;
   const response = await fetch(import.meta.env.BASE_URL + path, { cache, signal });
   if (response.status === 404) throw new Error('Свечи пока недоступны.');

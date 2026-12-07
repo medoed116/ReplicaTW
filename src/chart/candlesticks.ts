@@ -1,3 +1,4 @@
+import { harmonicOverlay } from './harmonic-overlay';
 import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, TrackingModeExitMode, createChart } from 'lightweight-charts';
 import type { ISeriesApi, Logical, MouseEventParams, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
@@ -81,6 +82,7 @@ export function mountChart(container: HTMLElement) {
   const indicators = mountIndicators(chart, candles, setVolume);
 
   return {
+    harmonic: harmonicOverlay(chart,candles),
     setCountdown,
     alertSnapshot: drawings.alertSnapshot,
     checkAlerts: drawings.checkAlerts,
