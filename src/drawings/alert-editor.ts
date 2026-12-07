@@ -7,7 +7,6 @@ import type { Instrument } from '../data/instruments';
 type Ticker = Instrument['ticker'];
 
 interface Actions {
-  place(): void;
   select(id: string): void;
   rows(): AlertRow[];
   remove(row: AlertRow): void;
@@ -58,11 +57,6 @@ export function installAlertEditor(actions: Actions) {
 
   toolbar.onclick = () => { dialog.showModal(); get('alert-feed-status').textContent = actions.feed(ticker); list(); };
   action.onclick = () => open();
-  get<HTMLButtonElement>('alert-place').onclick = () => {
-    actions.sound();
-    dialog.close();
-    actions.place();
-  };
   disable.onclick = () => { if (target) actions.change(target, false); editStatus(); };
   get<HTMLFormElement>('alert-editor-form').onsubmit = event => {
     event.preventDefault();

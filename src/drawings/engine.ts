@@ -37,7 +37,6 @@ export function mountDrawingEngine(
   let draft: Drawing | undefined;
   let tool: DrawingTool = 'trend-line';
   let placing = false;
-  let placingAlert = false;
   let enabled = false;
   let editingOnly = false;
   let magnet = readMagnetMode();
@@ -45,16 +44,9 @@ export function mountDrawingEngine(
   const alertStart = (ticker = workspace?.ticker) => ({ since: Math.ceil(Date.now() / 60_000) * 60,
     afterMinute: alerts.latestMinute(ticker) ?? null, frame: currentFrame });
   const alertEditor = installAlertEditor({
-    place() {
-      input.cancel();
-      tool = 'horizontal-line'; anchors = []; selected = undefined;
-      placing = placingAlert = true;
-      editingOnly = false;
-      setMode(true);
-    },
     select(id) {
       input.cancel();
-      selected = id; anchors = []; placing = placingAlert = false; editingOnly = true;
+      selected = id; anchors = []; placing = false; editingOnly = true;
       setMode(true);
     },
     rows: alerts.rows,
@@ -96,7 +88,7 @@ export function mountDrawingEngine(
       input.cancel();
       anchors = [];
       selected = undefined;
-      placing = placingAlert = false;
+      placing = false;
       editingOnly = true;
       setMode(true);
     },
@@ -114,7 +106,6 @@ export function mountDrawingEngine(
       anchors = [];
       selected = undefined;
       placing = true;
-      placingAlert = false;
       editingOnly = false;
       setMode(true);
     },
@@ -135,9 +126,7 @@ export function mountDrawingEngine(
         if (workspace !== origin || activeLine() !== line || !validAnchors(kind, points, transform)) return false;
         if (line) finish({ ...line, points });
         else if (!isAnnotation(kind)) {
-          const configure = placingAlert;
           add(createDrawing(kind, points));
-          if (configure) queueMicrotask(alertEditor.open);
         }
         return true;
       });
@@ -171,9 +160,7 @@ export function mountDrawingEngine(
       const points = [...anchors, anchor];
       if (!validAnchors(tool, points, transform)) return;
       if (tool !== 'path' && points.length === steps[tool].length) {
-        const configure = placingAlert;
         add(createDrawing(tool, points));
-        if (configure) alertEditor.open();
       } else {
         selected = undefined;
         placing = true;
@@ -198,7 +185,6 @@ export function mountDrawingEngine(
   function render(): void {
     const line = activeLine();
     let hint = editingOnly ? 'Коснитесь рисунка для редактирования' : steps[tool][tool === 'path' ? 0 : anchors.length];
-    if (placingAlert) hint = 'Коснитесь графика на нужной цене';
     if (line) hint = line.locked ? 'Рисунок заблокирован' : 'Перетащите рисунок';
     if (magnet !== 'off') hint += magnet === 'strong' ? ' · Сильный магнит' : ' · Слабый магнит';
     if (workspace?.saveFailed) hint = 'Рисунок в памяти. Сохранение недоступно.';
@@ -217,7 +203,7 @@ export function mountDrawingEngine(
       tools.closeNote();
       anchors = [];
       selected = undefined;
-      placing = placingAlert = false;
+      placing = false;
       editingOnly = false;
     }
     element.classList.toggle('is-drawing', enabled);
@@ -241,7 +227,7 @@ export function mountDrawingEngine(
   function add(line: Drawing): void {
     if (!workspace?.ready) return;
     anchors = [];
-    placing = placingAlert = false;
+    placing = false;
     selected = line.id;
     commit([...workspace.document.lines, line]);
   }
@@ -253,7 +239,7 @@ export function mountDrawingEngine(
     input.cancel();
     tools.closeNote();
     anchors = [];
-    placing = placingAlert = false;
+    placing = false;
     const next = stepHistory(workspace.document, direction);
     if (!next.lines.some(line => line.id === selected)) selected = undefined;
     if (next !== workspace.document) save(next);
@@ -287,7 +273,7 @@ export function mountDrawingEngine(
         input.cancel();
         tools.closeNote();
         anchors = [];
-        placing = placingAlert = false;
+        placing = false;
       }
       currentFrame = frame;
       render();
