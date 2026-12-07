@@ -1,13 +1,4 @@
     <dialog class="drawing-style" id="alerts-dialog" aria-labelledby="alerts-title">
-      <header class="debug-heading"><h2 id="alerts-title">Оповещения</h2>
-        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
-        <div class="alert-head-actions">
-          <button id="alert-manage" aria-label="Редактировать список" title="Редактировать список" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 16L16 4l4 4L8 20H4z M13 7l4 4"/></svg></button>
-          <button id="alert-options" aria-label="Настройки оповещений" title="Настройки оповещений" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M7 2v12m0 5v3m10-20v4m0 5v11 M4 16.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14 8.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></button>
-        </div>
-      </header>
-      <input class="sheet-search" id="alert-search" type="search" placeholder="Поиск оповещений" aria-label="Поиск оповещений">
-      <nav id="alert-tabs" class="sheet-tabs"><button aria-pressed="true">Список</button><button aria-pressed="false">Журнал</button></nav>
       <div id="alert-list"></div>
       <section class="alert-settings" hidden>
         <select id="alert-filter" aria-label="Фильтр по состоянию"><option value="">Все оповещения</option><option value="active">Активные</option><option value="triggered">Сработавшие</option><option value="stopped">Остановлены вручную</option></select>
@@ -16,7 +7,14 @@
         <button class="drawing-dialog-button" id="alert-test-sound" type="button">Проверить звук</button>
         <p id="alert-sound-status" role="status"></p><p id="alert-feed-status" role="status"></p>
       </section>
-      <footer><button class="sheet-primary" id="alert-place" type="button">Создать оповещение</button></footer>
+      <nav id="alert-tabs" class="sheet-tabs"><button aria-pressed="true">Список</button><button aria-pressed="false">Журнал</button></nav>
+      <header class="debug-heading"><h2 id="alerts-title">Оповещения</h2>
+        <form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form>
+        <div class="alert-head-actions">
+          <button id="alert-manage" aria-label="Редактировать список" title="Редактировать список" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 16L16 4l4 4L8 20H4z M13 7l4 4"/></svg></button>
+          <button id="alert-options" aria-label="Настройки оповещений" title="Настройки оповещений" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M7 2v12m0 5v3m10-20v4m0 5v11 M4 16.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M14 8.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/></svg></button>
+        </div>
+      </header>
     </dialog>
     <dialog class="drawing-style" id="alert-editor" aria-labelledby="alert-editor-title">
       <header class="debug-heading"><h2 id="alert-editor-title">Оповещение</h2>
@@ -77,15 +75,7 @@
       </div>
     </dialog>
     <dialog class="drawing-style" id="drawing-picker" aria-labelledby="drawing-picker-title">
-      <header class="debug-heading">
-        <button id="drawing-edit-mode" class="sheet-edit" type="button" aria-label="Редактировать разметку" title="Редактировать разметку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4l4 4L8 20H4z M13 7l4 4"/></svg></button>
-        <h2 id="drawing-picker-title">Инструменты рисования</h2>
-        <form method="dialog">
-          <button class="debug-close" type="submit" aria-label="Закрыть выбор инструмента">×</button>
-        </form>
-      </header>
-      <input class="sheet-search" id="drawing-search" type="search" aria-label="Поиск инструментов" placeholder="Поиск">
-      <nav id="drawing-groups" class="sheet-tabs" aria-label="Категории инструментов"></nav>
+      <div class="tool-scroll">
       <div class="drawing-tool-list" id="drawing-tool-list"></div>
       <section id="drawing-utilities" hidden>
       <fieldset id="drawing-magnet">
@@ -97,6 +87,16 @@
 
       <details id="drawing-visibility"><summary>Видимость объектов</summary></details>
       </section>
+      </div>
+      <nav id="drawing-groups" class="sheet-tabs" aria-label="Категории инструментов"></nav>
+      <input class="sheet-search" id="drawing-search" type="search" aria-label="Поиск инструментов" placeholder="Поиск">
+      <header class="debug-heading">
+        <button id="drawing-edit-mode" class="sheet-edit" type="button" aria-label="Редактировать разметку" title="Редактировать разметку"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16L16 4l4 4L8 20H4z M13 7l4 4"/></svg></button>
+        <h2 id="drawing-picker-title">Инструменты рисования</h2>
+        <form method="dialog">
+          <button class="debug-close" type="submit" aria-label="Закрыть выбор инструмента">×</button>
+        </form>
+      </header>
     </dialog>
     <dialog class="drawing-style" id="drawing-template" aria-label="Шаблоны стиля">
       <header class="debug-heading"><h2>Шаблоны стиля</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>

@@ -90,7 +90,10 @@ button.alert-row { cursor: pointer; }
 .alert-row.stopped { color: #aaaab0; }
 .alert-settings { padding: 8px 4px; color: #bdbdc5; font-size: 13px; overflow: auto; max-height: 30dvh; }
 .alert-settings summary { padding: 6px 0; cursor: pointer; }
-#alerts-dialog footer { padding: 5px; }
+#drawing-picker .tool-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+:is(#drawing-picker, #alerts-dialog, #indicators) > .debug-heading { flex: none; }
+#indicators[open] { display: flex; flex-direction: column; overflow: hidden; }
+#indicators .indicator-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #drawing-hud { background: #212124; }
 #drawing-hud button { background: #2c2c30; color: #e1e1e5; border-color: #414145; }
 #drawing-hud #drawing-delete { color: #ffa5ab; }

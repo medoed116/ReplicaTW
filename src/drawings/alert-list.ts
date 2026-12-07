@@ -39,7 +39,6 @@ function journal(): JournalEntry[] {
 
 export function alertList(rows: () => AlertRow[], status: (line: Drawing) => string, edit: (row: AlertRow) => void, remove: (row: AlertRow) => void) {
   const container = document.getElementById('alert-list')!;
-  const input = document.querySelector<HTMLInputElement>('#alert-search')!;
   const filter = document.querySelector<HTMLSelectElement>('#alert-filter')!;
   const tabs = document.querySelectorAll<HTMLButtonElement>('#alert-tabs button');
   let log = false, managing = false;
@@ -56,10 +55,8 @@ export function alertList(rows: () => AlertRow[], status: (line: Drawing) => str
     render();
   };
   function render() {
-    const query = input.value.trim().toLocaleLowerCase('ru');
     container.replaceChildren();
     function append(title: string, ticker: string, state: string, detail: string, kind: string, action?: () => void) {
-      if (![title, ticker, state, detail].join(' ').toLocaleLowerCase('ru').includes(query)) return false;
       const row = document.createElement(action ? 'button' : 'article');
       row.className = 'alert-row ' + kind;
       if (action) row.onclick = action;
@@ -79,10 +76,8 @@ export function alertList(rows: () => AlertRow[], status: (line: Drawing) => str
       for (const entry of journal()) {
         const price = createPriceLabelFormatter(entry.ticker)(entry.price);
         const row = append(entry.title, entry.ticker, 'Сработало', price + ' · ' + stamp.format(entry.time * 1000) + ' МСК', 'triggered');
-        if (row) {
-          swipeToDelete(row, () => { recordEvent({ ...entry, deleted: true }); render(); });
-          row.parentElement!.toggleAttribute('data-reveal', managing);
-        }
+        swipeToDelete(row, () => { recordEvent({ ...entry, deleted: true }); render(); });
+        row.parentElement!.toggleAttribute('data-reveal', managing);
       }
     } else {
       for (const row of rows().sort((a, b) => b.line.alert!.since - a.line.alert!.since)) {
@@ -91,8 +86,8 @@ export function alertList(rows: () => AlertRow[], status: (line: Drawing) => str
         const kind = active ? 'active' : fired ? 'triggered' : 'stopped';
         if (filter.value && filter.value !== kind) continue;
         const state = active ? 'Активно' : fired ? 'Остановлено — Сработало' : 'Остановлено — Вручную';
-        const shown = append(alertTitle(row), row.ticker, state, fired ? current.split(' · ')[1] : '', kind, () => edit(row));
-        if (shown && managing) {
+        append(alertTitle(row), row.ticker, state, fired ? current.split(' · ')[1] : '', kind, () => edit(row));
+        if (managing) {
           const button = document.createElement('button');
           button.className = 'remove-alert';
           button.textContent = 'Удалить оповещение';
@@ -101,7 +96,7 @@ export function alertList(rows: () => AlertRow[], status: (line: Drawing) => str
         }
       }
     }
-    if (!container.childElementCount) container.textContent = query ? 'Совпадений нет' : log ? 'Срабатываний пока нет' : 'Оповещений нет';
+    if (!container.childElementCount) container.textContent = log ? 'Срабатываний пока нет' : 'Оповещений нет';
   }
   for (const [i, tab] of tabs.entries()) tab.onclick = () => {
     log = i === 1;
@@ -109,6 +104,6 @@ export function alertList(rows: () => AlertRow[], status: (line: Drawing) => str
     filter.hidden = log;
     render();
   };
-  filter.onchange = input.oninput = render;
+  filter.onchange = render;
   return render;
 }
