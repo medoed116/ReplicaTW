@@ -96,10 +96,10 @@ input[type=checkbox], input[type=radio] { accent-color: #ccccd2; }
 
 @media (display-mode: standalone) {
   html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-  body { position: fixed; inset: 0; height: 100dvh; height: -webkit-fill-available; }
-  body > .shell { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; max-width: none; padding: 0; }
+  body { position: fixed; inset: 0; height: 100vh; height: 100dvh; }
+  body > .shell { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; min-height: 0; max-width: none; margin: 0; padding: 0; }
   .shell > .board {
-    border-radius: 0;
+    border: 0; border-radius: 0;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
   .chart-bottom { background: #29292c; }
