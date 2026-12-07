@@ -1,3 +1,4 @@
+import { fitStandaloneViewport } from "./ui/standalone-viewport";
 import { moscowTimeZone } from './data/moscow-time';
 import { clearCandleCache } from './data/market-storage';
 import { installBackup } from './storage/backup';
@@ -49,6 +50,7 @@ void fetch(import.meta.env.BASE_URL + 'data/data-report.json', { cache: 'no-stor
     document.querySelector<HTMLElement>('#data-report-status')!.textContent = 'Последняя сборка: отчёт недоступен.';
   });
 
+fitStandaloneViewport();
 installBackup();
 installDebugPanel();
 installMoexCheck();
