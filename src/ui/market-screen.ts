@@ -1,3 +1,4 @@
+import { installHunter } from './harmonic-scanner';
 import type { mountChart } from '../chart/candlesticks';
 import { demoCandles } from '../data/demo';
 import { findInstrument, minuteGridVersion, usesMinuteGrid } from '../data/instruments';
@@ -34,6 +35,7 @@ interface Selection {
 export function installMarketScreen(chart: ReturnType<typeof mountChart>): void {
   const preferences = readPreferences();
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
+  const hunter = installHunter(chart.harmonic,select);
   const legend = installMarketLegend();
   const showFrame = installTimeframePicker(preferences.timeframe, frame => void select(findInstrument(preferences.ticker)!, frame));
   const status = $<HTMLParagraphElement>('market-status');
@@ -73,6 +75,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   }
 
   function updateQuote(selection: Selection, history: CachedHistory): void {
+    hunter(selection.instrument,selection.frame,history);
     chart.setTapeMarket(selection.instrument.ticker, selection.frame, history.updatedAt);
     const last = history.candles.at(-1)!;
     const selected = selection.selectedCandle === undefined ? undefined : history.candles.find(candle => candle.time === selection.selectedCandle);
