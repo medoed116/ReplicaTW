@@ -1,5 +1,6 @@
+import type { Level } from './level-engine';
 import { harmonicOverlay } from './harmonic-overlay';
-import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, TrackingModeExitMode, createChart } from 'lightweight-charts';
+import { CandlestickSeries, LineSeries, ColorType, CrosshairMode, HistogramSeries, TrackingModeExitMode, createChart } from 'lightweight-charts';
 import type { ISeriesApi, Logical, MouseEventParams, UTCTimestamp } from 'lightweight-charts';
 import { createSeriesMarkers } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
@@ -95,7 +96,19 @@ export function mountChart(container: HTMLElement) {
   }
   const indicators = mountIndicators(chart, candles, setVolume);
 
+  const levels: ISeriesApi<'Line'>[] = [];
   return {
+    drawLevels(items: Level[]) {
+      while (levels.length > items.length) chart.removeSeries(levels.pop()!);
+      items.forEach((level, i) => {
+        const series = levels[i] ??= chart.addSeries(LineSeries, { lineWidth: 1, priceLineVisible: false,
+          lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
+        const start = currentData.find(c => c.time >= level.confirmedAt);
+        const end = currentData.at(-1);
+        series.applyOptions({ color: level.type === 'mirror' ? '#dba85b' : level.type === 'support' ? '#469988' : '#b16977' });
+        series.setData(start && end ? (start === end ? [end] : [start,end]).map(c => ({ time: c.time as UTCTimestamp, value: level.price })) : []);
+      });
+    },
     harmonic: harmonicOverlay(chart,candles),
     setCountdown,
     alertSnapshot: drawings.alertSnapshot,

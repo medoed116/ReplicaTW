@@ -1,3 +1,4 @@
+import { installLevels } from './gerchik-levels';
 import { installHunter } from './harmonic-scanner';
 import type { mountChart } from '../chart/candlesticks';
 import { demoCandles } from '../data/demo';
@@ -42,6 +43,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   });
   const hunter = installHunter(chart.harmonic,select);
   installElderPanel(chart, select);
+  installLevels(chart);
   const legend = installMarketLegend();
   const showFrame = installTimeframePicker(preferences.timeframe, frame => void select(findInstrument(preferences.ticker)!, frame));
   const status = $<HTMLParagraphElement>('market-status');
