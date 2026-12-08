@@ -10,6 +10,7 @@ import './elder-panel.css';
 
 const preferenceKey = 'pricesketch.elder.oscillator';
 const stylePreferenceKey = 'pricesketch.elder.trading-style';
+const flatPreferenceKey = 'pricesketch.elder.flat-filter';
 const scanInterval = 30_000;
 const price = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 8 });
 type TradingStyle = 'intraday' | 'swing';
@@ -42,6 +43,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
       <button type="button" role="tab" aria-selected="true" data-tab="scanner">Сканер</button>
       <button type="button" role="tab" aria-selected="false" data-tab="history">История</button>
     </nav>
+    <label class="elder-flat-filter"><input type="checkbox"> Фильтр боковика</label>
     <section class="elder-scanner" data-panel="scanner">
     <div class="elder-controls">
       <label>Осциллятор <select aria-label="Осциллятор">
@@ -69,6 +71,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
   const oscillatorSelect = dialog.querySelector<HTMLSelectElement>('select')!;
   const startButton = dialog.querySelector<HTMLButtonElement>('[data-action="start"]')!;
   const stopButton = dialog.querySelector<HTMLButtonElement>('[data-action="stop"]')!;
+  const flatFilterInput = dialog.querySelector<HTMLInputElement>('.elder-flat-filter input')!;
   const styleButtons = [...dialog.querySelectorAll<HTMLButtonElement>('[data-style]')];
   const rows = new Map<string, ScanRow>();
   const lastSeen = new Map<string, number>();
@@ -80,7 +83,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
   let audio: AudioContext | undefined;
   let titleTimer = 0;
   const originalTitle = document.title;
-  const updateHistory = installElderHistory(dialog, chart, () => oscillatorSelect.value as ElderOscillator);
+  const updateHistory = installElderHistory(dialog, chart, () => oscillatorSelect.value as ElderOscillator, () => flatFilterInput.checked);
   const tabButtons = [...dialog.querySelectorAll<HTMLButtonElement>('[data-tab]')];
   for (const button of tabButtons) button.addEventListener('click', () => {
     const tab = button.dataset.tab;
@@ -90,6 +93,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
 
   try { oscillatorSelect.value = localStorage.getItem(preferenceKey) === 'force' ? 'force' : 'stochastic'; } catch { /* Используется осциллятор по умолчанию. */ }
   try { tradingStyle = localStorage.getItem(stylePreferenceKey) === 'swing' ? 'swing' : 'intraday'; } catch { /* Используется режим по умолчанию. */ }
+  try { flatFilterInput.checked = localStorage.getItem(flatPreferenceKey) !== 'false'; } catch { flatFilterInput.checked = true; }
 
   const stateKey = (ticker: string, frame: Timeframe) => `${ticker}/${frame}`;
   function displayPrice(value?: number): string { return value === undefined ? '—' : price.format(value); }
@@ -106,7 +110,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
     if (instrument && frames.includes(current.timeframe) && current.candles.length) {
       rows.set(stateKey(instrument.ticker, current.timeframe), {
         instrument, timeframe: current.timeframe, candles: current.candles,
-        signal: elderSignal(current.candles, oscillatorSelect.value as ElderOscillator),
+        signal: elderSignal(current.candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked),
       });
     }
     renderRows();
@@ -131,7 +135,14 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
 
   oscillatorSelect.addEventListener('change', () => {
     try { localStorage.setItem(preferenceKey, oscillatorSelect.value); } catch { /* Выбор действует до закрытия страницы. */ }
-    for (const row of rows.values()) row.signal = elderSignal(row.candles, oscillatorSelect.value as ElderOscillator);
+    for (const row of rows.values()) row.signal = elderSignal(row.candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked);
+    renderRows();
+    updateHistory(current);
+  });
+
+  flatFilterInput.addEventListener('change', () => {
+    try { localStorage.setItem(flatPreferenceKey, String(flatFilterInput.checked)); } catch { /* Выбор действует до закрытия страницы. */ }
+    for (const row of rows.values()) row.signal = elderSignal(row.candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked);
     renderRows();
     updateHistory(current);
   });
@@ -161,7 +172,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
 
   function updateRow(instrument: Instrument, timeframe: Timeframe, candles: MoexCandle[], notify: boolean): void {
     const key = stateKey(instrument.ticker, timeframe);
-    const signal = elderSignal(candles, oscillatorSelect.value as ElderOscillator);
+    const signal = elderSignal(candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked);
     const seen = lastSeen.get(key);
     const row = { instrument, timeframe, candles, signal };
     rows.set(key, row);
