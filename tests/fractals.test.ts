@@ -14,7 +14,7 @@ test('Верхние фракталы направлены вверх, нижн�
   }));
 
   expect(fractals(candles)).toEqual([
-    { time: 120, position: 'aboveBar', color: '#ef7083', shape: 'arrowUp' },
-    { time: 120, position: 'belowBar', color: '#36c8a5', shape: 'arrowDown' },
+    { time: 120, price: 8, position: 'aboveBar', color: '#36c8a5' },
+    { time: 120, price: 0, position: 'belowBar', color: '#ef7083' },
   ]);
 });
