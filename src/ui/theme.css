@@ -13,15 +13,15 @@ button:focus-visible { outline-color: #a0a0a8; }
 }
 :is(.chart-toolbar, .drawing-hud) :is([data-active], [aria-pressed=true]),
 .toolbar-market, .toolbar-market button { background: #3a3a3e; color: #fff; border-color: #55555b; }
-:is(#indicators, #about-dialog, #chart-types, #debug-panel) {
+:is(#indicators, #strategies, #about-dialog, #chart-types, #debug-panel) {
   background: #232325; color: #e7e7eb; border: 1px solid #414145;
   border-radius: 24px; padding: 0 10px 12px;
 }
-:is(#indicators, #about-dialog, #chart-types, #debug-panel) .debug-heading {
+:is(#indicators, #strategies, #about-dialog, #chart-types, #debug-panel) .debug-heading {
   position: relative; justify-content: center; padding: 14px 45px; border: 0; min-height: 54px;
 }
-:is(#indicators, #about-dialog, #chart-types, #debug-panel) h2 { font-size: 17px; font-weight: 600; }
-:is(#indicators, #about-dialog, #chart-types, #debug-panel) .debug-close {
+:is(#indicators, #strategies, #about-dialog, #chart-types, #debug-panel) h2 { font-size: 17px; font-weight: 600; }
+:is(#indicators, #strategies, #about-dialog, #chart-types, #debug-panel) .debug-close {
   position: absolute; right: 2px; top: 7px; min-width: 38px; min-height: 38px;
   border-radius: 50%; background: #202022; color: #e7e7eb;
 }
@@ -109,3 +109,12 @@ input[type=checkbox], input[type=radio] { accent-color: #ccccd2; }
 html.ios-standalone { overflow: hidden; background: #29292c; }
 .ios-standalone body { position: absolute; inset: 0 0 auto; height: var(--standalone-height); overflow: hidden; }
 .ios-standalone body > .shell { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; max-width: none; margin: 0; padding: 0; }
+
+#strategies[open] { display: flex; flex-direction: column; max-height: 85dvh; overflow: hidden; }
+.strategy-list { min-height: 0; overflow-y: auto; display: grid; gap: 8px; padding-top: 10px; }
+.strategy-card { background: #303033; border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; }
+.strategy-card > button { width: 100%; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; }
+.strategy-card :is(button, label, summary) { min-height: 44px; }
+.strategy-card label { display: flex; align-items: center; gap: 8px; }
+.strategy-card summary { align-content: center; cursor: pointer; }
+.strategy-card button:disabled { color: var(--muted); }

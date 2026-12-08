@@ -23,7 +23,7 @@ type ScanRow = { instrument: Instrument; timeframe: Timeframe; signal: ElderSign
 
 export function installElderPanel(chart: ReturnType<typeof mountChart>, select: (instrument: Instrument, frame: Timeframe) => Promise<void>): void {
   document.querySelector<HTMLButtonElement>('#elder-open')!.addEventListener('click', () => {
-    document.querySelector<HTMLDialogElement>('#indicators')!.close();
+    document.querySelector<HTMLDialogElement>('#strategies')!.close();
     dialog.showModal();
   });
 

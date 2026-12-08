@@ -36,6 +36,10 @@ interface Selection {
 export function installMarketScreen(chart: ReturnType<typeof mountChart>): void {
   const preferences = readPreferences();
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
+  $('strategies-open').addEventListener('click', () => {
+    $<HTMLDialogElement>('indicators').close();
+    $<HTMLDialogElement>('strategies').showModal();
+  });
   const hunter = installHunter(chart.harmonic,select);
   installElderPanel(chart, select);
   const legend = installMarketLegend();
