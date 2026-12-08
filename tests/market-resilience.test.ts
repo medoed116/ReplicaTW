@@ -23,7 +23,7 @@ test('Некорректные свечи пропускаются с причи
 });
 
 test('При ошибке источника можно сохранить прежний снимок всех интервалов', async () => {
-  const output = await mkdtemp(join(tmpdir(), 'replicatw-fallback-'));
+  const output = await mkdtemp(join(tmpdir(), 'pricesketch-fallback-'));
   const updatedAt = '2026-12-04T09:00:00.000Z';
   const snapshot = { updatedAt, pages: 1, dataVersion: 1, lastMinute: time, candles: [valid] };
   try {
@@ -44,7 +44,7 @@ test('При ошибке источника можно сохранить пр�
 });
 
 test('При обрыве копирования ранее сохранённый снимок не повреждается', async () => {
-  const output = await mkdtemp(join(tmpdir(), 'replicatw-fallback-'));
+  const output = await mkdtemp(join(tmpdir(), 'pricesketch-fallback-'));
   const snapshot = { updatedAt: '2026-12-04T09:00:00.000Z', pages: 1, dataVersion: 2, candles: [valid] };
   try {
     await preservePrevious('IRUS.P', output, 2, async path => {
