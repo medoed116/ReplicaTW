@@ -118,3 +118,5 @@ html.ios-standalone { overflow: hidden; background: #29292c; }
 .strategy-card label { display: flex; align-items: center; gap: 8px; }
 .strategy-card summary { align-content: center; cursor: pointer; }
 .strategy-card button:disabled { color: var(--muted); }
+
+#gerchik-metrics { position:absolute; bottom:32px; left:4px; z-index:4; max-width:80%; background:#232325e6; padding:3px 6px; border-radius:5px; font-size:11px; pointer-events:none; }
