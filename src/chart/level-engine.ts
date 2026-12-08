@@ -86,7 +86,7 @@ export class LevelEngine {
     const atr5 = ranges5.length >= 5 ? average(ranges5, 5) : null;
     const atrD1 = ranges14.length >= 14 ? average(ranges14, 14) : null;
     const open = this.daily.find(bar => bar.time === dayStart)?.open;
-    return { dayStart, open, atr5, atrD1, levels: zones.map(z => z.level).filter(l => l.strengthScore > 0) };
+    return { dayStart, open, atr5, atrD1, levels: zones.filter(z => z.level.strengthScore > 0).map(z => ({ ...z.level, side: z.side })) };
   }
 
   snapshot(dayStart: number, currentPrice: number) {

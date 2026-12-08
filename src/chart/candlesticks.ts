@@ -1,3 +1,4 @@
+import type { BounceSetup } from './bounce-strategy';
 import type { Level } from './level-engine';
 import { harmonicOverlay } from './harmonic-overlay';
 import { CandlestickSeries, LineSeries, ColorType, CrosshairMode, HistogramSeries, TrackingModeExitMode, createChart } from 'lightweight-charts';
@@ -75,6 +76,8 @@ export function mountChart(container: HTMLElement) {
   let currentData: MoexCandle[] = [];
   let currentTicker: Instrument['ticker'] | undefined;
   let currentTimeframe: Timeframe = '1h';
+  const bounceMarkers = createSeriesMarkers(candles, []);
+  const bounceLines: ReturnType<typeof candles.createPriceLine>[] = [];
   const elderMarkers = createSeriesMarkers(candles, []);
   const marketStateListeners = new Set<(state: ChartMarketState) => void>();
   function notifyMarketState(): void {
@@ -98,6 +101,20 @@ export function mountChart(container: HTMLElement) {
 
   const levels: ISeriesApi<'Line'>[] = [];
   return {
+    drawBounce(setup?: BounceSetup) {
+      for (const line of bounceLines.splice(0)) candles.removePriceLine(line);
+      bounceMarkers.setMarkers([]);
+      if (!setup) return;
+      const long = setup.direction === 'LONG';
+      const indices = [setup.bars.bsuIndex, setup.bars.bpu1Index, setup.bars.bpu2Index];
+      bounceMarkers.setMarkers(indices.map((index, n) => ({
+        time: currentData[index].time as UTCTimestamp, text: ['БСУ','БПУ1','БПУ2'][n],
+        position: long ? 'belowBar' : 'aboveBar', shape: 'circle', size: .5, color: long ? green : red,
+      })));
+      for (const [title, price, color] of [['Entry',setup.entryPrice,'#b9bed0'],['SL',setup.stopLoss,red],['TP',setup.takeProfit,green]] as const) {
+        if (price !== null) bounceLines.push(candles.createPriceLine({ price, title, color, lineWidth: 1 }));
+      }
+    },
     drawLevels(items: Level[]) {
       while (levels.length > items.length) chart.removeSeries(levels.pop()!);
       items.forEach((level, i) => {
