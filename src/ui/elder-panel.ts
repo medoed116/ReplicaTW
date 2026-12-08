@@ -1,6 +1,7 @@
 import type { mountChart, ChartMarketState } from '../chart/candlesticks';
 import { elderSignal } from '../chart/elder-signals';
 import type { ElderOscillator, ElderSignal } from '../chart/elder-signals';
+import { installElderHistory } from './elder-history';
 import { instruments, intradaySeconds, timeframes } from '../data/instruments';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { loadDataVersion, loadMarketPage } from '../data/market';
@@ -37,6 +38,11 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
       <div><button type="button" data-action="collapse" aria-label="Свернуть панель">−</button>
       <button type="button" data-action="close" aria-label="Закрыть">×</button></div>
     </header>
+    <nav class="elder-tabs" role="tablist" aria-label="Режим панели">
+      <button type="button" role="tab" aria-selected="true" data-tab="scanner">Сканер</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="history">История</button>
+    </nav>
+    <section class="elder-scanner" data-panel="scanner">
     <div class="elder-controls">
       <label>Осциллятор <select aria-label="Осциллятор">
         <option value="stochastic">Stochastic (5,3)</option><option value="force">Force Index (2)</option>
@@ -46,7 +52,8 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
     </div>
     <p class="elder-summary" role="status">Выберите инструмент или запустите обход.</p>
     <p class="elder-method">Старший экран: EMA 65/130 и рост или снижение гистограммы MACD (60,130,45), рассчитанные по текущим свечам. Сильный сигнал требует разворота осциллятора и закрытия за экстремумом предыдущей свечи. Данные считаются по последней закрытой свече.</p>
-    <div class="elder-list"><div class="elder-list-head"><span>Инструмент · период</span><span>Сигнал</span><span>Вход · стоп</span></div><ul></ul></div>`;
+    <div class="elder-list"><div class="elder-list-head"><span>Инструмент · период</span><span>Сигнал</span><span>Вход · стоп</span></div><ul></ul></div>
+    </section>`;
   document.body.append(dialog);
 
   const badge = document.createElement('button');
@@ -73,6 +80,13 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
   let audio: AudioContext | undefined;
   let titleTimer = 0;
   const originalTitle = document.title;
+  const updateHistory = installElderHistory(dialog, chart, () => oscillatorSelect.value as ElderOscillator);
+  const tabButtons = [...dialog.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+  for (const button of tabButtons) button.addEventListener('click', () => {
+    const tab = button.dataset.tab;
+    for (const item of tabButtons) item.setAttribute('aria-selected', String(item === button));
+    for (const panel of dialog.querySelectorAll<HTMLElement>('[data-panel]')) panel.hidden = panel.dataset.panel !== tab;
+  });
 
   try { oscillatorSelect.value = localStorage.getItem(preferenceKey) === 'force' ? 'force' : 'stochastic'; } catch { /* Используется осциллятор по умолчанию. */ }
   try { tradingStyle = localStorage.getItem(stylePreferenceKey) === 'swing' ? 'swing' : 'intraday'; } catch { /* Используется режим по умолчанию. */ }
@@ -119,6 +133,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
     try { localStorage.setItem(preferenceKey, oscillatorSelect.value); } catch { /* Выбор действует до закрытия страницы. */ }
     for (const row of rows.values()) row.signal = elderSignal(row.candles, oscillatorSelect.value as ElderOscillator);
     renderRows();
+    updateHistory(current);
   });
 
   function showAlert(row: ScanRow): void {
@@ -180,6 +195,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
 
   function applyCurrent(state: ChartMarketState): void {
     current = state;
+    updateHistory(state);
     const instrument = instruments.find(candidate => candidate.ticker === state.ticker);
     if (instrument && visibleFrames().includes(state.timeframe) && state.candles.length) {
       updateRow(instrument, state.timeframe, state.candles, false);
