@@ -15,3 +15,9 @@ test('AO: бычья и медвежья дивергенции', () => {
   expect(bear).toEqual([{ kind: 'bearish', price: [{ time: 60, value: 5 }, { time: 180, value: 6 }],
     ao: [{ time: 60, value: 3 }, { time: 180, value: 2 }] }]);
 });
+
+test('Дивергенция RSI: находит бычье расхождение цены и RSI', () => {
+  const result = findDivergences(candles([5, 2, 5, 1, 5], 'low'), ao([50, 28, 50, 36, 50]), 1);
+  expect(result).toEqual([{ kind: 'bullish', price: [{ time: 60, value: 2 }, { time: 180, value: 1 }],
+    ao: [{ time: 60, value: 28 }, { time: 180, value: 36 }] }]);
+});

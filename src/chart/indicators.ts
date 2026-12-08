@@ -45,9 +45,17 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
   let profile: ISeriesPrimitive | undefined;
   const markers = createSeriesMarkers(candles, []);
   const configs = new Map<Kind, number>();
-  const divergenceToggle = document.querySelector<HTMLInputElement>('#ao-divergence')!;
-  const divergenceKey = 'replicatw.indicators.ao-divergence';
-  try { divergenceToggle.checked = localStorage.getItem(divergenceKey) === 'true'; } catch { /* Хранилище может быть недоступно. */ }
+  const divergenceToggles = [
+    { kind: 'AO' as const, input: document.querySelector<HTMLInputElement>('#ao-divergence')!, key: 'replicatw.indicators.ao-divergence' },
+    { kind: 'RSI' as const, input: document.querySelector<HTMLInputElement>('#rsi-divergence')!, key: 'replicatw.indicators.rsi-divergence' },
+  ];
+  for (const toggle of divergenceToggles) {
+    try { toggle.input.checked = localStorage.getItem(toggle.key) === 'true'; } catch { /* Хранилище может быть недоступно. */ }
+    toggle.input.onchange = () => {
+      try { localStorage.setItem(toggle.key, String(toggle.input.checked)); } catch { /* Настройка действует до закрытия страницы. */ }
+      render();
+    };
+  }
   const refreshLabels = indicatorLabel(candles, () => isHidden('indicators') ? [] : [...configs].flatMap(([kind, period]) => {
     if (kind === 'Alligator') return ['Alligator (13, 8, 5)'];
     if (kind === 'Fractals') return ['Fractals (5)'];
@@ -63,13 +71,10 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     const period = row.querySelector<HTMLInputElement>('input[type=number]')!;
     if (period) period.value = String(Math.max(2, Math.min(500, Math.floor(Number(period.value) || 14))));
     if (enabled) configs.set(kind, period ? Number(period.value) : 0); else configs.delete(kind);
-    if (kind === 'AO') divergenceToggle.disabled = !enabled;
+    const divergenceToggle = divergenceToggles.find(toggle => toggle.kind === kind);
+    if (divergenceToggle) divergenceToggle.input.disabled = !enabled;
     render();
   });
-  divergenceToggle.onchange = () => {
-    try { localStorage.setItem(divergenceKey, String(divergenceToggle.checked)); } catch { /* Настройка действует до закрытия страницы. */ }
-    render();
-  };
   const volumeToggle = document.querySelector<HTMLInputElement>('#volume-toggle')!;
   volumeToggle.checked = readVolumePreference();
   if (volumeToggle.checked) setVolume(true);
@@ -91,9 +96,11 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     refreshLabels();
     if (isHidden('indicators')) { markers.setMarkers([]); return; }
     const priceMarkers = configs.has('Fractals') ? fractals(data) : [];
-    const divergences = configs.has('AO') && divergenceToggle.checked
+    const aoDivergences = configs.has('AO') && divergenceToggles[0].input.checked
       ? findDivergences(data, williamsOscillators(data).ao) : [];
-    markers.setMarkers([...priceMarkers, ...divergences.map(item => ({
+    const rsiDivergences = configs.has('RSI') && divergenceToggles[1].input.checked
+      ? findDivergences(data, rsi(data, configs.get('RSI') ?? 14)) : [];
+    markers.setMarkers([...priceMarkers, ...[...aoDivergences, ...rsiDivergences].map(item => ({
       time: item.price[1].time as UTCTimestamp,
       position: item.kind === 'bullish' ? 'belowBar' as const : 'aboveBar' as const,
       color: item.kind === 'bullish' ? '#36c8a5' : '#ef7083',
@@ -113,7 +120,7 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
         histogram.setData(values.map((item, index) => ({ ...item,
           color: index === 0 || item.value >= values[index - 1].value ? '#36c8a5' : '#ef7083' })));
         series.push(histogram);
-        if (kind === 'AO') for (const pair of divergences) {
+        if (kind === 'AO') for (const pair of aoDivergences) {
           const segment = chart.addSeries(LineSeries, { color: pair.kind === 'bullish' ? '#36c8a5' : '#ef7083',
             lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane);
           segment.setData(pair.ao.map(item => ({ time: item.time as UTCTimestamp, value: item.value })));
@@ -128,8 +135,15 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
       if (kind === 'SMA') line(sma(close, period), '#f1c65a', 0);
       if (kind === 'EMA') line(ema(close, period), '#a58bff', 0);
       if (kind === 'RSI') {
-        line(rsi(data, period), '#bd93ff', chart.panes().length);
+        const pane = chart.panes().length;
+        line(rsi(data, period), '#bd93ff', pane);
         indicatorLabel(series[series.length - 1], () => ['RSI (' + period + ')']);
+        for (const pair of rsiDivergences) {
+          const segment = chart.addSeries(LineSeries, { color: pair.kind === 'bullish' ? '#36c8a5' : '#ef7083',
+            lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane);
+          segment.setData(pair.ao.map(item => ({ time: item.time as UTCTimestamp, value: item.value })));
+          series.push(segment);
+        }
       }
       if (kind === 'MACD') {
         const fast = ema(close, period);
