@@ -1,7 +1,7 @@
-import type { BounceSetup } from './bounce-strategy';
+import type { GerchikSetup } from './gerchik-scanner';
 import type { Level } from './level-engine';
 import { harmonicOverlay } from './harmonic-overlay';
-import { CandlestickSeries, LineSeries, ColorType, CrosshairMode, HistogramSeries, TrackingModeExitMode, createChart } from 'lightweight-charts';
+import { CandlestickSeries, BaselineSeries, LineSeries, ColorType, CrosshairMode, HistogramSeries, TrackingModeExitMode, createChart } from 'lightweight-charts';
 import type { ISeriesApi, Logical, MouseEventParams, UTCTimestamp } from 'lightweight-charts';
 import { createSeriesMarkers } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
@@ -77,6 +77,7 @@ export function mountChart(container: HTMLElement) {
   let currentTicker: Instrument['ticker'] | undefined;
   let currentTimeframe: Timeframe = '1h';
   const bounceMarkers = createSeriesMarkers(candles, []);
+  const zones: ISeriesApi<'Baseline'>[] = [];
   const bounceLines: ReturnType<typeof candles.createPriceLine>[] = [];
   const elderMarkers = createSeriesMarkers(candles, []);
   const marketStateListeners = new Set<(state: ChartMarketState) => void>();
@@ -101,16 +102,44 @@ export function mountChart(container: HTMLElement) {
 
   const levels: ISeriesApi<'Line'>[] = [];
   return {
-    drawBounce(setup?: BounceSetup) {
+    drawSetup(setup?: GerchikSetup) {
       for (const line of bounceLines.splice(0)) candles.removePriceLine(line);
       bounceMarkers.setMarkers([]);
+      for (const zone of zones.splice(0)) chart.removeSeries(zone);
       if (!setup) return;
       const long = setup.direction === 'LONG';
       const indices = [setup.bars.bsuIndex, setup.bars.bpu1Index, setup.bars.bpu2Index];
       bounceMarkers.setMarkers(indices.map((index, n) => ({
-        time: currentData[index].time as UTCTimestamp, text: ['БСУ','БПУ1','БПУ2'][n],
+        time: currentData[index].time as UTCTimestamp, text: (setup.strategy === 'BOUNCE' ? ['БСУ','БПУ1','БПУ2'] : ['Поджатие / База','Пробой',setup.mode === 'RETEST' ? 'Ретест' : 'Импульс'])[n],
         position: long ? 'belowBar' : 'aboveBar', shape: 'circle', size: .5, color: long ? green : red,
       })));
+      const band = (from: number, to: number, bottom: number, top: number, color: string) => {
+        if (!currentData[from] || !currentData[to] || from >= to) return;
+        const series = chart.addSeries(BaselineSeries, {
+          baseValue: { type: 'price', price: bottom }, topLineColor: color, bottomLineColor: color,
+          topFillColor1: color + '25', topFillColor2: color + '25',
+          bottomFillColor1: color + '25', bottomFillColor2: color + '25',
+          priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+          autoscaleInfoProvider: () => null,
+        });
+        series.setData([from,to].map(i => ({ time: currentData[i].time as UTCTimestamp, value: top })));
+        zones.push(series);
+      };
+      const start = setup.bars.bpu2Index;
+      const end = Math.min(start + 6, currentData.length - 1);
+      band(start,end,setup.entryPrice,setup.stopLoss,red);
+      if (setup.takeProfit !== null) band(start,end,setup.entryPrice,setup.takeProfit,green);
+      if (setup.strategy === 'BREAKOUT') {
+        const base = currentData.slice(setup.baseStart,setup.breakoutIndex);
+        band(setup.baseStart,setup.breakoutIndex,Math.min(...base.map(b=>b.low)),Math.max(...base.map(b=>b.high)),'#dba85b');
+      }
+      const caption = document.querySelector<HTMLElement>('#bounce-chart');
+      if (caption) {
+        caption.hidden = false;
+        caption.textContent = 'R:R = 1:' + (setup.riskRewardRatio?.toFixed(1) ?? '—')
+          + ' | ATR пройден: ' + (setup.atrUsedPercent?.toFixed(0) ?? '—') + '%'
+          + (setup.rejectionReason ? ' · ' + setup.rejectionReason : '');
+      }
       for (const [title, price, color] of [['Entry',setup.entryPrice,'#b9bed0'],['SL',setup.stopLoss,red],['TP',setup.takeProfit,green]] as const) {
         if (price !== null) bounceLines.push(candles.createPriceLine({ price, title, color, lineWidth: 1 }));
       }
@@ -122,7 +151,7 @@ export function mountChart(container: HTMLElement) {
           lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
         const start = currentData.find(c => c.time >= level.confirmedAt);
         const end = currentData.at(-1);
-        series.applyOptions({ color: level.type === 'mirror' ? '#dba85b' : level.type === 'support' ? '#469988' : '#b16977' });
+        series.applyOptions({ title: 'D1 · сила ' + level.strengthScore, lastValueVisible: true, color: level.type === 'mirror' ? '#dba85b' : level.type === 'support' ? '#469988' : '#b16977' });
         series.setData(start && end ? (start === end ? [end] : [start,end]).map(c => ({ time: c.time as UTCTimestamp, value: level.price })) : []);
       });
     },
