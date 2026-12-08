@@ -4,7 +4,7 @@ import { timeframes } from '../src/data/instruments';
 import type { Timeframe } from '../src/data/instruments';
 import type { MarketPage } from '../src/data/market';
 
-const previousBase = 'https://medoed116.github.io/ReplicaTW/data/market/';
+const previousBase = 'https://medoed116.github.io/pricesketch/data/market/';
 
 type Get = (path: string) => Promise<unknown>;
 
@@ -60,7 +60,7 @@ export async function preservePrevious(ticker: string, output: string, dataVersi
 }
 
 export async function copyPreviousDiagnostic(): Promise<void> {
-  const response = await fetch('https://medoed116.github.io/ReplicaTW/data/sber-1h.json', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+  const response = await fetch('https://medoed116.github.io/pricesketch/data/sber-1h.json', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Прежняя карточка SBER недоступна: HTTP ${response.status}`);
   const text = await response.text();
   const data = JSON.parse(text);

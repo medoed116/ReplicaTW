@@ -1,6 +1,6 @@
 const tokenKey = 'replicatw.github.actions-token';
 const dispatchKey = 'replicatw.github.last-dispatch';
-const dispatchUrl = 'https://api.github.com/repos/medoed116/ReplicaTW/actions/workflows/pages.yml/dispatches';
+const dispatchUrl = 'https://api.github.com/repos/medoed116/pricesketch/actions/workflows/pages.yml/dispatches';
 const cooldown = 3 * 60_000;
 const waitLimit = 6 * 60_000;
 // Запрос с токеном проходит мимо перехватчика сетевых запросов для 🐞.
@@ -17,8 +17,8 @@ function readToken(): string | null {
 function dispatchError(status: number): string {
   switch (status) {
     case 401: return 'GitHub отклонил токен. Проверьте, что он действителен и срок его действия не истёк.';
-    case 403: return 'GitHub запретил запуск. Проверьте доступ токена к ReplicaTW и право Actions: Read and write.';
-    case 404: return 'GitHub не нашёл репозиторий или pages.yml. Проверьте, что токену доступен medoed116/ReplicaTW.';
+    case 403: return 'GitHub запретил запуск. Проверьте доступ токена к pricesketch и право Actions: Read and write.';
+    case 404: return 'GitHub не нашёл репозиторий или pages.yml. Проверьте, что токену доступен medoed116/pricesketch.';
     case 422: return 'GitHub не принял запрос. Проверьте ветку main и разрешён ли ручной запуск pages.yml.';
     default: return `GitHub вернул HTTP ${status}.`;
   }

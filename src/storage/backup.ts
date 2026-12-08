@@ -45,7 +45,7 @@ export function installBackup(): void {
       const data = { version: 1, drawings: await exportDrawings(), settings };
       const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
       const link = document.createElement('a');
-      link.href = url; link.download = 'replicatw-backup.json'; link.click();
+      link.href = url; link.download = 'pricesketch-backup.json'; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       status.textContent = 'Файл сохранён.';
     } catch (error) { status.textContent = String(error); }
