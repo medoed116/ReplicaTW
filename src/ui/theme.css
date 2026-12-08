@@ -120,3 +120,6 @@ html.ios-standalone { overflow: hidden; background: #29292c; }
 .strategy-card button:disabled { color: var(--muted); }
 
 #gerchik-metrics { position:absolute; bottom:32px; left:4px; z-index:4; max-width:80%; background:#232325e6; padding:3px 6px; border-radius:5px; font-size:11px; pointer-events:none; }
+
+#bounce-chart { position:absolute; bottom:64px; left:4px; z-index:4; max-width:75%; background:#232325ed; padding:4px; font-size:11px; pointer-events:none; }
+#bounce-status { font-size:12px; }

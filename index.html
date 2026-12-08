@@ -37,6 +37,7 @@
             <span id="alert-notice-message"></span>
             <button type="button" id="alert-notice-dismiss" aria-label="Закрыть сообщение">×</button>
           </div>
+          <output id="bounce-chart" hidden></output>
           <output id="gerchik-metrics" hidden></output>
           <div id="chart" role="region" aria-label="Свечной график"></div>
         </div>
@@ -109,7 +110,8 @@
           <label><input type="checkbox" id="hunter-enabled"> Показывать паттерны на графике</label>
         </section>
         <div class="strategy-card"><button type="button" id="elder-open">Три экрана Элдера</button></div>
-        <div class="strategy-card"><label><input type="checkbox" id="gerchik-levels"> Уровни D1 и ATR (Герчик)</label></div>
+        <div class="strategy-card"><label><input type="checkbox" id="gerchik-levels"> Уровни D1 и ATR (Герчик)</label><label><input type="checkbox" id="bounce-toggle"> Отбой от уровня</label>
+          <output id="bounce-status" aria-live="polite"></output></div>
       </div>
       <header class="debug-heading"><h2 id="strategies-title">Стратегии</h2><form method="dialog"><button class="debug-close" aria-label="Закрыть">×</button></form></header>
     </dialog>
