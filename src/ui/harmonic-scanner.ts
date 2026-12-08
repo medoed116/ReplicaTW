@@ -27,7 +27,7 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
     <label><input name="ratios" type="checkbox" checked> Коэффициенты</label>
     <label><input name="fill" type="checkbox" checked> Заливка</label>
     <label><input name="broken" type="checkbox" checked> Сломанные модели</label>`;
-  open.closest('label')!.after(settings);
+  document.getElementById('hunter-card')!.append(settings);
   const controls=Array.from(settings.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select'));
   const values = new Map(controls.map(input=>[input.name,input]));
   const checked=(name:string)=>(values.get(name) as HTMLInputElement).checked;
@@ -161,7 +161,7 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
   dialog.onclose=()=>scan?.abort();
   open.onclick=async event=>{
     event.preventDefault();
-    document.querySelector<HTMLDialogElement>('#indicators')!.close();
+    document.querySelector<HTMLDialogElement>('#strategies')!.close();
     dialog.showModal();scan?.abort();scan=new AbortController();
     const signal=scan.signal;
     failures.clear();render();
