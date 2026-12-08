@@ -1,0 +1,93 @@
+.elder-sheet {
+  --surface: #1a2431;
+  --border: #2a3a4e;
+  --accent: #36c8a5;
+  --muted: #9caac0;
+  position: fixed;
+  inset: auto 0 max(6px, env(safe-area-inset-bottom));
+  display: none;
+  flex-direction: column;
+  width: min(560px, calc(100% - 12px));
+  height: min(78dvh, 680px);
+  max-height: calc(94dvh - env(safe-area-inset-bottom));
+  margin: 0 auto;
+  padding: 0 10px 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: #151d28;
+  color: #e6edf9;
+  font-family: -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  box-shadow: 0 12px 50px #0009;
+}
+.elder-sheet[open] { display: flex; }
+.elder-sheet::backdrop { background: #050910a8; }
+.elder-sheet .debug-heading {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  margin: 0 -10px;
+  padding: 6px 10px 6px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.elder-sheet .debug-heading h2 { margin: 0; font-size: 17px; }
+.elder-sheet .debug-heading > div { display: flex; gap: 6px; }
+.elder-sheet .debug-heading button,
+.elder-controls button,
+.elder-badge {
+  min-width: 40px;
+  min-height: 38px;
+  border: 1px solid #3b4b61;
+  border-radius: 10px;
+  background: #202d3d;
+  color: #e6edf9;
+  font-size: 16px;
+  touch-action: manipulation;
+}
+.elder-controls {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 0 6px;
+}
+.elder-controls label { display: flex; flex: 1 1 100%; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }
+.elder-controls select {
+  min-width: 155px;
+  min-height: 40px;
+  padding: 0 9px;
+  border: 1px solid #36475d;
+  border-radius: 9px;
+  background: #101721;
+  color: #e6edf9;
+}
+.elder-controls button { flex: 1; min-height: 42px; font-size: 13px; font-weight: 650; }
+.elder-controls [data-action="start"] { background: #153b36; color: #70dfc1; border-color: #28685d; }
+.elder-controls button:disabled { opacity: .48; }
+.elder-summary { flex: none; margin: 3px 0 7px; color: #f0ca70; font-size: 13px; font-variant-numeric: tabular-nums; }
+.elder-method { flex: none; max-height: 4.2em; overflow: auto; margin: 0 0 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.elder-list { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 10px; }
+.elder-list-head, .elder-row { display: grid; grid-template-columns: minmax(95px, 1.1fr) minmax(100px, 1fr) minmax(100px, 1fr); align-items: center; gap: 6px; }
+.elder-list-head { position: sticky; top: 0; z-index: 1; min-height: 34px; padding: 0 8px; background: #1d2938; color: var(--muted); font-size: 10px; }
+.elder-list ul { margin: 0; padding: 0; list-style: none; }
+.elder-list li + li { border-top: 1px solid #263447; }
+.elder-row { width: 100%; min-height: 48px; padding: 5px 8px; border: 0; background: transparent; color: #dce5f2; text-align: left; font: inherit; font-size: 11px; touch-action: manipulation; }
+.elder-row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.elder-row small { color: var(--muted); font-size: 10px; }
+.elder-row strong { color: #aebbd0; font-size: 10px; }
+.elder-strong-buy strong { color: #36c8a5; }
+.elder-strong-sell strong { color: #ef7083; }
+.elder-early-buy strong { color: #f1c65a; }
+.elder-badge { position: fixed; z-index: 20; right: max(12px, env(safe-area-inset-right)); bottom: calc(58px + env(safe-area-inset-bottom)); padding: 0 14px; border-radius: 20px; background: #153b36; color: #70dfc1; box-shadow: 0 3px 16px #0008; }
+.elder-badge[hidden] { display: none; }
+.elder-flash { animation: elder-flash 700ms ease-in-out 3; }
+@keyframes elder-flash { 50% { background: #24534b; } }
+@media (max-width: 380px) {
+  .elder-sheet { width: calc(100% - 8px); padding-inline: 7px; }
+  .elder-list-head, .elder-row { grid-template-columns: minmax(78px, 1fr) minmax(88px, 1fr) minmax(80px, 1fr); gap: 4px; }
+  .elder-row { padding-inline: 5px; font-size: 10px; }
+}

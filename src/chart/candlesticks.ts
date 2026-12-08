@@ -15,6 +15,12 @@ import { installPriceScaleControls } from './price-scale';
 const green = '#36c8a5';
 const red = '#ef7083';
 
+export interface ChartMarketState {
+  ticker?: Instrument['ticker'];
+  timeframe: Timeframe;
+  candles: MoexCandle[];
+}
+
 function candleBar(candle: MoexCandle) {
   return { ...candle, time: candle.time as UTCTimestamp };
 }
@@ -66,6 +72,12 @@ export function mountChart(container: HTMLElement) {
   let volume: ISeriesApi<'Histogram'> | undefined;
   let currentData: MoexCandle[] = [];
   let currentTicker: Instrument['ticker'] | undefined;
+  let currentTimeframe: Timeframe = '1h';
+  const marketStateListeners = new Set<(state: ChartMarketState) => void>();
+  function notifyMarketState(): void {
+    const state = { ticker: currentTicker, timeframe: currentTimeframe, candles: currentData };
+    for (const listener of marketStateListeners) listener(state);
+  }
   function setVolume(visible: boolean): void {
     if (volume) chart.removeSeries(volume);
     volume = undefined;
@@ -87,6 +99,11 @@ export function mountChart(container: HTMLElement) {
     alertSnapshot: drawings.alertSnapshot,
     checkAlerts: drawings.checkAlerts,
     setTapeMarket: types.setMarket,
+    subscribeMarketState(listener: (state: ChartMarketState) => void): () => void {
+      marketStateListeners.add(listener);
+      listener({ ticker: currentTicker, timeframe: currentTimeframe, candles: currentData });
+      return () => marketStateListeners.delete(listener);
+    },
     show(data: MoexCandle[], timeframe: Timeframe, prepend: number | null, ticker?: Instrument['ticker']): void {
       const scale = chart.timeScale();
       const range = prepend === null ? null : scale.getVisibleLogicalRange();
@@ -94,6 +111,7 @@ export function mountChart(container: HTMLElement) {
       scale.applyOptions({ timeVisible: timeframe !== 'D' && timeframe !== 'W' && timeframe !== 'M' });
       candles.setData(data.map(candleBar));
       currentData = data;
+      currentTimeframe = timeframe;
       types.setData(data);
       volume?.setData(data.map(volumeBar));
 
@@ -106,6 +124,7 @@ export function mountChart(container: HTMLElement) {
       currentTicker = ticker;
       drawings.setMarket(data, timeframe, ticker);
       indicators.setData(data);
+      notifyMarketState();
     },
     updateTail(previous: MoexCandle[], data: MoexCandle[], start: number): void {
       const scale = chart.timeScale();
@@ -132,6 +151,7 @@ export function mountChart(container: HTMLElement) {
       types.updateTail(data, start, rewrite ? removed : 0);
       drawings.updateData(data);
       indicators.setData(data);
+      notifyMarketState();
     },
     onNearStart(load: () => void): void {
       chart.timeScale().subscribeVisibleLogicalRangeChange(range => {

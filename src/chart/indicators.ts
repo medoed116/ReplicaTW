@@ -43,6 +43,7 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
   let data: MoexCandle[] = [];
   let series: ISeriesApi<'Line' | 'Histogram'>[] = [];
   let profile: ISeriesPrimitive | undefined;
+  let updateFractals: (() => void) | undefined;
   const markers = createSeriesMarkers(candles, []);
   const configs = new Map<Kind, number>();
   const divergenceToggles = [
@@ -62,6 +63,28 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     if (kind === 'SMA' || kind === 'EMA' || kind === 'Профиль объёма') return [kind + ' (' + period + ')'];
     return [];
   }));
+  candles.attachPrimitive({
+    attached(params) { updateFractals = params.requestUpdate; },
+    paneViews: () => [{ zOrder: () => 'top', renderer: () => ({ draw(target) {
+      if (!configs.has('Fractals') || isHidden('indicators')) return;
+      target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+        for (const marker of fractals(data)) {
+          const x = chart.timeScale().timeToCoordinate(marker.time);
+          const y = candles.priceToCoordinate(marker.price);
+          if (x === null || y === null || x < 0 || x > mediaSize.width) continue;
+          const tipY = marker.position === 'aboveBar' ? y - 6 : y + 6;
+          const baseY = marker.position === 'aboveBar' ? y + 2 : y - 2;
+          context.fillStyle = marker.color;
+          context.beginPath();
+          context.moveTo(x, tipY);
+          context.lineTo(x - 4, baseY);
+          context.lineTo(x + 4, baseY);
+          context.closePath();
+          context.fill();
+        }
+      });
+    } }) }],
+  });
   const dialog = document.querySelector<HTMLDialogElement>('#indicators')!;
   document.querySelector<HTMLButtonElement>('#indicators-toggle')!.onclick = () => dialog.showModal();
   dialog.querySelectorAll<HTMLInputElement>('[data-kind] input').forEach(input => input.onchange = () => {
@@ -95,17 +118,17 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     series = [];
     refreshLabels();
     if (isHidden('indicators')) { markers.setMarkers([]); return; }
-    const priceMarkers = configs.has('Fractals') ? fractals(data) : [];
     const aoDivergences = configs.has('AO') && divergenceToggles[0].input.checked
       ? findDivergences(data, williamsOscillators(data).ao) : [];
     const rsiDivergences = configs.has('RSI') && divergenceToggles[1].input.checked
       ? findDivergences(data, rsi(data, configs.get('RSI') ?? 14)) : [];
-    markers.setMarkers([...priceMarkers, ...[...aoDivergences, ...rsiDivergences].map(item => ({
+    markers.setMarkers([...aoDivergences, ...rsiDivergences].map(item => ({
       time: item.price[1].time as UTCTimestamp,
       position: item.kind === 'bullish' ? 'belowBar' as const : 'aboveBar' as const,
       color: item.kind === 'bullish' ? '#36c8a5' : '#ef7083',
       shape: item.kind === 'bullish' ? 'arrowUp' as const : 'arrowDown' as const,
-    }))].sort((a, b) => Number(a.time) - Number(b.time)));
+    })).sort((a, b) => Number(a.time) - Number(b.time)));
+    updateFractals?.();
     const close = data.map(c => point(c, c.close));
     const line = (values: Point[], color: string, pane: number) => {
       const item = chart.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true }, pane);

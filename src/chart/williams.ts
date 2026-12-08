@@ -40,10 +40,10 @@ export function fractals(candles: readonly MoexCandle[]) {
     const neighbors = [candles[index - 2], candles[index - 1], candles[index + 1], candles[index + 2]];
     const markers = [];
     if (neighbors.every(other => candle.high > other.high)) markers.push({
-      time: candle.time as UTCTimestamp, position: 'aboveBar' as const, color: '#ef7083', shape: 'arrowUp' as const,
+      time: candle.time as UTCTimestamp, price: candle.high, position: 'aboveBar' as const, color: '#36c8a5',
     });
     if (neighbors.every(other => candle.low < other.low)) markers.push({
-      time: candle.time as UTCTimestamp, position: 'belowBar' as const, color: '#36c8a5', shape: 'arrowDown' as const,
+      time: candle.time as UTCTimestamp, price: candle.low, position: 'belowBar' as const, color: '#ef7083',
     });
     return markers;
   });
