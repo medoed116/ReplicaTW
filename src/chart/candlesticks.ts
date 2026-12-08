@@ -1,6 +1,7 @@
 import { harmonicOverlay } from './harmonic-overlay';
 import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, TrackingModeExitMode, createChart } from 'lightweight-charts';
 import type { ISeriesApi, Logical, MouseEventParams, UTCTimestamp } from 'lightweight-charts';
+import { createSeriesMarkers } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
 import type { Instrument, Timeframe } from '../data/instruments';
 import { mountDrawingEngine } from '../drawings/engine';
@@ -73,6 +74,7 @@ export function mountChart(container: HTMLElement) {
   let currentData: MoexCandle[] = [];
   let currentTicker: Instrument['ticker'] | undefined;
   let currentTimeframe: Timeframe = '1h';
+  const elderMarkers = createSeriesMarkers(candles, []);
   const marketStateListeners = new Set<(state: ChartMarketState) => void>();
   function notifyMarketState(): void {
     const state = { ticker: currentTicker, timeframe: currentTimeframe, candles: currentData };
@@ -99,6 +101,25 @@ export function mountChart(container: HTMLElement) {
     alertSnapshot: drawings.alertSnapshot,
     checkAlerts: drawings.checkAlerts,
     setTapeMarket: types.setMarket,
+    setElderMarkers(markers: { time: number; side: 'buy' | 'sell'; early?: boolean }[]): void {
+      elderMarkers.setMarkers(markers.map(marker => ({
+        time: marker.time as UTCTimestamp,
+        position: marker.side === 'buy' ? 'belowBar' : 'aboveBar',
+        color: marker.side === 'buy' ? green : red,
+        shape: marker.side === 'buy' ? 'arrowUp' : 'arrowDown',
+        text: marker.early ? 'E' : marker.side === 'buy' ? 'B' : 'S',
+        size: 1,
+      })));
+    },
+    focusCandle(time: number): boolean {
+      const index = currentData.findIndex(candle => candle.time === time);
+      if (index < 0) return false;
+      const scale = chart.timeScale();
+      const visible = scale.getVisibleLogicalRange();
+      const span = visible ? Math.max(30, visible.to - visible.from) : Math.min(100, currentData.length);
+      scale.setVisibleLogicalRange({ from: Math.max(0, index - span / 2) as Logical, to: (index + span / 2) as Logical });
+      return true;
+    },
     subscribeMarketState(listener: (state: ChartMarketState) => void): () => void {
       marketStateListeners.add(listener);
       listener({ ticker: currentTicker, timeframe: currentTimeframe, candles: currentData });

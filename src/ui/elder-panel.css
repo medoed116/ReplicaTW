@@ -73,6 +73,24 @@
 .elder-controls button { flex: 1; min-height: 42px; font-size: 13px; font-weight: 650; }
 .elder-controls [data-action="start"] { background: #153b36; color: #70dfc1; border-color: #28685d; }
 .elder-controls button:disabled { opacity: .48; }
+.elder-scanner { min-height: 0; flex: 1; display: flex; flex-direction: column; }
+.elder-scanner[hidden], .elder-history[hidden] { display: none; }
+.elder-tabs { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 7px 0 2px; }
+.elder-tabs button { min-height: 40px; border: 1px solid var(--border); border-radius: 10px; background: #101721; color: var(--muted); font: inherit; font-size: 13px; touch-action: manipulation; }
+.elder-tabs button[aria-selected="true"] { border-color: #28685d; background: #153b36; color: #70dfc1; }
+.elder-history { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.elder-diagnostics { flex: none; margin: 7px 0; padding: 8px; border: 1px solid var(--border); border-radius: 9px; color: #c5d1e2; font-size: 11px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.elder-markers { flex: none; display: flex; align-items: center; gap: 8px; min-height: 38px; color: #dce5f2; font-size: 12px; }
+.elder-markers input { width: 18px; height: 18px; accent-color: var(--accent); }
+.elder-history-summary { flex: none; margin: 4px 0 8px; color: #f0ca70; font-size: 12px; }
+.elder-history-list { min-height: 0; flex: 1; overflow: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 10px; }
+.elder-history-list li + li { border-top: 1px solid #263447; }
+.elder-history-row { width: 100%; min-height: 60px; display: grid; grid-template-columns: minmax(92px, 1fr) minmax(130px, 1.3fr) auto; align-items: center; gap: 6px; padding: 7px; border: 0; background: transparent; color: #dce5f2; text-align: left; font: inherit; font-size: 10px; touch-action: manipulation; }
+.elder-history-row span:first-child { display: flex; flex-direction: column; gap: 3px; }
+.elder-history-row small { color: var(--muted); font-size: 9px; }
+.elder-history-row b { white-space: nowrap; color: #f0ca70; font-size: 10px; }
+.elder-history-row.elder-buy strong { color: #36c8a5; }
+.elder-history-row.elder-sell strong { color: #ef7083; }
 .elder-summary { flex: none; margin: 3px 0 7px; color: #f0ca70; font-size: 13px; font-variant-numeric: tabular-nums; }
 .elder-method { flex: none; max-height: 4.2em; overflow: auto; margin: 0 0 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .elder-list { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 10px; }
@@ -98,4 +116,5 @@
   .elder-sheet .debug-heading .elder-modes button { padding-inline: 7px; font-size: 10px; }
   .elder-list-head, .elder-row { grid-template-columns: minmax(78px, 1fr) minmax(88px, 1fr) minmax(80px, 1fr); gap: 4px; }
   .elder-row { padding-inline: 5px; font-size: 10px; }
+  .elder-history-row { grid-template-columns: minmax(78px, .9fr) minmax(105px, 1.2fr) auto; gap: 4px; padding-inline: 5px; font-size: 9px; }
 }
