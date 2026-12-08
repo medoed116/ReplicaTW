@@ -11,6 +11,7 @@ import { readHistory, readPreferences, saveHistory, savePreferences } from '../d
 import type { CachedHistory } from '../data/market-storage';
 import { moscowTimeZone } from '../data/moscow-time';
 import { installMarketCollection } from './market-collection';
+import { installElderPanel } from './elder-panel';
 import { installMarketLegend } from './market-legend';
 import { describeError } from './network-log';
 import { installTickerSearch } from './ticker-search';
@@ -36,6 +37,7 @@ export function installMarketScreen(chart: ReturnType<typeof mountChart>): void 
   const preferences = readPreferences();
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
   const hunter = installHunter(chart.harmonic,select);
+  installElderPanel(chart, select);
   const legend = installMarketLegend();
   const showFrame = installTimeframePicker(preferences.timeframe, frame => void select(findInstrument(preferences.ticker)!, frame));
   const status = $<HTMLParagraphElement>('market-status');
