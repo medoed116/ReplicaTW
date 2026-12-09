@@ -6,6 +6,9 @@ import { findDivergences } from './ao-divergence';
 import { alligator, fractals, williamsOscillators } from './williams';
 import { isHidden, onLayerChange } from '../drawings/visibility';
 import { readVolumePreference, saveVolumePreference } from '../storage/indicator-settings';
+import { mountWolfeOverlay } from './wolfe-overlay';
+import { wolfeDefaults } from './wolfe-waves';
+import { priceStep } from '../drawings/price-labels';
 
 type Kind = 'AO' | 'AC' | 'Alligator' | 'Fractals' | 'SMA' | 'EMA' | 'RSI' | 'MACD' | 'Профиль объёма';
 type Point = { time: UTCTimestamp; value: number };
@@ -39,12 +42,17 @@ function rsi(data: MoexCandle[], period: number): Point[] {
   return result;
 }
 
-export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlestick'>, setVolume: (visible: boolean) => void) {
+export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlestick'>, setVolume: (visible: boolean) => void, tick: () => number = () => 0) {
   let data: MoexCandle[] = [];
   let series: ISeriesApi<'Line' | 'Histogram'>[] = [];
   let profile: ISeriesPrimitive | undefined;
   let updateFractals: (() => void) | undefined;
   const markers = createSeriesMarkers(candles, []);
+  const wolfe = mountWolfeOverlay(chart,candles);
+  const wolfeForm=document.querySelector<HTMLFormElement>('#wolfe-settings')!;
+  const wolfeInputs=Array.from(wolfeForm.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select'));
+  try { const saved=JSON.parse(localStorage.getItem('pricesketch.wolfe.settings')??'{}'); for(const input of wolfeInputs) if(saved[input.name]!==undefined){if(input instanceof HTMLInputElement&&input.type==='checkbox')input.checked=Boolean(saved[input.name]);else input.value=String(saved[input.name]);} } catch { /* Используются настройки по умолчанию. */ }
+  wolfeForm.onchange=()=>{try{localStorage.setItem('pricesketch.wolfe.settings',JSON.stringify(Object.fromEntries(wolfeInputs.map(i=>[i.name,i instanceof HTMLInputElement&&i.type==='checkbox'?i.checked:i.value]))));}catch{/* Настройки остаются до закрытия страницы. */}render();};
   const configs = new Map<Kind, number>();
   const divergenceToggles = [
     { kind: 'AO' as const, input: document.querySelector<HTMLInputElement>('#ao-divergence')!, key: 'replicatw.indicators.ao-divergence' },
@@ -117,6 +125,9 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     for (const item of series) chart.removeSeries(item);
     series = [];
     refreshLabels();
+    const val=(name:string)=>wolfeForm.elements.namedItem(name) as HTMLInputElement|HTMLSelectElement;
+    const wolfeOptions={...wolfeDefaults,length:Math.max(3,Number(val('length').value)||8),depth:Math.max(50,Number(val('depth').value)||250),minLevel:Math.max(0,Number(val('minLevel').value)||0),direction:val('direction').value as 'Long'|'Short'|'Both',minimumRR:Math.max(1,Number(val('minimumRR').value)||1),suppressOverlap:(val('suppressOverlap') as HTMLInputElement).checked,strictOriginalRR:(val('strictOriginalRR') as HTMLInputElement).checked};
+    wolfe.setData(data,wolfeOptions,tick(),val('theme').value==='Light');
     if (isHidden('indicators')) { markers.setMarkers([]); return; }
     const aoDivergences = configs.has('AO') && divergenceToggles[0].input.checked
       ? findDivergences(data, williamsOscillators(data).ao) : [];
@@ -210,5 +221,5 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
       }
     }
   }
-  return { setData(value: MoexCandle[]) { data = value; if (configs.size) render(); } };
+  return { setData(value: MoexCandle[]) { data = value; if (configs.size || (wolfeForm.elements.namedItem('enabled') as HTMLInputElement).checked) render(); else wolfe.setData(data,{...wolfeDefaults},tick()); } };
 }

@@ -14,6 +14,7 @@ import { installCandleCountdown } from './candle-countdown';
 import { mountIndicators } from './indicators';
 import { formatMoscowCrosshair, formatMoscowTick } from './moscow-time-scale';
 import { installPriceScaleControls } from './price-scale';
+import { priceStep } from '../drawings/price-labels';
 
 const green = '#36c8a5';
 const red = '#ef7083';
@@ -98,7 +99,7 @@ export function mountChart(container: HTMLElement) {
       chart.panes()[1].setStretchFactor(1);
     }
   }
-  const indicators = mountIndicators(chart, candles, setVolume);
+  const indicators = mountIndicators(chart, candles, setVolume, () => priceStep(currentTicker) ?? 0);
 
   const levels: ISeriesApi<'Line'>[] = [];
   return {
