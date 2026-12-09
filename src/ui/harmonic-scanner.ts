@@ -116,7 +116,7 @@ export function installHunter(draw: ReturnType<typeof harmonicOverlay>,select:(i
       if (tab===2 && !recentHistory.has(p)) continue;
       if (!visible(p) || tab!==(p.status==='in_prz'?0:p.status==='forming'?1:2)) continue;
       const btn=document.createElement('button');
-      btn.className=p.bull?'hunter-up':'hunter-down';btn.textContent=(p.bull?'▲ ':'▼ ')+p.name;
+      btn.className=(p.bull?'hunter-up':'hunter-down')+(p.status==='completed'?' outcome-profit':p.status==='invalidated'&&p.touch!==undefined?' outcome-stop':'');btn.textContent=(p.bull?'▲ ':'▼ ')+p.name;
       btn.title=i.ticker+' · '+f+' · '+patternStatus[p.status];
       btn.onclick=async ()=>{
         pending={key:k,id:p.id,focus:true};

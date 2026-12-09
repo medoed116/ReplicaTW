@@ -16,3 +16,8 @@ dialog.hunter-sheet {width:min(760px,96vw);max-height:82dvh;background:#232325;c
 .hunter-card button {background:#333336;color:#ececf0;font:inherit;border:0;border-radius:5px;padding:5px 9px}
 .hunter-card .hunter-summary {margin-right:auto}
 .hunter-card small {flex-basis:100%;padding:4px}
+
+/* В истории обводка показывает только завершённый исход. */
+.hunter-scroll button.outcome-profit, .hunter-scroll button.outcome-stop { border: 1px solid transparent; }
+.hunter-scroll button.outcome-profit { border-color: #d8b456; }
+.hunter-scroll button.outcome-stop { border-color: #ef7083; }

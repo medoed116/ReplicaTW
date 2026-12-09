@@ -123,3 +123,6 @@ html.ios-standalone { overflow: hidden; background: #29292c; }
 
 #bounce-chart { position:absolute; bottom:64px; left:4px; z-index:4; max-width:75%; background:#232325ed; padding:4px; font-size:11px; pointer-events:none; }
 #bounce-status { font-size:12px; }
+
+.gerchik-trades button.outcome-profit { outline: 1px solid #d8b456; outline-offset: -1px; }
+.gerchik-trades button.outcome-stop { outline: 1px solid #ef7083; outline-offset: -1px; }
