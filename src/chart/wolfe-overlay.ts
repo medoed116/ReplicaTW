@@ -8,8 +8,8 @@ export interface WolfeView { projection:boolean; rrLevels:boolean; zones:boolean
 export function mountWolfeOverlay(chart:IChartApi,candles:ISeriesApi<'Candlestick'>){
   let data:MoexCandle[]=[],patterns:WolfePattern[]=[],refresh:(()=>void)|undefined;
   const primitive:ISeriesPrimitive={attached(p){refresh=p.requestUpdate;},paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw(target){target.useMediaCoordinateSpace(({context:g,mediaSize:size})=>{
-    const form=document.querySelector<HTMLFormElement>('#wolfe-settings');if(!form)return;
-    const get=(name:string)=>form.elements.namedItem(name) as HTMLInputElement|HTMLSelectElement;
+    const form=document.querySelector<HTMLElement>('#wolfe-settings');if(!form)return;
+    const get=(name:string)=>form.querySelector<HTMLInputElement|HTMLSelectElement>(`[name="${name}"]`)!;
     const view:WolfeView={projection:(get('projection') as HTMLInputElement).checked,rrLevels:(get('rrLevels') as HTMLInputElement).checked,zones:(get('zones') as HTMLInputElement).checked,priceLabels:(get('priceLabels') as HTMLInputElement).checked,percentages:(get('percentages') as HTMLInputElement).checked,zigzag:(get('zigzag') as HTMLInputElement).checked,light:get('theme').value==='Light'};
     if(isHidden('indicators')||!(get('enabled') as HTMLInputElement).checked)return;
     const x=(index:number)=>chart.timeScale().timeToCoordinate(data[index]?.time as UTCTimestamp),y=(value:number)=>candles.priceToCoordinate(value);

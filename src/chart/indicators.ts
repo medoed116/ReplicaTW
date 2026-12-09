@@ -49,7 +49,10 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
   let updateFractals: (() => void) | undefined;
   const markers = createSeriesMarkers(candles, []);
   const wolfe = mountWolfeOverlay(chart,candles);
-  const wolfeForm=document.querySelector<HTMLFormElement>('#wolfe-settings')!;
+  // Wolfe controls live in a <details> element, not a <form>; HTMLFormElement.elements
+  // is therefore undefined in Safari and throws while the chart is being refreshed.
+  const wolfeForm=document.querySelector<HTMLElement>('#wolfe-settings')!;
+  const wolfeField=(name:string)=>wolfeForm.querySelector<HTMLInputElement|HTMLSelectElement>(`[name="${name}"]`)!;
   const wolfeInputs=Array.from(wolfeForm.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select'));
   try { const saved=JSON.parse(localStorage.getItem('pricesketch.wolfe.settings')??'{}'); for(const input of wolfeInputs) if(saved[input.name]!==undefined){if(input instanceof HTMLInputElement&&input.type==='checkbox')input.checked=Boolean(saved[input.name]);else input.value=String(saved[input.name]);} } catch { /* Используются настройки по умолчанию. */ }
   wolfeForm.onchange=()=>{try{localStorage.setItem('pricesketch.wolfe.settings',JSON.stringify(Object.fromEntries(wolfeInputs.map(i=>[i.name,i instanceof HTMLInputElement&&i.type==='checkbox'?i.checked:i.value]))));}catch{/* Настройки остаются до закрытия страницы. */}render();};
@@ -125,7 +128,7 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     for (const item of series) chart.removeSeries(item);
     series = [];
     refreshLabels();
-    const val=(name:string)=>wolfeForm.elements.namedItem(name) as HTMLInputElement|HTMLSelectElement;
+    const val=wolfeField;
     const wolfeOptions={...wolfeDefaults,length:Math.max(3,Number(val('length').value)||8),depth:Math.max(50,Number(val('depth').value)||250),minLevel:Math.max(0,Number(val('minLevel').value)||0),direction:val('direction').value as 'Long'|'Short'|'Both',minimumRR:Math.max(1,Number(val('minimumRR').value)||1),suppressOverlap:(val('suppressOverlap') as HTMLInputElement).checked,strictOriginalRR:(val('strictOriginalRR') as HTMLInputElement).checked};
     wolfe.setData(data,wolfeOptions,tick(),val('theme').value==='Light');
     if (isHidden('indicators')) { markers.setMarkers([]); return; }
@@ -221,5 +224,5 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
       }
     }
   }
-  return { setData(value: MoexCandle[]) { data = value; if (configs.size || (wolfeForm.elements.namedItem('enabled') as HTMLInputElement).checked) render(); else wolfe.setData(data,{...wolfeDefaults},tick()); } };
+  return { setData(value: MoexCandle[]) { data = value; if (configs.size || (wolfeField('enabled') as HTMLInputElement).checked) render(); else wolfe.setData(data,{...wolfeDefaults},tick()); } };
 }
