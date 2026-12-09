@@ -31,7 +31,9 @@ export function installLevels(chart: ReturnType<typeof mountChart>) {
     updateHistory(state, undefined, priceStep(instrument?.ticker) ?? 0);
     chart.drawSetup();
     const working = state.timeframe === '1h' || state.timeframe === '15m';
-    report(working ? 'Отбой · ожидание данных' : 'Отбой · выберите H1 или M15');
+    const selected = [bounce.checked && 'отбой', breakout.checked && 'пробой'].filter(Boolean).join(' и ');
+    const idle = selected ? 'Ожидание ' + selected : 'Стратегии выключены';
+    report(working ? (selected ? idle + ' · загрузка данных' : idle) : selected ? idle + ' · выберите H1 или M15' : idle);
     badge.hidden = !toggle.checked;
     if ((!toggle.checked && !((bounce.checked || breakout.checked) && working)) || !bar || !instrument || !['1h','15m','5m','D'].includes(state.timeframe)) {
       request?.abort(); key = ''; engine = undefined;
@@ -49,7 +51,7 @@ export function installLevels(chart: ReturnType<typeof mountChart>) {
         if (controller.signal.aborted) return;
         engine = new LevelEngine(page.candles, priceStep(instrument.ticker) ?? 0);
         render();
-      }).catch(() => { if (!controller.signal.aborted) { key = ''; report('Отбой · данные D1 недоступны'); badge.textContent = 'Данные D1 недоступны'; } });
+      }).catch(() => { if (!controller.signal.aborted) { key = ''; report('Данные D1 недоступны · ' + idle); badge.textContent = 'Данные D1 недоступны'; } });
       return;
     }
     if (!engine) return;
@@ -71,7 +73,7 @@ export function installLevels(chart: ReturnType<typeof mountChart>) {
       const reasons = { CHOP:'распил', APPROACH:'резкий подход', ATR:'нет запаса ATR', NO_TARGET:'нет встречного уровня', INSUFFICIENT_RR:'R:R ниже 3' };
       report(setup ? [setup.direction, setup.rejectionReason ? reasons[setup.rejectionReason] : setup.strategy === 'BOUNCE' ? 'Отбой' : 'Пробой',
         'Entry ' + format(setup.entryPrice), 'SL ' + format(setup.stopLoss), 'TP ' + format(setup.takeProfit),
-        'R:R = 1:' + format(setup.riskRewardRatio), 'ATR пройден: ' + format(setup.atrUsedPercent) + '%'].join(' · ') : 'Ожидание отбоя / пробоя');
+        'R:R = 1:' + format(setup.riskRewardRatio), 'ATR пройден: ' + format(setup.atrUsedPercent) + '%'].join(' · ') : 'Ожидание ' + selected);
     }
     badge.textContent = 'ATR 5/14 ' + format(m.atr5) + ' / ' + format(m.atrD1) + ' · ' + format(m.passedAtrPercent)
       + '% · остаток ' + format(m.remainingAtrPoints) + (m.atrExhausted ? ' · ход исчерпан' : '');

@@ -35,6 +35,8 @@ export function installGerchikHistory(chart: ReturnType<typeof mountChart>) {
       const setup = trade.setup;
       const row = document.createElement('button');
       row.style.cssText = 'display:block;width:100%;min-height:44px;text-align:left;margin:5px 0';
+      if (trade.outcome === 'TP') row.classList.add('outcome-profit');
+      else if (trade.outcome === 'SL') row.classList.add('outcome-stop');
       row.textContent = [new Date(state.candles[setup.bars.bpu2Index].time*1000).toLocaleString('ru-RU'),
         setup.strategy,setup.direction,setup.rejectionReason ?? trade.outcome,'R:R '+setup.riskRewardRatio?.toFixed(2)].join(' · ');
       const captured = state;

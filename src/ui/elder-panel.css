@@ -123,3 +123,7 @@
   .elder-row { padding-inline: 5px; font-size: 10px; }
   .elder-history-row { gap: 3px 4px; padding-inline: 5px; font-size: 9px; }
 }
+
+/* Итоговые сделки получают тонкую рамку; открытые и ожидающие остаются без неё. */
+.elder-history-row.outcome-profit { outline: 1px solid #d8b456; outline-offset: -1px; border-radius: 7px; }
+.elder-history-row.outcome-stop { outline: 1px solid #ef7083; outline-offset: -1px; border-radius: 7px; }

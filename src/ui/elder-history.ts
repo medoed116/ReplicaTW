@@ -49,7 +49,7 @@ export function installElderHistory(
       const item = document.createElement('li');
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = `elder-history-row elder-${event.side}`;
+      button.className = `elder-history-row elder-${event.side}${event.outcome === 'tp' ? ' outcome-profit' : event.outcome === 'sl' ? ' outcome-stop' : ''}`;
       const time = new Date(event.candleTime * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       button.innerHTML = `<span><strong>${event.status}</strong><small>${time}</small></span><span>Вход ${event.entry!.toLocaleString('ru-RU')} · Стоп ${event.stop!.toLocaleString('ru-RU')}</span><b>${labels[event.outcome]}${event.maxR === undefined ? '' : ` · ${formatR(event.maxR)}`}</b>`;
       button.addEventListener('click', () => chart.focusCandle(event.candleTime));
