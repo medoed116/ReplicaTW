@@ -1,0 +1,51 @@
+# Roadmap
+
+This roadmap is a proposal for staged expert-system adoption. It does not authorize production-code changes on its own.
+
+## Stage 1 — Knowledge and standards
+
+- Establish the project skill, specialist references, conventions, source register, mathematical and validation standards, and preliminary inventory.
+- Keep external-source status honest; verify authoritative sources on the relevant implementation task.
+- Preserve this knowledge base as internal project infrastructure.
+
+## Stage 2 — Close the most consequential evidence gaps
+
+1. Verify current MOEX ISS field, timeframe, calendar, and tape semantics from current official documentation and measured snapshots.
+2. Obtain the exact Pine source and library contracts for Wolfe Waves, then create same-input comparison fixtures.
+3. Compare Elder's screen calculations with actual aggregated higher-timeframe series and determine which rule is intended.
+4. Specify level and strength semantics for the Gerchik module against attributable source material.
+5. Quantify footprint coverage and trade-side interpretation before making order-flow claims.
+6. Add independent formula vectors for base indicators and measure sequential/historical consistency.
+
+## Stage 3 — Shared calculation and replay primitives
+
+After specifications and evidence exist, consider shared typed primitives for:
+- bar validation and timeframe metadata;
+- warmup/readiness;
+- event timestamps and confirmation states;
+- deterministic batch/sequential calculations;
+- causal replay and configurable execution assumptions;
+- stable cache keys tied to symbol, timeframe, config and data version.
+
+Avoid building generic abstractions until multiple real modules need the same contract. Migrate one narrow indicator as a proven example before broad refactoring.
+
+## Stage 4 — Evidence-driven indicator work
+
+For each proposed new indicator:
+1. complete a specification and source review;
+2. choose category and validation status;
+3. implement calculation separately from rendering;
+4. compare on deterministic fixtures;
+5. test real chart behavior and mobile controls;
+6. record remaining evidence and limitations.
+
+## Stage 5 — Statistical strategy validation
+
+Only after signal timing and fill behavior are specified:
+- add fees, spread, slippage and roll effects;
+- separate strategy samples chronologically;
+- report uncertainty and sample selection;
+- compare regimes and instruments;
+- reserve a holdout for final evaluation.
+
+A better backtest does not make the underlying method profitable; a profitable sample does not establish a correct indicator port.
