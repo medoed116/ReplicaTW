@@ -1,0 +1,10 @@
+{"runtime":"1.4.5","cpu":"AMD EPYC 9V74 80-Core Processor","repeats":3,"warmup":"500 bars, both algorithms","scenario":"synthetic OHLC staircase; flush terminates many zones on last bar"}
+{"mode":"staircase","count":500,"repeats":3,"referenceMedianMs":3.4120890000000017,"indexedMedianMs":0.8680749999999975,"created":498,"maxActive":498,"referenceVisited":123753,"indexedVisited":0,"equalHistory":true}
+{"mode":"staircase","count":5000,"repeats":3,"referenceMedianMs":93.725322,"indexedMedianMs":8.312423999999965,"created":4998,"maxActive":4998,"referenceVisited":12487503,"indexedVisited":0,"equalHistory":true}
+{"mode":"staircase","count":50000,"repeats":3,"referenceMedianMs":12435.514173000003,"indexedMedianMs":86.08920399999988,"created":49998,"maxActive":49998,"referenceVisited":1249875003,"indexedVisited":0,"equalHistory":true}
+{"mode":"flush","count":500,"repeats":3,"referenceMedianMs":1.3011609999957727,"indexedMedianMs":0.7550429999973858,"created":498,"maxActive":497,"referenceVisited":123753,"indexedVisited":497,"equalHistory":true}
+{"mode":"flush","count":5000,"repeats":3,"referenceMedianMs":103.01862399999663,"indexedMedianMs":7.568503000002238,"created":4998,"maxActive":4997,"referenceVisited":12487503,"indexedVisited":4997,"equalHistory":true}
+{"mode":"flush","count":50000,"repeats":3,"referenceMedianMs":17977.720919000007,"indexedMedianMs":76.95165099999576,"created":49998,"maxActive":49997,"referenceVisited":1249875003,"indexedVisited":49997,"equalHistory":true}
+{"mode":"overlap","count":500,"repeats":3,"referenceMedianMs":0.9507020000019111,"indexedMedianMs":1.2544939999934286,"created":498,"maxActive":2,"referenceVisited":869,"indexedVisited":744,"equalHistory":true}
+{"mode":"overlap","count":5000,"repeats":3,"referenceMedianMs":8.831009999994421,"indexedMedianMs":13.038795999993454,"created":4998,"maxActive":2,"referenceVisited":8744,"indexedVisited":7494,"equalHistory":true}
+{"mode":"overlap","count":50000,"repeats":3,"referenceMedianMs":72.60648600000422,"indexedMedianMs":68.41088899999158,"created":49998,"maxActive":2,"referenceVisited":87494,"indexedVisited":74994,"equalHistory":true}

@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {pivots,structure,displacement,fairValueGaps,validateInput,type SmcInput} from '../src/trading-intelligence/smc';
+import {pivots,displacement,fairValueGaps,validateInput,type SmcInput} from '../src/trading-intelligence/smc';
 const options={left:1,right:1,scale:'swing' as const,equalPolicy:'reject' as const};
 function input(rows: number[][]):SmcInput{return {symbol:'SYNTHETIC',timeframe:'1m',version:'fixture-v1',tickSize:.1,asOf:rows.length*60,bars:rows.map(([open,high,low,close],i)=>({time:i*60,closeTime:(i+1)*60,availableAt:(i+1)*60,closed:true,open,high,low,close,volume:1}))};}
 test('Строгий pivot доступен после правого бара, открытый бар исключён',()=>{
@@ -27,7 +27,7 @@ test('Все префиксы сохраняют подтверждённые pi
   const prefix={...x,bars:x.bars.slice(0,n),asOf:n*60};
   expect(pivots(prefix,options).filter(p=>p.status==='confirmed')).toEqual(all.filter(p=>p.availableAt<=prefix.asOf));
   for(const zone of fairValueGaps(prefix))expect(zone.transitions).toEqual(fairValueGaps(x).find(z=>z.id===zone.id)!.transitions.filter(t=>t.availableAt<=prefix.asOf));
-  expect(structure(prefix,options)).toEqual(structure(prefix,options));
+  // Полная проверка структуры по независимым таблицам — smc-structure-validation.test.ts.
  }
 });
 test('Импульс использует предыдущий ATR, а не текущий бар',()=>{
