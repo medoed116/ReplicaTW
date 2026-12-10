@@ -129,7 +129,7 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
     series = [];
     refreshLabels();
     const val=wolfeField;
-    const wolfeOptions={...wolfeDefaults,length:Math.max(3,Number(val('length').value)||8),depth:Math.max(50,Number(val('depth').value)||250),minLevel:Math.max(0,Number(val('minLevel').value)||0),direction:val('direction').value as 'Long'|'Short'|'Both',minimumRR:Math.max(1,Number(val('minimumRR').value)||1),suppressOverlap:(val('suppressOverlap') as HTMLInputElement).checked,strictOriginalRR:(val('strictOriginalRR') as HTMLInputElement).checked};
+    const wolfeOptions={...wolfeDefaults,length:Math.max(3,Number(val('length').value)||8),depth:Math.max(50,Number(val('depth').value)||250),minLevel:Math.max(0,Number(val('minLevel').value)||0),direction:val('direction').value as 'Long'|'Short'|'Both',minimumRR:Math.max(1,Number(val('minimumRR').value)||1),suppressOverlap:(val('suppressOverlap') as HTMLInputElement).checked,strictOriginalRR:(val('strictOriginalRR') as HTMLInputElement).checked,enableContextTags:(val('enableContextTags') as HTMLInputElement).checked,contextLookbackBars:Math.max(2,Number(val('contextLookbackBars').value)||30),contextMinTrendMovePercent:Math.max(0,Number(val('contextMinTrendMovePercent').value)||0),contextMaxFlatRangePercent:Math.max(0,Number(val('contextMaxFlatRangePercent').value)||0),contextMinTrendEfficiency:Math.max(0,Math.min(1,Number(val('contextMinTrendEfficiency').value)||0))};
     wolfe.setData(data,wolfeOptions,tick(),val('theme').value==='Light');
     if (isHidden('indicators')) { markers.setMarkers([]); return; }
     const aoDivergences = configs.has('AO') && divergenceToggles[0].input.checked
