@@ -20,3 +20,9 @@
 - https://www.tradingview.com/script/CnB3fSph-Smart-Money-Concepts-SMC-LuxAlgo/ — HTTP 200; заголовок Smart Money Concepts (SMC) [LuxAlgo] — Indicator by LuxAlgo — TradingView
 - https://in.tradingview.com/script/kMDlPZuz-Market-Structure-with-Inducements-Sweeps-LuxAlgo/ — HTTP 200; заголовок Market Structure with Inducements &amp; Sweeps [LuxAlgo] — Indicator by LuxAlgo — TradingView India
 - https://www.tradingview.com/script/ZGl2xWym-LuxAlgo-Price-Action-Concepts/ — HTTP 200; заголовок LuxAlgo® - Price Action Concepts™ — Indicator by LuxAlgo — TradingView
+
+## Основания реализации Liquidity Engine, этап 6
+
+10 декабря 2026 года содержательно изучены спецификация пользователя этапа 6, локальные AGENTS.md/оба экспертных навыка, contracts.ts, Pivot/Market Structure/Displacement/FVG, Indicator Engine ATR, независимые фикстуры и [отчёт PR81](validation-5.1.md). Для отложенных календарных концепций прочитаны src/data/market-session.ts и candle-close.ts. База main — 84e28d2795f42fdf493180b0ae0c7ec1e4c59a85.
+
+Новые запросы к авторским внешним источникам на этом этапе не выполнялись; статусы доступности выше являются результатами прежних этапов. Правила полной ширины группы, среднего, односвечного sweep, run, retest и reset выбраны как явные соглашения pricesketch. Они проверяются независимыми OHLC и эталонным вычислителем, не выдаются за подтверждённую копию ICT/LuxAlgo. Внешний исходный код для реализации Liquidity Engine не копировался.
