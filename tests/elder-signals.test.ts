@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { elderSignal } from '../src/chart/elder-signals';
+import { elderScanSignal, elderSignal } from '../src/chart/elder-signals';
 
 function trendCandles(direction: 1 | -1) {
   const candles = Array.from({ length: 260 }, (_, index) => {
@@ -31,4 +31,14 @@ test('Сигнал Элдера вычисляется по последней �
 
 test('Недостаточная история не формирует сигнал', () => {
   expect(elderSignal(trendCandles(1).slice(0, 100), 'force').status).toBe('WAIT');
+});
+
+test('Сканер сохраняет последнее историческое срабатывание и возвращает его время для перехода', () => {
+  const candles = trendCandles(1);
+  const lastClose = candles.at(-1)!.close;
+  for (let i = 0; i < 5; i++) candles.push({ time: (260 + i) * 3600, open: lastClose, high: lastClose + 0.03, low: lastClose - 0.03, close: lastClose, volume: 1000 });
+  const result = elderScanSignal(candles, 'force', false);
+  expect(result.status).toBe('STRONG BUY');
+  expect(result.historical).toBe(true);
+  expect(result.candleTime).toBe(258 * 3600);
 });
