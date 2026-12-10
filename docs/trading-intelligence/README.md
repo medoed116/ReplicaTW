@@ -17,3 +17,5 @@ This directory is the maintained engineering knowledge base for researching, des
 The project code, tests, configuration, repository instructions, and current checkout metadata were inspected for this baseline. External documentation and exchange documentation were not opened during this task; their links are a research register, not a claim of verified contents. Statuses and limits are recorded in sources.md and the audit.
 
 Update these documents when source code or data publication behavior changes. Keep observed facts, design recommendations, and unknowns clearly separated. Do not change production algorithms as part of a documentation-only audit.
+
+[Математические спецификации и контрольные примеры для двенадцати индикаторов](knowledge/README.md)
