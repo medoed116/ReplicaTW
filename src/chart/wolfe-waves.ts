@@ -3,10 +3,14 @@ import type { MoexCandle } from '../data/moex';
 // Адаптация Wolfe Strategy [Trendoscope], © HeWhoMustNotBeNamed, MPL-2.0.
 // Условия лицензии: https://mozilla.org/MPL/2.0/ . Сохраняйте это уведомление при распространении.
 export type WolfeStatus = 'Forming'|'Confirmed'|'Waiting Entry'|'Active'|'Target Reached'|'Stopped'|'Invalidated';
+export type WolfeOutcome = 'U'|'D'|'Pending';
+export type WolfeShape = 'W'|'M';
+export type WolfePriorContext = 'U'|'D'|'S';
 export interface WolfePoint { index:number; time:number; price:number; high:boolean }
-export interface WolfePattern { id:string; points:[WolfePoint,WolfePoint,WolfePoint,WolfePoint,WolfePoint]; direction:'Long'|'Short'; closingEndBar:number; closingEndPrice:number; entry:number; stop:number; target:number; rr:number; potentialRR:number; status:WolfeStatus; color:string }
-export interface WolfeOptions { length:number; depth:number; minLevel:number; direction:'Long'|'Short'|'Both'; minimumRR:number; suppressOverlap:boolean; strictOriginalRR:boolean; maxPatternsLive:number; maxPatternsReference:number }
-export const wolfeDefaults:WolfeOptions={length:8,depth:250,minLevel:0,direction:'Both',minimumRR:1,suppressOverlap:false,strictOriginalRR:true,maxPatternsLive:10,maxPatternsReference:10};
+export interface WolfeContext { shape:WolfeShape; before:WolfePriorContext; outcome:WolfeOutcome; tag:string }
+export interface WolfePattern { id:string; points:[WolfePoint,WolfePoint,WolfePoint,WolfePoint,WolfePoint]; direction:'Long'|'Short'; closingEndBar:number; closingEndPrice:number; entry:number; stop:number; target:number; rr:number; potentialRR:number; status:WolfeStatus; color:string; context?:WolfeContext }
+export interface WolfeOptions { length:number; depth:number; minLevel:number; direction:'Long'|'Short'|'Both'; minimumRR:number; suppressOverlap:boolean; strictOriginalRR:boolean; maxPatternsLive:number; maxPatternsReference:number; enableContextTags:boolean; contextLookbackBars:number; contextMinTrendMovePercent:number; contextMaxFlatRangePercent:number; contextMinTrendEfficiency:number }
+export const wolfeDefaults:WolfeOptions={length:8,depth:250,minLevel:0,direction:'Both',minimumRR:1,suppressOverlap:false,strictOriginalRR:true,maxPatternsLive:10,maxPatternsReference:10,enableContextTags:false,contextLookbackBars:30,contextMinTrendMovePercent:0.5,contextMaxFlatRangePercent:1,contextMinTrendEfficiency:0.35};
 export const wolfeDark=['#fbf46d','#8dba51','#4a9ff5','#ff998c','#ff9500','#00ead3','#a799b7','#ffd271','#77d970','#5f81e4'];
 export const wolfeLight=['#3d56b2','#39a388','#fa1e0e','#a9333a','#e1578a','#3e7c17','#f4a442','#864879','#719fb0','#aa2ee6'];
 
@@ -42,6 +46,33 @@ function wedge(p:WolfePattern['points'],lastDir:number){
 function safeRR(entry:number,target:number,stop:number,tick:number){const risk=Math.abs(entry-stop),reward=Math.abs(entry-target);if(![entry,target,stop,risk,reward].every(Number.isFinite)||risk<=Math.max(0,tick)||reward<=0)return 0;const rr=reward/risk;return Number.isFinite(rr)?rr:0;}
 function themeColor(light:boolean,index:number){return (light?wolfeLight: wolfeDark)[index%10];}
 
+// Project heuristic, not part of the Trendoscope Pine formulas. Percent/efficiency thresholds
+// are intentionally explicit so users can tune the context without changing pattern geometry.
+export function classifyPriorContext(bars:readonly MoexCandle[], point1Index:number, lookbackBars=30, minTrendMovePercent=0.5, maxFlatRangePercent=1, minTrendEfficiency=0.35):WolfePriorContext {
+  const end=Math.max(0,Math.min(point1Index,bars.length)),start=Math.max(0,end-Math.max(2,Math.floor(lookbackBars)));
+  if(end-start<2)return 'S';
+  const window=bars.slice(start,end),first=window[0].close,last=window[window.length-1].close;
+  if(!Number.isFinite(first)||first===0||!Number.isFinite(last))return 'S';
+  const displacement=last-first,movePercent=Math.abs(displacement)/Math.abs(first)*100;
+  const high=Math.max(...window.map(c=>c.high)),low=Math.min(...window.map(c=>c.low)),rangePercent=(high-low)/Math.abs(first)*100;
+  let path=0;for(let i=1;i<window.length;i++)path+=Math.abs(window[i].close-window[i-1].close);
+  const efficiency=path>0?Math.abs(displacement)/path:0;
+  if(movePercent<minTrendMovePercent||rangePercent<=maxFlatRangePercent||efficiency<minTrendEfficiency)return 'S';
+  return displacement>0?'U':'D';
+}
+
+export function classifyWolfeShape(points:WolfePattern['points']):WolfeShape {
+  // Alternating pivots make 1/3/5 share a side: highs form W, lows form M.
+  return points[0].high?'W':'M';
+}
+
+export function classifyWolfeOutcome(status:WolfeStatus,bars:readonly MoexCandle[],point5Index:number,resolutionIndex?:number):WolfeOutcome {
+  if(!['Target Reached','Stopped','Invalidated'].includes(status)||resolutionIndex===undefined)return 'Pending';
+  const start=bars[point5Index]?.close,end=bars[resolutionIndex]?.close;
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start===end)return 'Pending';
+  return end>start?'U':'D';
+}
+
 // Mirrors find_wedge's point geometry and duplicate rules. Pattern inputs are confirmed pivots only.
 export function findWolfeWaves(bars:readonly MoexCandle[], options:WolfeOptions=wolfeDefaults,tick=0,light=false):WolfePattern[]{
   const found:WolfePattern[]=[], levels=multiLevelPivots(bars,options);
@@ -55,22 +86,23 @@ export function findWolfeWaves(bars:readonly MoexCandle[], options:WolfeOptions=
     const close=wedge(p,lastDir);if(!close)continue;
     const entry=price(p2,p4,p5.index+1),target=price(p1,p4,close.x),stop=close.price,rr=safeRR(entry,target,stop,tick);
     if(!rr)continue;
-    const id=p.map(x=>x.time).join('-');let status:WolfeStatus='Forming',currentEntry=entry,potentialRR=rr;
+    const id=p.map(x=>x.time).join('-');let status:WolfeStatus='Forming',currentEntry=entry,potentialRR=rr,resolutionIndex:number|undefined;
     // Confirmed pivot points are right-confirmed; subsequent lifecycle uses candles from point 5 onward only.
     for(let i=p5.index+1;i<bars.length;i++){
       const b=bars[i],dir=entry>stop?1:-1;
       if(status==='Forming')status='Confirmed';
       const active=status==='Active';
-      if((dir>0?b.high:b.low)*dir>target*dir){status=active?'Target Reached':'Invalidated';break;}
-      if(active&&b.close*dir<stop*dir){status='Stopped';break;}
-      if(!active&&i>close.x){status='Invalidated';break;}
+      if((dir>0?b.high:b.low)*dir>target*dir){status=active?'Target Reached':'Invalidated';resolutionIndex=i;break;}
+      if(active&&b.close*dir<stop*dir){status='Stopped';resolutionIndex=i;break;}
+      if(!active&&i>close.x){status='Invalidated';resolutionIndex=i;break;}
       const newEntry=price(p2,p4,i+1), rrBase=options.strictOriginalRR?currentEntry:newEntry;
       potentialRR=safeRR(rrBase,target,stop,tick);
       if(status!=='Active')status=potentialRR>=options.minimumRR?(b.high>=newEntry&&dir>0||b.low<=newEntry&&dir<0?'Active':'Waiting Entry'):'Waiting Entry';
       if(status==='Waiting Entry'&&potentialRR>=options.minimumRR)currentEntry=newEntry;
     }
     if(potentialRR<options.minimumRR&&status==='Forming')continue;
-    found.push({id,points:p,direction:long?'Long':'Short',closingEndBar:close.x,closingEndPrice:stop,entry:currentEntry,stop,target,rr,potentialRR,status,color:themeColor(light,found.length)});
+    const context=options.enableContextTags?(()=>{const shape=classifyWolfeShape(p),before=classifyPriorContext(bars,p1.index,options.contextLookbackBars,options.contextMinTrendMovePercent,options.contextMaxFlatRangePercent,options.contextMinTrendEfficiency),outcome=classifyWolfeOutcome(status,bars,p5.index,resolutionIndex);return{shape,before,outcome,tag:before+shape+(outcome==='Pending'?'P':outcome)};})():undefined;
+    found.push({id,points:p,direction:long?'Long':'Short',closingEndBar:close.x,closingEndPrice:stop,entry:currentEntry,stop,target,rr,potentialRR,status,color:themeColor(light,found.length),...(context?{context}:{})});
   }
   return found.slice(-Math.min(options.maxPatternsLive,options.maxPatternsReference));
 }
