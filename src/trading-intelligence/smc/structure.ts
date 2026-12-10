@@ -1,5 +1,5 @@
 import { closedPrefix, epsilon, identity, nonnegative } from './contracts';
-import type { Pivot, PivotOptions, SmcInput, StructureEvent, StructureOptions, StructureState } from './contracts';
+import type { Pivot, PivotOptions, SmcInput, StructureEvent, StructureLevel, StructureOptions, StructureState } from './contracts';
 import { pivots } from './pivots';
 
 export function structure(input: SmcInput, pivotOptions: PivotOptions, supplied: StructureOptions | number = {}) {
@@ -16,13 +16,38 @@ export function structure(input: SmcInput, pivotOptions: PivotOptions, supplied:
   const confirmed = pivots(input, pivotOptions).filter(p => p.status === 'confirmed')
     .sort((a, b) => a.confirmationIndex! - b.confirmationIndex! || a.index - b.index);
   const { length, arrivals } = closedPrefix(input);
+  const config = { pivotOptions, ...options, tickSize: input.tickSize };
   const events: StructureEvent[] = [], states: StructureState[] = [];
-  let high: Pivot | undefined, low: Pivot | undefined, protectedHigh: Pivot | undefined, protectedLow: Pivot | undefined;
+  let high: Pivot | undefined, low: Pivot | undefined;
+  let highLevel: StructureLevel | undefined, lowLevel: StructureLevel | undefined;
+  let protectedHighLevel: StructureLevel | undefined, protectedLowLevel: StructureLevel | undefined;
   let highLabel = '', lowLabel = '', trend: StructureState['trend'] = 'unknown', cursor = 0;
+  // Пробой расходует активацию, а не сам экстремум навсегда.
   const broken = new Set<string>();
-  const append = (pivot: Pivot, kind: StructureEvent['kind'], direction: StructureEvent['direction'], index: number) => {
-    events.push({ id: identity(input, { pivotOptions, ...options, tickSize: input.tickSize }, `${pivot.id}/${kind}`), kind, direction, index,
-      confirmedAt: input.bars[index].closeTime, availableAt: arrivals[index], price: pivot.price, pivotId: pivot.id, pivotTime: pivot.time });
+  const activate = (pivot: Pivot, role: StructureLevel['role'], index: number): StructureLevel => ({
+    id: identity(input, config, `level/${role}/${pivot.id}/${index}`), pivot, role, index,
+    confirmedAt: input.bars[index].closeTime, availableAt: arrivals[index],
+  });
+  const protect = (pivot: Pivot | undefined, previous: StructureLevel | undefined, index: number): StructureLevel | undefined => {
+    if (!pivot) return undefined;
+    const close = input.bars[index].close, tolerance = epsilon(input, close, pivot.price);
+    // Защита должна находиться на удерживаемой стороне текущего закрытия.
+    if (pivot.kind === 'high' ? close > pivot.price + tolerance : close < pivot.price - tolerance) return undefined;
+    if (previous?.pivot.id === pivot.id && !broken.has(previous.id)) return previous;
+    return activate(pivot, 'protected', index);
+  };
+  const append = (pivot: Pivot, kind: StructureEvent['kind'], direction: StructureEvent['direction'], index: number, level?: StructureLevel) => {
+    events.push({ id: identity(input, config, `${level?.id ?? pivot.id}/${kind}`), kind, direction, index,
+      confirmedAt: input.bars[index].closeTime, availableAt: arrivals[index], price: pivot.price, pivotId: pivot.id, pivotTime: pivot.time,
+      ...(level ? { levelId: level.id } : {}),
+    });
+  };
+  const crosses = (level: StructureLevel | undefined, close: number): level is StructureLevel => {
+    if (!level || broken.has(level.id)) return false;
+    const pivot = level.pivot;
+    const distance = pivot.kind === 'high' ? close - pivot.price : pivot.price - close;
+    const tolerance = epsilon(input, close, pivot.price), minimum = options.breakTicks * input.tickSize;
+    return distance > tolerance && (options.breakComparison === 'beyond' ? distance > minimum + tolerance : distance + tolerance >= minimum);
   };
   for (let index = 0; index < length; index++) {
     const bar = input.bars[index];
@@ -35,28 +60,46 @@ export function structure(input: SmcInput, pivotOptions: PivotOptions, supplied:
         append(pivot, kind, 'neutral', index);
         if (pivot.kind === 'high') highLabel = kind; else lowLabel = kind;
       }
-      if (pivot.kind === 'high') high = pivot; else low = pivot;
-      if (trend === 'unknown' && highLabel === 'HH' && lowLabel === 'HL') { trend = 'bullish'; protectedLow = low; }
-      if (trend === 'unknown' && highLabel === 'LH' && lowLabel === 'LL') { trend = 'bearish'; protectedHigh = high; }
+      if (pivot.kind === 'high') { high = pivot; highLevel = activate(pivot, 'structural', index); }
+      else { low = pivot; lowLevel = activate(pivot, 'structural', index); }
+      if (trend === 'unknown' && highLabel === 'HH' && lowLabel === 'HL') {
+        trend = 'bullish'; protectedLowLevel = protect(low, protectedLowLevel, index);
+      }
+      if (trend === 'unknown' && highLabel === 'LH' && lowLabel === 'LL') {
+        trend = 'bearish'; protectedHighLevel = protect(high, protectedHighLevel, index);
+      }
     }
-    for (const direction of ['bullish', 'bearish'] as const) {
-      const opposite = trend !== 'unknown' && trend !== direction;
-      const pivot = options.changeLevel === 'protected' && opposite
-        ? (direction === 'bullish' ? protectedHigh : protectedLow)
-        : (direction === 'bullish' ? high : low);
-      if (!pivot || broken.has(pivot.id)) continue;
-      const distance = direction === 'bullish' ? bar.close - pivot.price : pivot.price - bar.close;
-      const tolerance = epsilon(input, bar.close, pivot.price), minimum = options.breakTicks * input.tickSize;
-      const crosses = distance > tolerance && (options.breakComparison === 'beyond' ? distance > minimum + tolerance : distance + tolerance >= minimum);
-      if (!crosses) continue;
-      broken.add(pivot.id);
-      if (trend === 'unknown') continue;
-      append(pivot, direction === trend ? 'BOS' : 'CHoCH', direction, index);
+    // Оба кандидата определяются по одному состоянию до применения пробоя.
+    const upLevel: StructureLevel | undefined = options.changeLevel === 'protected' && trend === 'bearish' ? protectedHighLevel : highLevel;
+    const downLevel: StructureLevel | undefined = options.changeLevel === 'protected' && trend === 'bullish' ? protectedLowLevel : lowLevel;
+    const up: StructureLevel | undefined = crosses(upLevel, bar.close) ? upLevel : undefined;
+    const down: StructureLevel | undefined = crosses(downLevel, bar.close) ? downLevel : undefined;
+    // CHoCH имеет приоритет перед BOS при пересечённой геометрии уровней.
+    const selected: StructureLevel | undefined = trend === 'bullish' ? down ?? up : up ?? down;
+    // Каждый обычный уровень расходуется при первом закрытом пробое, даже если
+    // режим protected не использовал его для CHoCH. Позднего BOS по нему не будет.
+    if (crosses(highLevel, bar.close)) { broken.add(highLevel.id); highLevel = undefined; }
+    if (crosses(lowLevel, bar.close)) { broken.add(lowLevel.id); lowLevel = undefined; }
+    // Даже в режиме last пересечённая защита перестаёт быть действующей.
+    if (crosses(protectedHighLevel, bar.close)) { broken.add(protectedHighLevel.id); protectedHighLevel = undefined; }
+    if (crosses(protectedLowLevel, bar.close)) { broken.add(protectedLowLevel.id); protectedLowLevel = undefined; }
+    if (selected && trend !== 'unknown') {
+      const direction: 'bullish' | 'bearish' = selected.pivot.kind === 'high' ? 'bullish' : 'bearish';
+      broken.add(selected.id);
+      append(selected.pivot, direction === trend ? 'BOS' : 'CHoCH', direction, index, selected);
       trend = direction;
-      if (direction === 'bullish') { protectedLow = low; protectedHigh = undefined; }
-      else { protectedHigh = high; protectedLow = undefined; }
+      if (direction === 'bullish') {
+        protectedLowLevel = protect(low, protectedLowLevel, index);
+        protectedHighLevel = undefined;
+      } else {
+        protectedHighLevel = protect(high, protectedHighLevel, index);
+        protectedLowLevel = undefined;
+      }
     }
-    states.push({ index, confirmedAt: bar.closeTime, availableAt: arrivals[index], trend, high, low, protectedHigh, protectedLow });
+    states.push({ index, confirmedAt: bar.closeTime, availableAt: arrivals[index], trend, high, low,
+      protectedHigh: protectedHighLevel?.pivot, protectedLow: protectedLowLevel?.pivot,
+      highLevel, lowLevel, protectedHighLevel, protectedLowLevel,
+    });
   }
-  return { events, states, trend, protectedHigh, protectedLow };
+  return { events, states, trend, protectedHigh: protectedHighLevel?.pivot, protectedLow: protectedLowLevel?.pivot };
 }

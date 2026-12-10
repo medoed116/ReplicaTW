@@ -1,4 +1,4 @@
-export type { SmcBar, SmcInput, PivotOptions, Pivot, EventTime, StructureEvent, StructureOptions, StructureState,
+export type { SmcBar, SmcInput, PivotOptions, Pivot, EventTime, StructureEvent, StructureOptions, StructureState, StructureLevel,
   DisplacementOptions, Impulse, FvgTransition, FvgZone } from './contracts';
 export { validateInput } from './contracts';
 export { pivots } from './pivots';

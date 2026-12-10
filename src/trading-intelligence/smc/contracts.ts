@@ -29,6 +29,8 @@ export interface EventTime {
 export interface StructureEvent extends EventTime {
   id: string; kind: 'HH' | 'HL' | 'LH' | 'LL' | 'EH' | 'EL' | 'BOS' | 'CHoCH';
   direction: 'bullish' | 'bearish' | 'neutral'; price: number; pivotId: string; pivotTime: number;
+  /** Только для BOS/CHoCH: идентификатор конкретной активации уровня. */
+  levelId?: string;
 }
 export interface StructureOptions {
   equalToleranceTicks?: number;
@@ -36,8 +38,15 @@ export interface StructureOptions {
   breakComparison?: 'at-least' | 'beyond';
   changeLevel?: 'last' | 'protected';
 }
+/** Неизменяемые метаданные назначения pivot в качестве уровня. */
+export interface StructureLevel extends EventTime {
+  id: string;
+  role: 'structural' | 'protected';
+  pivot: Pivot;
+}
 export interface StructureState extends EventTime {
   trend: 'bullish' | 'bearish' | 'unknown'; high?: Pivot; low?: Pivot; protectedHigh?: Pivot; protectedLow?: Pivot;
+  highLevel?: StructureLevel; lowLevel?: StructureLevel; protectedHighLevel?: StructureLevel; protectedLowLevel?: StructureLevel;
 }
 export interface DisplacementOptions { period: number; bodyRatio: number; atrMultiple: number }
 export interface Impulse extends EventTime { id: string; direction: 'bullish' | 'bearish'; baselineAtr: number }

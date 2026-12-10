@@ -22,9 +22,14 @@ for (const received of [undefined, 10000]) {
       const pivotKind = ['HH', 'LH', 'EH'].includes(kind) || event.direction === 'bullish' ? 'high' : 'low';
       const pivotId = `SYNTH/1m/fixture-1/${JSON.stringify(pivotOptions)}/${pivotKind}/${origin * 60}`;
       const config = { pivotOptions, equalToleranceTicks: 1, breakTicks: 1, breakComparison: 'at-least', changeLevel: 'last', tickSize: .1 };
-      expect(event).toEqual({ id: `SYNTH/1m/fixture-1/${JSON.stringify(config)}/${pivotId}/${kind}`, kind,
+      const scope = `SYNTH/1m/fixture-1/${JSON.stringify(config)}`;
+      // В режиме last каждое break-событие ссылается на обычную активацию,
+      // созданную на подтверждении pivot origin+1 для окна 1/1.
+      const levelId = kind === 'BOS' || kind === 'CHoCH' ? `${scope}/level/structural/${pivotId}/${origin+1}` : undefined;
+      expect(event).toEqual({ id: `${scope}/${levelId ?? pivotId}/${kind}`, kind,
         direction: structureEvents[i][4], index, price, pivotId, pivotTime: origin * 60,
-        confirmedAt: (index + 1) * 60, availableAt: received ?? (index + 1) * 60 });
+        confirmedAt: (index + 1) * 60, availableAt: received ?? (index + 1) * 60,
+        ...(levelId ? {levelId} : {}) });
     });
     // Каждый префикс проверяется против заранее заданной таблицы, включая состояние protected.
     for (let n = 0; n <= prices.length; n++) {
