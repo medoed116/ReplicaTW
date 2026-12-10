@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "purpose": "Независимые проектные примеры, не эталоны ICT",
+  "cases": [
+    {
+      "id": "swing-high",
+      "rule": "k=1 strict",
+      "high": [
+        2,
+        5,
+        3
+      ],
+      "pivotIndex": 1,
+      "confirmedAt": 2,
+      "price": 5
+    },
+    {
+      "id": "swing-low",
+      "rule": "k=1 strict",
+      "low": [
+        5,
+        2,
+        4
+      ],
+      "pivotIndex": 1,
+      "confirmedAt": 2,
+      "price": 2
+    },
+    {
+      "id": "equal-highs",
+      "rule": "tick=0.1 tolerance=1 tick",
+      "prices": [
+        10,
+        10.1
+      ],
+      "confirmedAt": 8,
+      "expected": true
+    },
+    {
+      "id": "bos",
+      "rule": "uptrend confirmed level=10 tick=0.1",
+      "bars": [
+        {
+          "high": 10.2,
+          "close": 9.9
+        },
+        {
+          "high": 10.3,
+          "close": 10.1
+        }
+      ],
+      "events": [
+        "wick-only",
+        "BOS"
+      ],
+      "confirmedAt": 1
+    },
+    {
+      "id": "choch-mss",
+      "rule": "downtrend level=10 tick=0.1; MSS requires displacement",
+      "bars": [
+        {
+          "close": 10.1,
+          "displacement": true
+        }
+      ],
+      "events": [
+        "CHoCH",
+        "MSS"
+      ],
+      "confirmedAt": 0
+    },
+    {
+      "id": "sweep",
+      "rule": "level=10 buffer=0",
+      "bars": [
+        {
+          "high": 10.2,
+          "close": 9.8
+        }
+      ],
+      "confirmedAt": 0,
+      "expected": "sweep"
+    },
+    {
+      "id": "bull-fvg",
+      "rule": "low[2]>high[0]",
+      "bars": [
+        {
+          "high": 10
+        },
+        {
+          "high": 13,
+          "low": 9
+        },
+        {
+          "low": 12
+        }
+      ],
+      "zone": [
+        10,
+        12
+      ],
+      "eventIndex": 2,
+      "confirmedAt": 2,
+      "subsequentLow": [
+        11,
+        10
+      ],
+      "states": [
+        "partial",
+        "full"
+      ]
+    },
+    {
+      "id": "bear-fvg",
+      "rule": "high[2]<low[0]",
+      "bars": [
+        {
+          "low": 12
+        },
+        {
+          "high": 13,
+          "low": 9
+        },
+        {
+          "high": 10
+        }
+      ],
+      "zone": [
+        10,
+        12
+      ],
+      "eventIndex": 2,
+      "confirmedAt": 2,
+      "subsequentHigh": [
+        11,
+        12
+      ],
+      "states": [
+        "partial",
+        "full"
+      ]
+    },
+    {
+      "id": "order-block",
+      "rule": "last bearish body before confirmed bullish displacement+BOS; invalidation close<low",
+      "zone": [
+        9,
+        10
+      ],
+      "eventIndex": 0,
+      "confirmedAt": 2,
+      "closes": [
+        11,
+        8.9
+      ],
+      "states": [
+        "fresh",
+        "invalidated"
+      ]
+    },
+    {
+      "id": "displacement",
+      "rule": "body/range>=0.7 and range>=1.5*priorATR",
+      "bar": {
+        "open": 10,
+        "high": 13,
+        "low": 9,
+        "close": 13
+      },
+      "priorATR": 2,
+      "bodyRatio": 0.75,
+      "confirmedAt": 0,
+      "expected": true
+    },
+    {
+      "id": "premium-discount",
+      "rule": "low=10 high=20",
+      "equilibrium": 15,
+      "prices": [
+        14,
+        15,
+        16
+      ],
+      "states": [
+        "discount",
+        "equilibrium",
+        "premium"
+      ]
+    },
+    {
+      "id": "open-bar",
+      "rule": "strict k=1; last bar open",
+      "high": [
+        2,
+        5,
+        3
+      ],
+      "pivotIndex": 1,
+      "confirmedAt": null,
+      "state": "provisional"
+    },
+    {
+      "id": "equal-pivot",
+      "rule": "strict k=1",
+      "high": [
+        2,
+        5,
+        5
+      ],
+      "expected": "none"
+    },
+    {
+      "id": "insufficient-history",
+      "rule": "strict k=1",
+      "high": [
+        2,
+        5
+      ],
+      "expected": "not-ready"
+    },
+    {
+      "id": "repeat-snapshot",
+      "rule": "identical input and settings",
+      "expected": "same-events"
+    }
+  ]
+}

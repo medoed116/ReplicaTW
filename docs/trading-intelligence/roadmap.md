@@ -49,3 +49,9 @@ Only after signal timing and fill behavior are specified:
 - reserve a holdout for final evaluation.
 
 A better backtest does not make the underlying method profitable; a profitable sample does not establish a correct indicator port.
+
+## Дальнейшая проверка Indicator Engine
+
+Проверить конечность и уникальность временных меток на всех входах, полноценность OHLC-инвариантов, историческую стабильность на каждом префиксе, независимое побарное сравнение с внешними эталонами и контракт подтверждения фракталов и дивергенций. Это задачи последующего аудита, а не результаты текущего исследования.
+
+Для будущей работы с рыночной структурой использовать [SMC/ICT](knowledge/smc-ict/README.md), сначала подтвердив определения и источники.
