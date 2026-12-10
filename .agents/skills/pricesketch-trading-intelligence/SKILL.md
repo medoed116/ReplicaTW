@@ -47,3 +47,5 @@ A component can pass one dimension and remain unverified in another. Mark projec
 ## Scope and safety
 
 Follow the user's requested scope. Do not silently change an indicator's logic while auditing or adding a different module. Preserve pricesketch naming, persistence, and data-version conventions. Keep comments and commit messages in Russian as required by repository instructions. Reports should identify mobile checks that remain to be done when relevant.
+
+Для Smart Money Concepts, ICT и Price Action дополнительно применяй соседний навык `../pricesketch-smc-ict-expert/SKILL.md`.
