@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import { liquidity, type LiquidityOptions, type LiquidityResult, type SmcInput } from '../src/trading-intelligence/smc';
-import { lifecycle, expectedLifecycle, expansion, expectedGroup, highSeed, bars, reflected } from './fixtures/liquidity/golden';
+import { lifecycle, expectedLifecycle, expansion, expectedGroup, highSeed, bars, reflected, tickIdentity, expectedTickHistories } from './fixtures/liquidity/golden';
 import { referenceLiquidity } from './helpers/liquidity-reference';
 const pivot = { left: 1, right: 1, scale: 'swing' as const, equalPolicy: 'reject' as const };
 const base: LiquidityOptions = { pivots: [pivot] };
+const expectedParameters = { pivots: [pivot], tolerance: { mode: 'ticks', value: 1, atrPeriod: 14 }, minMembers: 2, minDistanceBars: 2,
+    maxDistanceBars: undefined, maxGroupAgeBars: undefined, maxAgeBars: undefined, penetrationTicks: 1, sweepReturnTicks: 0, runTicks: 1, runComparison: 'at-least', invalidationTicks: 0, reactivateAfterSweepBars: undefined };
 const singleton = (r: LiquidityResult, index = 1, side = 'BSL') => r.zones.find(z => z.source === 'single' && z.originIndex === index && z.side === side)!;
 function checkPrefixes(input: SmcInput, options: LiquidityOptions) {
     const full = liquidity(input, options);
@@ -17,13 +19,54 @@ function checkPrefixes(input: SmcInput, options: LiquidityOptions) {
     }
 }
 for (const mirror of [false, true]) {
+    test(`Разные tickSize разделяют контексты ID и порог sweep, mirror=${mirror}`, () => {
+        const source = mirror ? reflected(tickIdentity) : tickIdentity;
+        const fineInput = { ...source, tickSize: 0.1 }, coarseInput = { ...source, tickSize: 0.2 };
+        const options = { ...base, penetrationTicks: 1 };
+        const fine = liquidity(fineInput, options), coarse = liquidity(coarseInput, options);
+        const side = mirror ? 'SSL' : 'BSL', a = singleton(fine, 1, side), b = singleton(coarse, 1, side);
+        expect(a.history.map(e => [e.kind, e.index, e.state])).toEqual(expectedTickHistories.fine);
+        expect(b.history.map(e => [e.kind, e.index, e.state])).toEqual(expectedTickHistories.coarse);
+        expect(a.id).not.toBe(b.id);
+        expect(a.geometries[0].id).not.toBe(b.geometries[0].id);
+        expect(a.activations[0].id).not.toBe(b.activations[0].id);
+        expect(a.geometries[0].addedPivots[0].id).toBe(b.geometries[0].addedPivots[0].id);
+
+        for (const [input, result, zone, expected] of [
+            [fineInput, fine, a, expectedTickHistories.fine],
+            [coarseInput, coarse, b, expectedTickHistories.coarse],
+        ] as const) {
+            expect(result.tickSize).toBe(input.tickSize);
+            expect(result.parameters).toEqual(expectedParameters);
+            // Контекст и ожидания заданы вручную, без production identity/options helper.
+            const scope = `SYNTH/1m/gold-1/${JSON.stringify({ ...expectedParameters, tickSize: input.tickSize })}/liquidity`;
+            const pivotId = `SYNTH/1m/gold-1/${JSON.stringify(pivot)}/${mirror ? 'low' : 'high'}/60`;
+            const zoneId = `${scope}/single/${pivotId}`, geometryId = `${zoneId}/geometry/2`, levelId = `${zoneId}/activation/2/0`;
+            expect(zone.id).toBe(zoneId);
+            expect(zone.geometries[0].id).toBe(geometryId);
+            expect(zone.activations[0].id).toBe(levelId);
+            expect(zone.history).toEqual(expected.map(([kind, index, state]) => ({
+                id: `${levelId}/${kind}/${index}`, zoneId, levelId, geometryId, sourceIndex: 1,
+                occurredAt: index * 60, index, confirmedAt: (index + 1) * 60, availableAt: (index + 1) * 60,
+                side, state, kind, overlap: index === 3, gap: false, simultaneousId: `${scope}/bar/${index}`, intrabarOrder: 'unknown',
+            })));
+            expect(liquidity(structuredClone(input), { penetrationTicks: 1, pivots: [{ scale: 'swing', right: 1, equalPolicy: 'reject', left: 1 }] })).toEqual(result);
+            checkPrefixes(input, options);
+        }
+
+        // Все виды ID, включая одинаковые created/activated, изолированы между расчётами.
+        const contextIds = (result: LiquidityResult) => result.zones.flatMap(z => [z.id,
+            ...z.geometries.map(g => g.id), ...z.activations.map(a => a.id),
+            ...z.history.flatMap(e => [e.id, e.zoneId, e.geometryId, e.levelId, e.simultaneousId])]);
+        const otherIds = new Set(contextIds(coarse));
+        expect(contextIds(fine).some(id => otherIds.has(id))).toBe(false);
+    });
     test(`Независимая полная история single sweep/run/retest/invalidation, mirror=${mirror}`, () => {
         const input = mirror ? reflected(lifecycle) : lifecycle, out = liquidity(input, base), z = singleton(out, 1, mirror ? 'SSL' : 'BSL');
         expect(z.history.map(e => [e.kind, e.index, e.state, e.overlap, e.gap])).toEqual(expectedLifecycle);
-        const parameters = { pivots: [pivot], tolerance: { mode: 'ticks', value: 1, atrPeriod: 14 }, minMembers: 2, minDistanceBars: 2,
-            maxDistanceBars: undefined, maxGroupAgeBars: undefined, maxAgeBars: undefined, penetrationTicks: 1, sweepReturnTicks: 0, runTicks: 1, runComparison: 'at-least', invalidationTicks: 0, reactivateAfterSweepBars: undefined };
+        const parameters = expectedParameters;
         expect(out.parameters).toEqual(parameters);
-        const scope = `SYNTH/1m/gold-1/${JSON.stringify(parameters)}/liquidity`;
+        const scope = `SYNTH/1m/gold-1/${JSON.stringify({ ...parameters, tickSize: 0.1 })}/liquidity`;
         const pivotId = `SYNTH/1m/gold-1/${JSON.stringify(pivot)}/${mirror ? 'low' : 'high'}/60`, zoneId = `${scope}/single/${pivotId}`;
         const geometryId = `${zoneId}/geometry/2`, levelId = `${zoneId}/activation/2/0`, price = mirror ? -10 : 10;
         expect(z.id).toBe(zoneId);

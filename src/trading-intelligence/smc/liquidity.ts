@@ -44,8 +44,8 @@ export function liquidity(input: SmcInput, supplied: LiquidityOptions = {}, stat
     const parameters = liquidityParameters(supplied), { length, arrivals } = closedPrefix(input);
     for (const value of [parameters.penetrationTicks, parameters.sweepReturnTicks, parameters.runTicks, parameters.invalidationTicks])
         nonnegative(value * input.tickSize);
-    const key = identity(input, parameters, 'liquidity');
-    const result: LiquidityResult = { symbol: input.symbol, timeframe: input.timeframe, version: input.version, parameters, zones: [], events: [] };
+    const key = identity(input, { ...parameters, tickSize: input.tickSize }, 'liquidity');
+    const result: LiquidityResult = { symbol: input.symbol, timeframe: input.timeframe, version: input.version, tickSize: input.tickSize, parameters, zones: [], events: [] };
     // Точечные фронты разнесены по направлению выборки. Смешение полупрямых
     // в одном дереве лишало бы поддеревья возможности отсечения по min/max.
     const upward = new LiquidityIndex<Runtime>(), downward = new LiquidityIndex<Runtime>();

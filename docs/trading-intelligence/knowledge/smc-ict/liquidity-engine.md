@@ -98,7 +98,7 @@ liquidity(input: SmcInput, options?: LiquidityOptions,
 |---|---|
 | SmcInput | symbol, timeframe, tickSize, version, asOf, bars; временные числа — секунды, единицы существующего SMC |
 | Pivot | id, kind, price, index/time исходного экстремума, confirmationIndex, confirmedAt, availableAt, options; только confirmed |
-| LiquidityResult | symbol, timeframe, version, канонические parameters, все zones и events |
+| LiquidityResult | symbol, timeframe, version, использованный tickSize, канонические parameters, все zones и events |
 | LiquidityZone | id, side, scale, source single/group, originIndex/originTime, createdIndex, geometries, activations, history |
 | LiquidityGeometry | отдельный id/revision, low/high, referencePrice, memberCount, classification, toleranceUsed, addedPivots и EventTime |
 | LiquidityActivation | отдельный id, zoneId, geometryId, previousId, reason created/expanded/reset и EventTime |
@@ -108,7 +108,9 @@ liquidity(input: SmcInput, options?: LiquidityOptions,
 
 Группа перестала расширяться, если её история содержит sweep/run/sealed/expired/invalidated; последующий reset этот факт не отменяет. До публикации внутренние кандидаты не являются зонами API. Для наблюдения того же ценового экстремума после терминального завершения новая зона возможна только от нового подтверждённого pivot, с другим zoneId; терминальная зона не оживает под прежним ID.
 
-ID контекста содержит symbol/timeframe/version и JSON канонических parameters. Zone ID добавляет source и seed pivot.id; geometry ID — бар создания геометрии, а поле revision — её последовательный номер. Activation ID добавляет бар и номер геометрии, event ID — activation/kind/index. Потоки сортируются, повторы запрещены. Свойства options с иной последовательностью записи не меняют ID. Много событий на одном баре не означает известного порядка исполнения. Разные параметры/версии намеренно создают отдельные пространства идентичности.
+ID контекста содержит symbol/timeframe/version и JSON канонического объекта `{ ...parameters, tickSize: input.tickSize }`. Шаг цены берётся из входа и сохраняется также в `LiquidityResult.tickSize`; он не является пользовательской настройкой LiquidityOptions. Это важно даже при процентном/ATR-допуске: tickSize участвует в порогах событий и численном epsilon. Zone ID добавляет source и seed pivot.id; geometry ID — бар создания геометрии, а поле revision — её последовательный номер. Activation ID добавляет бар и номер геометрии, event ID — activation/kind/index. Потоки сортируются, повторы запрещены. Свойства options с иной последовательностью записи не меняют ID. Много событий на одном баре не означает известного порядка исполнения. Разные параметры, шаги цены и версии намеренно создают отдельные пространства идентичности, включая simultaneousId.
+
+После исправления аудита PR82 все ID ликвидности пересоздаются с явным шагом цены. Снимки/кеши прежней схемы требуют пересчёта и не должны объединяться с новой историей по старым ID. ID исходного Pivot остаётся прежним: он идентифицирует экстремум, тогда как зона и её активации принадлежат вычислительному контексту ликвидности. Формулы и переходы состояний этим изменением не меняются.
 
 asOf не входит в ID: рост момента наблюдения расширяет тот же снимок истории. Все события доступны не раньше своего confirmedAt и максимального availableAt нужного известного префикса. Пакетное одинаковое availableAt не разрешает обработку pivot раньше confirmationIndex. Открытая/неполученная свеча прерывает префикс; более правые закрытые строки не обходят этот пробел. При исправлении истории источник обязан повысить version; обнаружение исправлений и хранение старых версий остаются обязанностью адаптера.
 

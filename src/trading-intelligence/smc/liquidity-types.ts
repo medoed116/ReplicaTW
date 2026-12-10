@@ -88,6 +88,8 @@ export interface LiquidityResult {
     symbol: string;
     timeframe: string;
     version: string;
+    /** Шаг цены, использованный для порогов, epsilon и контекста идентичности. */
+    tickSize: number;
     parameters: LiquidityParameters;
     zones: LiquidityZone[];
     events: LiquidityEvent[];

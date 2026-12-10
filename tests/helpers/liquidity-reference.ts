@@ -11,8 +11,8 @@ export function referenceLiquidity(input: SmcInput, options: LiquidityOptions = 
         tolerance: { mode: options.tolerance?.mode ?? 'ticks', value: options.tolerance?.value ?? 1, atrPeriod: options.tolerance?.atrPeriod ?? 14 },
         minMembers: options.minMembers ?? 2, minDistanceBars: options.minDistanceBars ?? 2, maxDistanceBars: options.maxDistanceBars, maxGroupAgeBars: options.maxGroupAgeBars, maxAgeBars: options.maxAgeBars,
         penetrationTicks: options.penetrationTicks ?? 1, sweepReturnTicks: options.sweepReturnTicks ?? 0, runTicks: options.runTicks ?? 1, runComparison: options.runComparison ?? 'at-least', invalidationTicks: options.invalidationTicks ?? 0, reactivateAfterSweepBars: options.reactivateAfterSweepBars };
-    const output: LiquidityResult = { symbol: input.symbol, timeframe: input.timeframe, version: input.version, parameters: p, zones: [], events: [] };
-    const key = identity(input, p, 'liquidity'), { length, arrivals } = closedPrefix(input), maxTol = input.tickSize * 1e-6;
+    const output: LiquidityResult = { symbol: input.symbol, timeframe: input.timeframe, version: input.version, tickSize: input.tickSize, parameters: p, zones: [], events: [] };
+    const key = identity(input, { ...p, tickSize: input.tickSize }, 'liquidity'), { length, arrivals } = closedPrefix(input), maxTol = input.tickSize * 1e-6;
     const points = p.pivots.flatMap(x => pivots(input, x).filter(v => v.status === 'confirmed')).sort((a, b) => a.confirmationIndex! - b.confirmationIndex! || a.id.localeCompare(b.id, 'en'));
     const atrValues = p.tolerance.mode === 'atr' ? new Map(atr(input.bars.slice(0, length), p.tolerance.atrPeriod).map(v => [v.time, v.value])) : undefined;
     interface R {

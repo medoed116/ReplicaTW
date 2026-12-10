@@ -4,6 +4,12 @@ export function bars(rows: readonly (readonly number[])[]): SmcInput {
         bars: rows.map(([open, high, low, close], index) => ({ time: index * 60, closeTime: (index + 1) * 60, availableAt: (index + 1) * 60, closed: true, open, high, low, close, volume: 1 })) };
 }
 export const highSeed = [[8, 9, 7, 8], [9, 10, 8, 9], [8, 9, 7, 8]] as const;
+// Одинаковый OHLC: проникновение 0.1 достаточно для тика 0.1, но не 0.2.
+export const tickIdentity = bars([...highSeed, [9, 10.1, 8, 9]]);
+export const expectedTickHistories = {
+    fine: [['created', 2, 'active'], ['activated', 2, 'active'], ['sweep', 3, 'swept']],
+    coarse: [['created', 2, 'active'], ['activated', 2, 'active'], ['touch', 3, 'touched']],
+} as const;
 export const lifecycle = bars([...highSeed, [9, 10, 8, 9], [9, 10.1, 8, 9], [10.2, 11, 10.2, 10.5], [10.2, 11, 10, 10.3], [9, 9.5, 8, 9]]);
 // kind, index, state, overlap, gap — полная история одиночного high индекса 1.
 export const expectedLifecycle = [['created', 2, 'active', false, false], ['activated', 2, 'active', false, false],
