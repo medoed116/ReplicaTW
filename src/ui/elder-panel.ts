@@ -1,5 +1,5 @@
 import type { mountChart, ChartMarketState } from '../chart/candlesticks';
-import { elderSignal } from '../chart/elder-signals';
+import { elderScanSignal, elderWarmupBars } from '../chart/elder-signals';
 import type { ElderOscillator, ElderSignal } from '../chart/elder-signals';
 import { installElderHistory } from './elder-history';
 import { instruments, intradaySeconds, timeframes } from '../data/instruments';
@@ -19,7 +19,7 @@ const styleFrames: Record<TradingStyle, Timeframe[]> = {
   swing: timeframes.filter(frame => ['1h', '3h', '4h', 'D'].includes(frame)),
 };
 const styleNames: Record<TradingStyle, string> = { intraday: 'Внутри дня', swing: 'Неделя (свинг)' };
-type ScanRow = { instrument: Instrument; timeframe: Timeframe; signal: ElderSignal; candles: MoexCandle[] };
+type ScanRow = { instrument: Instrument; timeframe: Timeframe; signal: ElderSignal; candles: MoexCandle[]; historical: boolean; flatFiltered: boolean; ready: boolean; warmup: number };
 
 export function installElderPanel(chart: ReturnType<typeof mountChart>, select: (instrument: Instrument, frame: Timeframe) => Promise<void>): void {
   document.querySelector<HTMLButtonElement>('#elder-open')!.addEventListener('click', () => {
@@ -53,7 +53,7 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
       <button type="button" data-action="stop" disabled>Остановить</button>
     </div>
     <p class="elder-summary" role="status">Выберите инструмент или запустите обход.</p>
-    <p class="elder-method">Старший экран: EMA 65/130 и рост или снижение гистограммы MACD (60,130,45), рассчитанные по текущим свечам. Сильный сигнал требует разворота осциллятора и закрытия за экстремумом предыдущей свечи. Данные считаются по последней закрытой свече.</p>
+    <p class="elder-method">Старший экран: EMA 65/130 и MACD (60,130,45). Сильный сигнал требует разворота осциллятора и закрытия за экстремумом предыдущей свечи. Если на последней закрытой свече сигнала нет, показывается последнее найденное срабатывание в загруженной истории; нажмите строку, чтобы перейти к нему на графике.</p>
     <div class="elder-list"><div class="elder-list-head"><span>Инструмент · период</span><span>Сигнал</span><span>Вход · стоп</span></div><ul></ul></div>
     </section>`;
   document.body.append(dialog);
@@ -98,6 +98,11 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
   const stateKey = (ticker: string, frame: Timeframe) => `${ticker}/${frame}`;
   function displayPrice(value?: number): string { return value === undefined ? '—' : price.format(value); }
   function visibleFrames(): Timeframe[] { return styleFrames[tradingStyle]; }
+  function signalFor(candles: MoexCandle[]): Pick<ScanRow, 'signal'|'historical'|'flatFiltered'|'ready'|'warmup'> {
+    const result = elderScanSignal(candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked);
+    const { historical, flatFiltered, ready, warmup, ...signal } = result;
+    return { signal, historical, flatFiltered, ready, warmup };
+  }
 
   function updateStyleButtons(): void {
     for (const button of styleButtons) button.setAttribute('aria-pressed', String(button.dataset.style === tradingStyle));
@@ -109,14 +114,13 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
     const instrument = instruments.find(candidate => candidate.ticker === current.ticker);
     if (instrument && frames.includes(current.timeframe) && current.candles.length) {
       rows.set(stateKey(instrument.ticker, current.timeframe), {
-        instrument, timeframe: current.timeframe, candles: current.candles,
-        signal: elderSignal(current.candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked),
+        instrument, timeframe: current.timeframe, candles: current.candles, ...signalFor(current.candles),
       });
     }
     renderRows();
     summary.textContent = scanController
       ? `Обход (${styleNames[tradingStyle]}): 0 из ${instruments.length * frames.length}`
-      : `${rows.size} сигналов · ${styleNames[tradingStyle]}`;
+      : `${rows.size} строк · ${styleNames[tradingStyle]}`;
   }
 
   updateStyleButtons();
@@ -135,14 +139,14 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
 
   oscillatorSelect.addEventListener('change', () => {
     try { localStorage.setItem(preferenceKey, oscillatorSelect.value); } catch { /* Выбор действует до закрытия страницы. */ }
-    for (const row of rows.values()) row.signal = elderSignal(row.candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked);
+    for (const row of rows.values()) Object.assign(row, signalFor(row.candles));
     renderRows();
     updateHistory(current);
   });
 
   flatFilterInput.addEventListener('change', () => {
     try { localStorage.setItem(flatPreferenceKey, String(flatFilterInput.checked)); } catch { /* Выбор действует до закрытия страницы. */ }
-    for (const row of rows.values()) row.signal = elderSignal(row.candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked);
+    for (const row of rows.values()) Object.assign(row, signalFor(row.candles));
     renderRows();
     updateHistory(current);
   });
@@ -172,9 +176,10 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
 
   function updateRow(instrument: Instrument, timeframe: Timeframe, candles: MoexCandle[], notify: boolean): void {
     const key = stateKey(instrument.ticker, timeframe);
-    const signal = elderSignal(candles, oscillatorSelect.value as ElderOscillator, flatFilterInput.checked);
+    const computed = signalFor(candles);
+    const { signal } = computed;
     const seen = lastSeen.get(key);
-    const row = { instrument, timeframe, candles, signal };
+    const row = { instrument, timeframe, candles, ...computed };
     rows.set(key, row);
     if (seen !== undefined && signal.candleTime > seen
       && (signal.status === 'STRONG BUY' || signal.status === 'STRONG SELL')) showAlert(row);
@@ -195,10 +200,17 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `elder-row elder-${row.signal.status.toLowerCase().replace(' ', '-')}`;
+      const signalTime = row.historical ? new Date(row.signal.candleTime * 1000).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      const note = row.historical ? `Срабатывание · ${signalTime}` : row.signal.status === 'WAIT' && !row.ready ? `Прогрев ${Math.max(0, row.candles.length - 1)}/${row.warmup}` : row.signal.status === 'WAIT' && row.flatFiltered ? 'Отфильтровано: боковик' : '';
       button.innerHTML = `<span>${row.instrument.ticker} <small>${row.timeframe}</small></span>
-        <strong>${row.signal.status}</strong>
+        <span class="elder-row-signal"><strong>${row.signal.status}</strong>${note ? `<small>${note}</small>` : ''}</span>
         <span>${row.signal.entry === undefined ? '—' : `${displayPrice(row.signal.entry)} · ${displayPrice(row.signal.stop)}`}</span>`;
-      button.addEventListener('click', () => void select(row.instrument, row.timeframe));
+      button.addEventListener('click', () => {
+        void (async () => {
+          await select(row.instrument, row.timeframe);
+          if (row.signal.status !== 'WAIT') chart.focusCandle(row.signal.candleTime);
+        })();
+      });
       item.append(button);
       list.append(item);
     }
@@ -210,7 +222,8 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
     const instrument = instruments.find(candidate => candidate.ticker === state.ticker);
     if (instrument && visibleFrames().includes(state.timeframe) && state.candles.length) {
       updateRow(instrument, state.timeframe, state.candles, false);
-      summary.textContent = `${instrument.ticker} · ${state.timeframe} · ${rows.get(stateKey(instrument.ticker, state.timeframe))?.signal.status ?? 'WAIT'}`;
+      const row = rows.get(stateKey(instrument.ticker, state.timeframe));
+      summary.textContent = `${instrument.ticker} · ${state.timeframe} · ${row?.signal.status ?? 'WAIT'}${row?.historical ? ' · последнее срабатывание в истории' : ''}`;
     }
   }
 
@@ -227,9 +240,9 @@ export function installElderPanel(chart: ReturnType<typeof mountChart>, select: 
         if (!job) return;
         const { instrument, timeframe } = job;
         try {
-          const candles = current.ticker === instrument.ticker && current.timeframe === timeframe && current.candles.length
+          const candles = current.ticker === instrument.ticker && current.timeframe === timeframe && current.candles.length - 1 >= elderWarmupBars
             ? current.candles
-            : (await loadMarketPage(instrument, timeframe, 'tail', signal, 'no-cache', version)).candles;
+            : (await loadMarketPage(instrument, timeframe, 0, signal, 'no-cache', version)).candles;
           if (signal.aborted) return;
           updateRow(instrument, timeframe, candles, true);
         } catch {

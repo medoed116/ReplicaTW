@@ -4,6 +4,7 @@ export type ElderStatus = 'STRONG BUY' | 'EARLY BUY' | 'STRONG SELL' | 'WAIT';
 export type ElderOscillator = 'stochastic' | 'force';
 export type ElderOutcome = 'tp' | 'sl' | 'in-progress' | 'not-activated';
 export interface ElderSignal { status: ElderStatus; candleTime: number; entry?: number; stop?: number; }
+export interface ElderScanSignal extends ElderSignal { historical:boolean; flatFiltered:boolean; ready:boolean; warmup:number }
 export interface ElderHistoryEvent extends ElderSignal { index: number; side: 'buy' | 'sell'; outcome: ElderOutcome; maxR?: number; }
 export interface ElderHistory {
   events: ElderHistoryEvent[];
@@ -16,7 +17,8 @@ export interface ElderHistory {
 
 const timeRatio = 5;
 const stopLookback = 20;
-const warmup = 26 * timeRatio + 9 * timeRatio;
+export const elderWarmupBars = 26 * timeRatio + 9 * timeRatio;
+const warmup = elderWarmupBars;
 
 function ema(values: number[], period: number): number[] {
   if (!values.length) return [];
@@ -144,4 +146,11 @@ export function elderHistory(candles: readonly MoexCandle[], oscillator: ElderOs
     return { ...signal, entry, index, side, ...outcome(candles, index, side, entry, signal.stop!) };
   });
   return { events, screen1, oscillatorValue: currentValue, ready: true, warmup, flatFiltered };
+}
+
+/** Scanner view: prefer the latest closed bar, then fall back to the newest signal in its loaded history. */
+export function elderScanSignal(candles:readonly MoexCandle[],oscillator:ElderOscillator,filterFlat=true):ElderScanSignal {
+  const history=elderHistory(candles,oscillator,30,filterFlat),latest=elderSignal(candles,oscillator,filterFlat);
+  const prior=latest.status==='WAIT'?history.events.at(-1):undefined;
+  return {status:prior?.status??latest.status,candleTime:prior?.candleTime??latest.candleTime,entry:prior?.entry??latest.entry,stop:prior?.stop??latest.stop,historical:Boolean(prior),flatFiltered:history.flatFiltered,ready:history.ready,warmup:history.warmup};
 }

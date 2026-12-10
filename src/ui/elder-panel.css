@@ -107,6 +107,8 @@
 .elder-row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
 .elder-row small { color: var(--muted); font-size: 10px; }
 .elder-row strong { color: #aebbd0; font-size: 10px; }
+.elder-row-signal { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.elder-row-signal small { line-height: 1.2; }
 .elder-strong-buy strong { color: #36c8a5; }
 .elder-strong-sell strong { color: #ef7083; }
 .elder-early-buy strong { color: #f1c65a; }
