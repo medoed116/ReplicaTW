@@ -82,7 +82,7 @@ export interface DrawingDocument {
   redo: readonly (readonly Drawing[])[];
 }
 
-export const defaultStyle: LineStyle = { color: '#f8bc62', width: 2, dash: 'solid' };
+export const defaultStyle: LineStyle = { color: '#f8bc62', width: 1, dash: 'solid' };
 export const emptyDocument: DrawingDocument = { lines: [], undo: [], redo: [] };
 
 export function createDrawing(type: Exclude<DrawingTool, Annotation>, points: readonly DrawingPoint[]): Drawing;
