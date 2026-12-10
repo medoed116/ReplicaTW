@@ -9,37 +9,13 @@ import { readVolumePreference, saveVolumePreference } from '../storage/indicator
 import { mountWolfeOverlay } from './wolfe-overlay';
 import { wolfeDefaults } from './wolfe-waves';
 import { priceStep } from '../drawings/price-labels';
+import { ema, macd as calculateMacd, rsi as calculateRsi, sma } from '../trading-intelligence/math';
 
 type Kind = 'AO' | 'AC' | 'Alligator' | 'Fractals' | 'SMA' | 'EMA' | 'RSI' | 'MACD' | 'Профиль объёма';
 type Point = { time: UTCTimestamp; value: number };
 const point = (c: MoexCandle, value: number): Point => ({ time: c.time as UTCTimestamp, value });
-function ema(data: Point[], period: number): Point[] {
-  if (data.length < period) return [];
-  let value = data.slice(0, period).reduce((sum, p) => sum + p.value, 0) / period;
-  return data.slice(period - 1).map((p, i) => {
-    if (i) value += (p.value - value) * 2 / (period + 1);
-    return { time: p.time, value };
-  });
-}
-function sma(data: Point[], period: number): Point[] {
-  let sum = 0;
-  return data.flatMap((p, i) => {
-    sum += p.value;
-    if (i >= period) sum -= data[i - period].value;
-    return i >= period - 1 ? [{ time: p.time, value: sum / period }] : [];
-  });
-}
 function rsi(data: MoexCandle[], period: number): Point[] {
-  if (data.length <= period) return [];
-  let gain = 0, loss = 0;
-  const result: Point[] = [];
-  for (let i = 1; i < data.length; i++) {
-    const diff = data[i].close - data[i - 1].close;
-    if (i <= period) { gain += Math.max(diff, 0) / period; loss += Math.max(-diff, 0) / period; }
-    else { gain = (gain * (period - 1) + Math.max(diff, 0)) / period; loss = (loss * (period - 1) + Math.max(-diff, 0)) / period; }
-    if (i >= period) result.push(point(data[i], loss === 0 ? (gain === 0 ? 50 : 100) : 100 - 100 / (1 + gain / loss)));
-  }
-  return result;
+  return calculateRsi(data.map(candle => point(candle, candle.close)), period);
 }
 
 export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlestick'>, setVolume: (visible: boolean) => void, tick: () => number = () => 0) {
@@ -183,18 +159,15 @@ export function mountIndicators(chart: IChartApi, candles: ISeriesApi<'Candlesti
         }
       }
       if (kind === 'MACD') {
-        const fast = ema(close, period);
-        const slow = ema(close, period * 2);
-        const fastMap = new Map(fast.map(p => [p.time, p.value]));
-        const macd = slow.map(p => ({ time: p.time, value: fastMap.get(p.time)! - p.value }));
-        const signal = ema(macd, 9);
-        const signalMap = new Map(signal.map(p => [p.time, p.value]));
+        const values = calculateMacd(close, period, period * 2, 9);
+        const macdLine = values.map(item => ({ time: item.time, value: item.macd }));
+        const signalLine = values.flatMap(item => item.signal === undefined ? [] : [{ time: item.time, value: item.signal }]);
         const pane = chart.panes().length;
-        line(macd, '#5ec8ff', pane);
+        line(macdLine, '#5ec8ff', pane);
         indicatorLabel(series[series.length - 1], () => ['MACD (' + period + ', ' + period * 2 + ', 9)']);
-        line(signal, '#f7ad62', pane);
+        line(signalLine, '#f7ad62', pane);
         const histogram = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane);
-        histogram.setData(macd.filter(p => signalMap.has(p.time)).map(p => ({ ...p, value: p.value - signalMap.get(p.time)!, color: p.value >= signalMap.get(p.time)! ? '#36c8a580' : '#ef708380' })));
+        histogram.setData(values.flatMap(item => item.histogram === undefined ? [] : [{ time: item.time, value: item.histogram, color: item.histogram >= 0 ? '#36c8a580' : '#ef708380' }]));
         series.push(histogram);
       }
       if (kind === 'Профиль объёма' && data.length) {
