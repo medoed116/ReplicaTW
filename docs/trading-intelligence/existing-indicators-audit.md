@@ -31,6 +31,14 @@ Verification terms follow validation-standard.md. “Implementation inspected”
 | Wolfe Waves | src/chart/wolfe-waves.ts uses a symmetric pivot approximation and recursive filtering for multiple levels, five-point wedge geometry, duplicate/overlap filters, EPA/entry/stop/target/RR and lifecycle. src/chart/wolfe-overlay.ts renders projections and levels. | Default Length=8, Depth=250, Min Level=0, Both direction, Minimum RR=1; options include original-RR quirk and project context tags. | tests/wolfe-waves.test.ts covers short/flat data, depth, no right-future pivot, direction, context and pending outcome. | Explicit approximation of unavailable Pine libraries, especially rzigzag. Not reference-compatible until source and oracle comparisons exist. High audit priority. |
 | Manual drawing algorithms | src/drawings contains Fibonacci, pitchfork, Elliott annotation, measurement, line, channel, geometry and alerts. These are user-authored tools, not all automatic signals. | User points, chart coordinates, selected styles and ticks. | Drawing tests cover several geometry and alert cases. | Treat each calculator separately; manual Elliott labels are not an Elliott-wave detector. |
 
+## Indicator Engine follow-up, 10 December 2026
+
+SMA, EMA, RSI and MACD calculations are now exported from `src/trading-intelligence/math/index.ts` and consumed by the graph adapter. The default chart MACD remains P/2P/9. The math module also exports RMA, SMMA, True Range and ATR for direct testing. The seven functions use explicit SMA seeding where applicable and return source timestamps. MACD keeps its early MACD line while omitting signal and histogram fields during signal warmup.
+
+The existing independent mathematical fixture is now checked against these production exports. Unit coverage verifies numeric outputs, first indices, timestamp alignment, warmup, malformed input, repeated deterministic snapshots, changed last-bar replay, and prefix-by-prefix batch recalculation. `bun test` passed 76 tests. This supports mathematical testing for the documented conventions, but is not an independent TradingView/TA-Lib/LEAN differential comparison. Platform compatibility remains unverified.
+
+Existing formula differences remain deliberate and documented. The chart EMA uses SMA seed, while Elder's internal EMA seeds from the first close. Elder true range aggregation is not the new Wilder ATR. Gerchik's filtered D1 high-low average remains separate. No strategy modules were altered.
+
 ## Cross-cutting findings
 
 1. The indicator module contains both formula implementations and chart/persistence integration. Future toolkit work should not assume these concerns are already cleanly separated.

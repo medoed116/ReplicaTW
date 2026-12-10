@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { alligator, fractals, williamsOscillators } from '../src/chart/williams';
 import { closes, expected, hlc, tr, atr } from './fixtures/mathematical-reference';
+import { sma as productionSma, ema as productionEma, rma as productionRma, smma as productionSmma, trueRange, atr as productionAtr, rsi as productionRsi, macd as productionMacd } from '../src/trading-intelligence/math';
 
 const mean = (values: number[]) => values.reduce((a,b) => a+b,0)/values.length;
 function rolling(values: number[], period: number, alpha?: number) {
@@ -85,4 +86,55 @@ test('Импульс медианы на последней свече изме�
   const {ao,ac}=williamsOscillators(input);
   compare(ao.map(p=>p.value),[0,0,0,0,impulse]);
   compare(ac.map(p=>p.value),[impulse*4/5]);
+});
+
+
+test('Эталоны вызывают production-функции с согласованными seed',()=>{
+  const input=closes.map((value,index)=>({time:index,value}));
+  compare(productionSma(input,3).map(p=>p.value),expected.sma);
+  compare(productionEma(input,3).map(p=>p.value),expected.ema);
+  compare(productionRma(input,3).map(p=>p.value),expected.rma);
+  compare(productionSmma(input,3).map(p=>p.value),expected.rma);
+  compare(productionRsi(input,3).map(p=>p.value),expected.rsi);
+  const bars=hlc.map(([high,low,close],index)=>({time:index,open:close,high,low,close,volume:0}));
+  compare(trueRange(bars).map(p=>p.value),tr);
+  compare(productionAtr(bars,3).map(p=>p.value),atr);
+  const macdInput=[1,2,3,4,5,6].map((value,time)=>({time,value}));
+  const output=productionMacd(macdInput,2,4,2);
+  compare(output.map(p=>p.macd),[1,1,1]);
+  compare(output.flatMap(p=>p.signal===undefined?[]:[p.signal]),[1,1]);
+  compare(output.flatMap(p=>p.histogram===undefined?[]:[p.histogram]),[0,0]);
+  expect(output[0].time).toBe(3);
+  expect(output[1].time).toBe(4);
+  expect(output[2].time).toBe(5);
+});
+
+test('Детерминированный последовательный пересчёт совпадает с пакетным',()=>{
+  const input=Array.from({length:180},(_,index)=>({time:index,value:100+Math.sin(index/7)*3+index/10}));
+  const full={sma:productionSma(input,14),ema:productionEma(input,14),rsi:productionRsi(input,14)};
+  const latest={sma:[] as ReturnType<typeof productionSma>,ema:[] as ReturnType<typeof productionEma>,rsi:[] as ReturnType<typeof productionRsi>};
+  for(let end=1;end<=input.length;end++){
+    latest.sma=productionSma(input.slice(0,end),14);
+    latest.ema=productionEma(input.slice(0,end),14);
+    latest.rsi=productionRsi(input.slice(0,end),14);
+  }
+  expect(latest).toEqual(full);
+  expect(productionEma(input.slice(0,13),14)).toEqual([]);
+  expect(productionRsi(input.slice(0,14),14)).toEqual([]);
+  const series=productionMacd(input.slice(0,40),12,26,9); expect(series[0].time).toBe(25); expect(series.find(point=>point.signal!==undefined)?.time).toBe(33);
+  const changed=input.slice();
+  changed[179]={time:179,value:changed[179].value+5};
+  expect(productionEma(changed,14).slice(0,-1)).toEqual(full.ema.slice(0,-1));
+  expect(productionEma(changed,14)).toEqual(productionEma(changed,14));
+  expect(productionRsi(changed,14).slice(0,-1)).toEqual(full.rsi.slice(0,-1));
+});
+
+test('Неверные параметры, времена, цены и полоса риска отклоняются явно',()=>{
+  expect(()=>productionSma([{time:1,value:1}],0)).toThrow();
+  expect(()=>productionEma([{time:1,value:Infinity}],1)).toThrow();
+  expect(()=>productionRma([{time:2,value:1},{time:2,value:2}],1)).toThrow();
+  expect(()=>productionMacd([{time:1,value:1}],3,2,1)).toThrow();
+  expect(()=>trueRange([{time:1,open:2,high:1,low:2,close:2,volume:0}])).toThrow();
+  const flat=productionRsi([1,1,1,1].map((value,time)=>({time,value})),3);
+  expect(flat.map(p=>p.value)).toEqual([50]);
 });
