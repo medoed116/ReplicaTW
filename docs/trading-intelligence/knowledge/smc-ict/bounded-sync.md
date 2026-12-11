@@ -152,3 +152,7 @@ Mobile memory gate (Liquidity972МБ, DR255МБ, OB285МБ), персональ�
 Refused peak/time нельзя выдавать за выигрыш полного sync. Producer record traversal значительно медленнее raw; полные phase heap/RSS/time, bytes/totals и traversal metadata приведены в JSONL. Test assembler/equality вынесены в отдельные процессы/фазы. Cloud Bun не измеряет browser/phone memory, GC не гарантирует освобождение RSS. Бюджеты сохранены, нет автоматического fallback или обрезания истории.
 
 Приёмка11.4.2.2:398 tests pass,0 fail,61 файл; production build и isolated smoke build успешны, git diff --check без ошибок;284 относительные ссылки базы без отсутствующих целей. CI актуального HEAD проверяется отдельно после push.
+
+## 11.4.3.1 — production staging
+
+[BoundedStagingConsumer: состояния, preflight, атомарный commit, business pilot и OB handoff](bounded-staging.md). Staging не интегрирован в Worker transport; остальные7 business validators остаются следующим11.4.3.2.

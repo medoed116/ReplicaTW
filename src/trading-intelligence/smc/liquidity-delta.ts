@@ -91,22 +91,7 @@ export class LiquidityDeltaConsumer {
     constructor(sync: LiquidityDeltaSnapshot) { this.synchronize(sync); }
     get metadata(): LiquidityDeltaHeader { return this.continuity.metadata; }
     synchronize(sync: LiquidityDeltaSnapshot): void {
-        const h = this.continuity.prepareSync(sync), payload = structuredClone({ pivots: sync.pivots, zones: sync.zones, events: sync.events }), buckets = new Map<number, LiquidityDeltaChange[]>();
-        const add = (i: number, c: LiquidityDeltaChange) => { if (!Number.isSafeInteger(i) || i < 0 || i >= h.processedBars)
-            throw new Error('Invalid snapshot index'); const b = buckets.get(i) ?? []; b.push(c); buckets.set(i, b); };
-        for (const p of payload.pivots)
-            add(p.confirmationIndex!, { kind: 'pivot', value: p });
-        payload.zones.forEach((z, from) => { const { geometries, activations, ...value } = z; add(z.createdIndex, { kind: 'zone', from, value }); });
-        for (const z of payload.zones)
-            z.geometries.forEach((value, from) => add(value.index, { kind: 'geometry', zoneId: z.id, from, value }));
-        for (const z of payload.zones)
-            z.activations.forEach((value, from) => add(value.index, { kind: 'activation', zoneId: z.id, from, value }));
-        const counts = new Map<string, number>();
-        payload.events.forEach((value, from) => { const historyFrom = counts.get(value.zoneId) ?? 0; counts.set(value.zoneId, historyFrom + 1); add(value.index, { kind: 'event', from, historyFrom, value }); });
-        const empty = new LiquidityDeltaConsumerState(h.context);
-        const iterator = function* () { for (let i = 0; i < h.processedBars; i++)
-            yield* (buckets.get(i) ?? []); };
-        empty.apply(iterator(), h);
+        const h = this.continuity.prepareSync(sync), empty = buildLiquiditySnapshot(sync, h, true);
         this.result = empty.result;
         this.pivots = empty.pivots;
         this.zones = empty.zones;
@@ -271,4 +256,53 @@ class LiquidityDeltaConsumerState {
             this.eventIds.add(e.id);
         }
     }
+}
+
+/** Те же business checks, borrowed payload без копирования полного графа. */
+function buildLiquiditySnapshot(sync: LiquidityDeltaSnapshot, h: LiquidityDeltaHeader, copy: boolean, clock = () => { }): LiquidityDeltaConsumerState {
+    const payload = copy ? structuredClone({ pivots: sync.pivots, zones: sync.zones, events: sync.events }) : sync, buckets = new Map<number, LiquidityDeltaChange[]>();
+    const add = (i: number, c: LiquidityDeltaChange) => {
+        clock();
+        if (!Number.isSafeInteger(i) || i < 0 || i >= h.processedBars)
+            throw new Error('Invalid snapshot index');
+        const b = buckets.get(i) ?? [];
+        b.push(c);
+        buckets.set(i, b);
+    };
+    for (const p of payload.pivots)
+        add(p.confirmationIndex!, { kind: 'pivot', value: p });
+    payload.zones.forEach((z, from) => { const { geometries, activations, ...value } = z; add(z.createdIndex, { kind: 'zone', from, value }); });
+    for (const z of payload.zones)
+        z.geometries.forEach((value, from) => add(value.index, { kind: 'geometry', zoneId: z.id, from, value }));
+    for (const z of payload.zones)
+        z.activations.forEach((value, from) => add(value.index, { kind: 'activation', zoneId: z.id, from, value }));
+    const counts = new Map<string, number>();
+    payload.events.forEach((value, from) => { const historyFrom = counts.get(value.zoneId) ?? 0; counts.set(value.zoneId, historyFrom + 1); add(value.index, { kind: 'event', from, historyFrom, value }); });
+    const empty = new LiquidityDeltaConsumerState(h.context);
+    const iterator = function* () { for (const i of [...buckets.keys()].sort((a, b) => a - b))
+        for (const change of buckets.get(i)!) {
+            clock();
+            yield change;
+        } };
+    empty.apply(iterator(), h);
+    return empty;
+}
+export function validateLiquidityBoundedSnapshot(sync: LiquidityDeltaSnapshot, clock = () => { }): void {
+    const dense = (values: unknown): void => {
+        if (!Array.isArray(values)) throw new Error('Invalid liquidity collection');
+        let count = 0;
+        for (let i = 0; i < values.length; i++) {
+            clock();
+            if (!Object.hasOwn(values, i)) throw new Error('Sparse liquidity collection');
+            count++;
+        }
+        if (count !== values.length) throw new Error('Liquidity collection length mismatch');
+    };
+    dense(sync.pivots); dense(sync.zones); dense(sync.events);
+    for (const zone of sync.zones) {
+        dense(zone.geometries); dense(zone.activations);
+        for (const geometry of zone.geometries) dense(geometry.addedPivotIds);
+    }
+    const h = new DeltaContinuity(contextKey).prepareSync(sync);
+    buildLiquiditySnapshot(sync, h, false, clock);
 }
