@@ -1,6 +1,6 @@
-# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure, Liquidity и Dealing Range
+# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure, Liquidity, Dealing Range и Order Blocks
 
-Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure, Liquidity и Dealing Range; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для восьми адаптеров.
+Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure, Liquidity, Dealing Range и Order Blocks; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для девяти адаптеров.
 
 ## Session и сообщения
 
@@ -325,3 +325,44 @@ Initial JSON на50000 — около255МБ; полный публичный JS
 Это требования следующих работ, не утверждение о реализованной compact/chunked передаче. UI/Workers и другие вычислители в текущем подэтапе не менялись.
 
 Итоговая локальная приёмка подэтапа11.3.1.8: `bun test` — 327 pass, 0 fail, 51 файл; `bun run build` и `git diff --check` успешны. Все 46 относительных ссылок в обновлённых delta-api.md/roadmap.md существуют.
+
+## Подэтап11.3.1.9 — Order Blocks & Breakers
+
+Контракт перед реализацией: opt-in `IncrementalOrderBlockEngine.openDeltaSession(capacity=4096)`, initial synchronize и последовательные read; `OrderBlockDeltaConsumer` предоставляет synchronize/apply/snapshot/metadata. Общие createDeltaJournal/DeltaContinuity сохраняют v1 session/generation/sequence, PR98 context hardening, bounded journal и explicit resync. Математика, stats, внутренние dependency streams, ID и прежние batch/snapshot API не менялись.
+
+Типизированные операции: candidate/zone/breaker create (from — offset коллекции, value без history), candidate-event/breaker-event append (id, from — history offset), event append (глобальный from и локальный historyFrom). Callbacks находятся непосредственно в точках мутации; публикация и фазы expiry→old zones→breaker candidates→pending OB→new structure сохранены. Каждый zone event передаётся один раз и помещается одним объектом в history и events. Chained breakers запрещены проверкой parent.kind=order-block; breaker подтверждается только позже invalidation.
+
+### Реестр и сохранение значений
+
+Локальный DAG-реестр `ObRegistryNode {array,fields:[key,atom][]}` использует postorder numeric ref. Atom — primitive, `{ref:number}` или `{undefined:true}`. `undefined` и отсутствующее поле различаются; JSON round-trip сохраняет оба случая. Числовые ссылки локальны текущему поколению initial sync и не заменяют canonical market ID. WeakMap producer индексирует **фактическую объектную идентичность**, не только source/evidence ID: разные source объекты с одинаковым ID не объединяются, общие structure/impulse/source/sweep/breakerEvidence ссылки остаются общими. Реестр включает вложенные evidence и новые transition объекты. Ordinary delta передаёт только добавленные nodes с registryFrom и типизированную операцию с value-ref. Initial передаёт registry/root полного результата; full resync сбрасывает producer registry.
+
+Consumer проверяет registry offset, строго обратные ссылки, уникальные безопасные поля, плотные массивы и конечные числа. Известные nodes разрешаются через ID-индекс без их копирования. Прежние коллекции не обходятся: staging содержит только новые registry nodes, overlays затронутых ID и append хвосты. После полного preflight выполняется commit. При отказе result/metadata сохраняются, следующий apply требует resync. Initial проверяется в новом хранилище до замены старого. Snapshot отделяет граф, сохраняя aliases внутри него.
+
+Context канонизируется через существующий normalizeOrderBlockOptions с явным переводом нормализованных fvg/sweep null в выключенные options и nested sweep.parameters в options; параметры математического ядра не перенормализуются другим соглашением. Multi-structure selectors и порядок свойств остаются семантически каноничными.
+
+### Проверки и предел доказательства
+
+Проверяются candidate structure config/ID/direction/BOS/CHoCH, impulse context/direction/index, canonical source candle ID, ограниченность source search, противоположный цвет и full-range/body geometry. Для OB проверяются ссылки на исходного candidate и **identity** source/impulse/structure, обязательные FVG/sweep evidence, impulse.index+1 для FVG, scale/source/side и временные ограничения sweep. Для Breaker — родительский OB, точное invalidation event, противоположное направление, та же геометрия, отдельный последующий retestIndex и requireStructure evidence. Activation/candidate/block/event ID проверяются по каноническому контексту; проверяются offsets, состояния, терминальность, depth/barDepth [0,1], неубывание depth, full=1 и временная причинность. Недоступные исходные OHLC, реальное удержание retest, active FVG predicate и сами зависимые расчёты **не вычисляются повторно** по готовым ссылкам. Это проверка payload, а не доказательство всех OHLC predicates или эффективности модели.
+
+Вес journal равен обходу новых полей/узлов графа; известные evidence refs останавливают обход, прежние histories не сканируются. Capacity проверяется перед encode/structuredClone. При overflow registry не получает частично переданных узлов: journal требует full resync, который перестраивает registry. Это лимит взвешенных элементов, не байтов. Без полного initial/snapshot append/read/apply стоят O(новых payload), при фиксированной конфигурации; полная история и реестры остаются в памяти.
+
+Тесты order-block-delta.test.ts сравнивают каждый небольшой prefix и initial resync с snapshot/batch и неизменённым referenceOrderBlocks(prepareOrderBlocks). Проверка полного графа использует взаимно однозначное сопоставление объектов: обнаруживает и утрату общих ссылок, и ошибочное объединение разных объектов. Покрыты BOS/CHoCH/multi-stream, geometry/body, close/wick/epsilon, FVG active/required, nested sweep selectors/ATR, pending/rejected/expired, breakers/retest/requireStructure, зеркала, delayed/open/packet/reset/revisions, malformed registry/links/offsets/depth, overflow, continuity/context mismatch и атомарность. Batch зависимости в эталоне переиспользуются; OHLC расчёт эталона не дублируется транспортом.
+
+### Производительность и мобильный gate
+
+Воспроизведение: `bun scripts/benchmark-order-block-delta.ts`; [JSONL](benchmark-order-block-delta.jsonl). Ordinary/sticky-contact на500/5000/50000 в отдельных процессах. Initial sync/apply, append1/10, extract/apply, snapshot и UTF-8 bytes измеряются отдельно; полные сравнения с batch вне таймеров. Непустая formation-проба записана отдельно. Sticky суффикс не создаёт новых событий: пустые steady-state delta прямо указаны в JSONL и не считаются доказательством стоимости передачи непустой истории. Одиночные облачные отсчёты, не медианы. RAM/heap и смартфон не измерялись.
+
+Все девять запрошенных вычислителей имеют Delta API v1. Это завершение слоя адаптеров, **не готовность UI**. Обязательный mobile memory/compact/chunked initial-sync gate выше остаётся в силе, включая Liquidity initial JSON972МБ. Монолитный initial payload, две полные копии при resync и долгоживущие registry/consumer indexes требуют отдельной мобильной приёмки. UI и Workers не реализованы.
+
+| Scenario | N | Initial sync ms | Initial apply ms | Initial bytes | Append10 ms | Apply10 ms | Delta10 bytes | Changes10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|ordinary|500|45.19|41.264|2799375|1.608|1.443|86135|18|
+|ordinary|5000|422.372|304.427|28368809|5.004|1.645|86403|18|
+|ordinary|50000|2414.807|1984.873|285053610|1.029|1.42|59041|12|
+|sticky-contact|500|20.717|24.674|4529891|0.163|0.256|824|0|
+|sticky-contact|5000|164.528|222.562|55389450|0.153|0.647|826|0|
+|sticky-contact|50000|163.789|190.903|55389452|0.22|0.254|828|0|
+
+Все6 процессов и12 steady-state обновлений завершены без ресурсных пропусков. Непустая formation-проба дала39 изменений в каждом процессе; ordinary append1 на5000 и все sticky updates пусты. Initial ordinary50000 —285МБ JSON. Эти размеры усиливают необходимость ранее указанного mobile gate.
+
+Итоговая приёмка: bun test —333 pass, 0 fail,52 файла.
