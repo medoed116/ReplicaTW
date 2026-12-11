@@ -137,9 +137,49 @@ test('Fresh session, same-session resync, context compatibility, snapshot and di
     p.deliver(p.last);
     expect(c.state).toBe('disposed');
 });
-test('Dispatcher malformed envelopes never escape as exceptions', () => { const d = createWorkerDispatcher(); for (const x of [null, undefined, [], {}, false, { protocol: 1, command: null }]) {
-    let r: any;
-    expect(() => { r = d(x as any); }).not.toThrow();
-    expect(r.ok).toBe(false);
-    expect(r.error.resyncRequired).toBe(true);
-} });
+test('Dispatcher malformed envelopes never escape as exceptions', () => {
+    const d = createWorkerDispatcher();
+    for (const x of [null, undefined, [], {}, false, { protocol: 1, command: null }]) {
+        let r: any;
+        expect(() => { r = d(x as any); }).not.toThrow();
+        expect(r.ok).toBe(false);
+        expect(r.error.resyncRequired).toBe(true);
+    }
+});
+test('Atomic local reset preflight preserves epoch/sequence/state/consumer and permits append', async () => {
+    const p = new Port(), c = new FvgWorkerClient(p);
+    await c.request({ kind: 'init', input: { ...lifecycle, bars: lifecycle.bars.slice(0, 3) } });
+    const before = c.snapshot(), consumer = (c as any).consumer, epoch = (c as any).epoch, seq = (c as any).seq, last = p.last;
+    let rejected: Promise<void> | undefined;
+    expect(() => { rejected = c.request({ kind: 'reset', input: lifecycle, displacement: { period: 0, bodyRatio: .5, atrMultiple: 1 } }); }).not.toThrow();
+    expect(rejected).toBeInstanceOf(Promise);
+    await expect(rejected!).rejects.toThrow();
+    expect(c.state).toBe('ready');
+    expect((c as any).epoch).toBe(epoch);
+    expect((c as any).seq).toBe(seq);
+    expect((c as any).consumer).toBe(consumer);
+    expect((c as any).pending).toBeUndefined();
+    expect(p.last).toBe(last);
+    expect(c.snapshot()).toEqual(before);
+    await c.request({ kind: 'append', bars: lifecycle.bars.slice(3), asOf: lifecycle.asOf });
+    expect(c.snapshot()).toEqual(fairValueGaps(lifecycle));
+    c.terminate();
+});
+test('Invalid init and uncloneable local input reject without changing uninitialized state', async () => {
+    const p = new Port(), c = new FvgWorkerClient(p);
+    for (const command of [{ kind: 'init', input: lifecycle, displacement: { period: 0, bodyRatio: .5, atrMultiple: 1 } }, { kind: 'init', input: { ...lifecycle, extra: () => 1 } }]) {
+        let rejected: Promise<void> | undefined;
+        expect(() => { rejected = c.request(command as any); }).not.toThrow();
+        await expect(rejected!).rejects.toThrow();
+        expect(c.state).toBe('uninitialized');
+        expect((c as any).epoch).toBe(0);
+        expect((c as any).seq).toBe(0);
+        expect((c as any).consumer).toBeUndefined();
+        expect((c as any).pending).toBeUndefined();
+        expect(p.last).toBeUndefined();
+    }
+    await c.request({ kind: 'init', input: lifecycle });
+    expect(c.state).toBe('ready');
+    expect(c.snapshot()).toEqual(fairValueGaps(lifecycle));
+    c.terminate();
+});

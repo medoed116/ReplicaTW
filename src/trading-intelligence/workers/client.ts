@@ -1,3 +1,4 @@
+import { validateInput, nonnegative } from '../smc/contracts';
 import { displacementParameters } from '../smc/incremental-displacement-core';
 import type { FvgDeltaContext } from '../smc/fvg-delta';
 import { FvgDeltaConsumer } from '../smc/fvg-delta';
@@ -133,20 +134,37 @@ export class FvgWorkerClient {
             return Promise.reject(new Error('Initial sync required'));
         if (this.fault && !['init', 'reset', 'resync', 'dispose'].includes(command.kind))
             return Promise.reject(new Error('Worker resync required'));
-        if (('input' in command && command.input.bars.length > 6000) || (command.kind === 'append' && command.bars.length > 512))
-            return Promise.reject(new Error('LIMIT: pilot input'));
-        if (command.kind === 'init' || command.kind === 'reset')
-            this.epoch++;
         const fresh = command.kind === 'init' || command.kind === 'reset';
         const expected = fresh || command.kind === 'resync' ? 'snapshot' : command.kind === 'dispose' ? 'null' : 'delta';
-        const context = fresh ? { symbol: command.input.symbol, timeframe: command.input.timeframe, version: command.input.version, tickSize: command.input.tickSize, minTicks: command.minTicks ?? 1, displacement: command.displacement ? displacementParameters(command.displacement) : null } : this.consumer?.metadata.context;
+        let prepared: WorkerCommand;
+        let context: FvgDeltaContext | undefined;
+        // Локальный preflight не меняет identity, счётчики, состояние или consumer.
+        try {
+            prepared = structuredClone(command);
+            if (('input' in prepared && prepared.input.bars.length > 6000) || (prepared.kind === 'append' && prepared.bars.length > 512))
+                throw new Error('LIMIT: pilot input');
+            if (prepared.kind === 'init' || prepared.kind === 'reset') {
+                validateInput(prepared.input);
+                nonnegative(prepared.minTicks ?? 1);
+                nonnegative((prepared.minTicks ?? 1) * prepared.input.tickSize);
+                const displacement = prepared.displacement ? displacementParameters(prepared.displacement) : null;
+                context = { symbol: prepared.input.symbol, timeframe: prepared.input.timeframe, version: prepared.input.version, tickSize: prepared.input.tickSize, minTicks: prepared.minTicks ?? 1, displacement };
+            }
+            else
+                context = this.consumer?.metadata.context;
+        }
+        catch (error) {
+            return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+        }
+        if (fresh)
+            this.epoch++;
         this.status = 'in-flight';
         const requestId = ++this.seq;
         return new Promise<void>((resolve, reject) => {
             const timer = setTimeout(() => { this.fail(new Error('Worker timeout')); this.terminate(); }, this.timeoutMs);
             this.pending = { id: requestId, expected, fresh, context, resolve, reject, timer };
             try {
-                this.port.postMessage({ protocol: 1, adapter: 'fvg', engineId: this.id, epoch: this.epoch, requestId, command: structuredClone(command) });
+                this.port.postMessage({ protocol: 1, adapter: 'fvg', engineId: this.id, epoch: this.epoch, requestId, command: prepared });
             }
             catch (e) {
                 this.fail(e instanceof Error ? e : new Error(String(e)));
