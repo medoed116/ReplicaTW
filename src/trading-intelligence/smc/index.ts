@@ -60,3 +60,5 @@ export type {StructureDeltaContext,StructureDeltaHeader,StructureDeltaChange,Str
 
 export { LiquidityDeltaConsumer } from './liquidity-delta';
 export type { LiquidityDeltaContext, LiquidityDeltaChange, LiquidityDeltaHeader, LiquidityDeltaSnapshot, LiquidityDeltaUpdate, LiquidityDeltaSession, LiquidityGeometryData } from './liquidity-delta';
+export {DealingRangeDeltaConsumer} from './dealing-range-delta';
+export type {DealingRangeDeltaContext,DealingRangeDeltaHeader,DealingRangeDeltaSnapshot,DealingRangeDeltaUpdate,DealingRangeDeltaSession,DealingRangeChange,DealingRangeData} from './dealing-range-delta';

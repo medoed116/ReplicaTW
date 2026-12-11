@@ -1,6 +1,6 @@
-# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure и Liquidity
+# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure, Liquidity и Dealing Range
 
-Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure и Liquidity; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для семи адаптеров.
+Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure, Liquidity и Dealing Range; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для восьми адаптеров.
 
 ## Session и сообщения
 
@@ -269,3 +269,59 @@ Append/read/apply не обходят и не копируют прежнюю и
 Initial payload достигает 972 МБ, полный публичный JSON — 1.71 ГБ на 50000 ordinary. Меньший steady-state payload не устраняет стоимость полной истории и реестров. Размер UTF-8 JSON не является RAM-измерением: RSS/heap и производительность смартфона в этом подэтапе не измерялись. UI, Workers и другие delta-адаптеры не изменены. До интеграции в UI нужны мобильные замеры памяти/производительности; результаты облака не гарантируют работоспособность таких полных snapshots на телефоне.
 
 Локальная итоговая приёмка: `bun test` — 318 pass, 0 fail, 50 файлов; `bun run build` и `git diff --check` успешны. Все 44 относительные ссылки в обновлённых delta-api.md/roadmap.md существуют.
+
+## Подэтап 11.3.1.8 — Dealing Range: контракт адаптера
+
+Спецификация транспорта перед реализацией: normalized DealingRangeParameters и symbol/timeframe/version/tickSize задают context v1. Initial snapshot содержит confirmedPivots, ranges без history, единые events и observations/exclusions. Delta callback передаёт pivot/range/event/observation/exclusion с offsets в точках append. History восстанавливается из единого event. Порядок: confirmed pivots → последнее наблюдение пробиваемого range → break → supersede/replacement/exclusion → наблюдение текущего range; допустимы два observations одного бара разных ranges. Закрытый известный префикс и прежние API сохраняются.
+
+Consumer атомарно проверяет новые подтверждения и последние две опорные точки, canonical pair/activation/event ID, геометрию/EQ/Fibonacci/OTE и классификацию переданных цен. История OHLC не запрашивается и не пересчитывается. Терминальный range не реактивируется. Initial resync — полная операция; обычные append/read/apply касаются только новых данных. Вес range включает Fibonacci и четыре pivot-ссылки, exclusion — pivotIds; capacity проверяется до клонирования вложенных значений. Session/reset/continuity/mutation isolation следуют общему контракту.
+
+
+### API и проверки Dealing Range
+
+`IncrementalDealingRangeEngine.openDeltaSession(maxChanges=4096)` возвращает `DealingRangeDeltaSession`; `new DealingRangeDeltaConsumer(session.synchronize())`, `consumer.apply(session.read())`, `consumer.synchronize(newSync)`, `consumer.snapshot()`, `consumer.metadata` следуют общему v1. Batch `dealingRanges()` и прежние методы incremental не изменены. Snapshot consumer — отдельная полная копия с aliases внутри неё.
+
+| Изменение | Передаваемые данные | Offset |
+|---|---|---|
+| pivot | Новый confirmed Pivot один раз | confirmedPivots.length |
+| range | Новая неизменная версия без history | ranges.length |
+| event | Один DealingRangeEvent | events.length и range.history.length |
+| observation | Одна DealingRangeObservation | observations.length |
+| exclusion | Одна DealingRangeExclusion с pivotIds | exclusions.length |
+
+Новые ranges хранят прежние start/end/low/high pivot ID и canonical activationId. В wire-формате нет дублирования history: один event используется для обеих публичных коллекций. Initial synchronize восстанавливает вычислительный порядок по подтверждающим индексам и связям из отдельных массивов, не сортирует публичные массивы по произвольному ID. При delta порядок берётся непосредственно из callbacks. Подтверждённые pivots регистрируются до использования; dual high→low одного индекса исключается без изменения памяти пары. Последняя пара и active range сохраняются consumer-ом между пакетами.
+
+Preflight проверяет весь пакет в отдельном staging: уникальность и canonical ID/options pivots, подтверждающие индексы, монотонные confirmedAt/availableAt и offsets; последнюю пару разновременных разнотипных опор, low/high-ссылки и direction; width>0, EQ, каждую Fibonacci ratio/price и OTE low/high/ratio/level по нормализованным коэффициентам. Для событий проверяются canonical ID/activation, положение переданного close и lifecycle created→superseded/broken-up/broken-down. Терминальный range больше не наблюдается и не реактивируется. Observation проверяется по переданной price, position и inOte с прежним epsilon; вне диапазона inOte=false, такое наблюдение должно непосредственно предшествовать соответствующему break. На баре break→replacement сохраняются два observations с разными rangeId и общей ценой закрытия. Для активного диапазона проверяется непрерывность наблюдений.
+
+Exclusion проверяет ссылки на текущие подтверждения/память пары: ambiguous-same-index — оба dual pivots в прежнем порядке; invalid-geometry — неположительная или неконечная ширина; outside-on-confirmation — валидная геометрия. Когда тот же бар содержит event/observation с close, дополнительно проверяется его положение вне отклонённой пары. Само exclusion не содержит цены: при отсутствии такого свидетельства consumer не может доказать outside по OHLC, которых в payload нет. Проверка транспорта не заменяет исходный вычислитель/валидацию рыночных данных.
+
+Все проверки до commit; ошибка не меняет result/metadata и требует resync для следующего apply. Context неизменен в одной session независимо от generation; порядок полей, перестановка/дубли Fibonacci и порядок OTE-полей канонизируются существующим dealingRangeParameters. Переключение tickSize/version/параметров требует reset/new session. Нормализация, ID и арифметика прежнего ядра не менялись.
+
+Вес journal: range — `1 + fibonacci.length + 4` (четыре pivot ID), exclusion — `1 + pivotIds.length`, прочие изменения — 1. Ленивый factory вызывается только после проверки capacity, до structuredClone/Fibonacci копирования. Тесты используют переполняющий payload с бросающим getter и подтверждают отсутствие копирования. Обычный append/read/apply обрабатывает только новые элементы; lookup — Map/Set, память пары — максимум две опоры, предыдущая история не копируется. Стоимость O(новых payload) при фиксированных параметрах; snapshot — O(S), initial bootstrap — O(S+K log K) из-за сортировки подтверждающих индексов при восстановлении порядка; S — размер полного результата, K — число индексов с данными. Initial payload и полная история не ограничены journal capacity.
+
+`tests/dealing-range-delta.test.ts` проверяет каждый небольшой prefix со snapshot/batch и замороженным `referenceDealingRanges` из main 4f782403, включая initial resync после каждого prefix и alias identity. Покрыты ascending/descending, EQ/OTE±epsilon, custom/empty Fibonacci, same-kind replacement, dual/invalid/outside exclusions, supersede/break и запрет реактивации, два observations одного бара, mirrors/negative prices, asymmetric окна, tickSize/version, delayed/open/packet/asOf, updateSnapshot/reset/revisions, continuity/overflow/context equivalence, некорректные ссылки/offsets/lifecycle/геометрия/время, атомарность sync/apply и mutation isolation. Эталон и прежние ручные ожидания не изменены.
+
+### Воспроизводимые замеры Dealing Range
+
+`bun scripts/benchmark-dealing-range-delta.ts`. [Фактический JSONL](benchmark-dealing-range-delta.jsonl). Отдельные процессы на 500/5000/50000, детерминированные чередующиеся point-OHLC swing цены 90/110, окна1/1, defaults Fibonacci/OTE. Это нагрузка постоянных замен, а не утверждение о типичном рыночном распределении. Каждый append1/10 даёт непустые pivot/range/event/observation changes. Полные результаты consumer/snapshot/batch и history aliases совпали во всех 6 обновлениях; пропусков нет. Время append включает detach новых callbacks; сравнения и UTF-8 JSON-измерения выполняются отдельно. Initial payload освобождается перед steady-state, GC вызывается явно. Это одиночные облачные отсчёты Bun1.4.5, не медианы и не результаты телефона.
+
+| N | Initial sync мс | Initial apply мс | Initial байт | Append10 мс | Extract10 мс | Apply10 мс | Snapshot10 мс | Delta10 байт | Snapshot10 байт |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|500|9.529|21.547|2488226|0.747|0.018|0.615|8.562|52807|3691191|
+|5000|185.525|192.891|25243606|0.903|0.025|0.782|228.727|53309|36723933|
+|50000|1833.937|2085.786|254822736|0.801|0.025|0.797|1051.073|53811|369970425|
+
+Initial JSON на50000 — около255МБ; полный публичный JSON — около370МБ. Меньшая delta не доказывает уменьшения RAM и не снижает пиковую память самого вычисления. RSS/heap и телефон здесь не измерялись.
+
+### Обязательный gate перед мобильной интеграцией Delta API
+
+До подключения к UI требуется отдельная приёмка; нынешние монолитные synchronize() не считаются готовыми для больших мобильных историй:
+
+1. Измерить isolated RSS/heap и пик всего initial пути: engine + wire payload + сериализация/получение + consumer indexes + одновременные копии; затем проверить реальные целевые смартфоны и допустимые объёмы истории.
+2. Проверить compact initial representation через существующий compact-history слой: полный round-trip всех значений/ID/порядка/undefined и связей, alias identity после восстановления; отдельно измерить байты, RAM и время. Сокращение JSON не засчитывать как сокращение RAM без измерения.
+3. Специфицировать и проверить chunked initial sync с ограниченным буфером, порядком зависимостей и полнотой chunks, continuity/session/generation, отменой/повторной синхронизацией и атомарной публикацией только полного результата. Текущий v1 chunked bootstrap не реализует.
+4. Установить обоснованные мобильные бюджеты/предупреждения и проверить превышение ресурсов. В обязательный стресс-набор включить **Liquidity initial JSON 972478084 байта (около972МБ)** из подэтапа11.3.1.7, а также Dealing Range около255МБ. Одних быстрых append/apply недостаточно для допуска UI.
+
+Это требования следующих работ, не утверждение о реализованной compact/chunked передаче. UI/Workers и другие вычислители в текущем подэтапе не менялись.
+
+Итоговая локальная приёмка подэтапа11.3.1.8: `bun test` — 327 pass, 0 fail, 51 файл; `bun run build` и `git diff --check` успешны. Все 46 относительных ссылок в обновлённых delta-api.md/roadmap.md существуют.

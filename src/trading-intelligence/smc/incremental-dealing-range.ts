@@ -1,3 +1,5 @@
+import {createDealingRangeDeltaJournal} from './dealing-range-delta';
+import type {DealingRangeDeltaSession} from './dealing-range-delta';
 import { validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
 import type { DealingRangeOptions } from './dealing-range';
@@ -7,6 +9,7 @@ import { PivotConfirmationCore } from './pivot-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalDealingRangeEngine {
+    private delta?:ReturnType<typeof createDealingRangeDeltaJournal>;
     private input!: SmcInput;
     private bars: SmcBar[] = [];
     private core!: ReturnType<typeof createDealingRangeCore>;
@@ -19,10 +22,12 @@ export class IncrementalDealingRangeEngine {
     reset(input: SmcInput, supplied: DealingRangeOptions = this.options): void {
         validateInput(input);
         const p = dealingRangeParameters(supplied), context = { ...input, bars: [] };
+        this.delta?.invalidate();
+        this.delta=undefined;
         this.options = p;
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
-        this.core = createDealingRangeCore(context, p);
+        this.core = createDealingRangeCore(context, p, change=>this.delta?.record(change));
         this.pivots = new PivotConfirmationCore(context, { left: p.left, right: p.right, scale: 'swing', equalPolicy: 'reject' });
         this.cursor = 0;
         this.received = -Infinity;
@@ -80,6 +85,11 @@ export class IncrementalDealingRangeEngine {
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openDeltaSession(capacity=4096):DealingRangeDeltaSession {
+        const context={symbol:this.input.symbol,timeframe:this.input.timeframe,version:this.input.version,tickSize:this.input.tickSize,parameters:this.core.result.parameters};
+        const journal=createDealingRangeDeltaJournal(context,()=>({processedBars:this.cursor,asOf:this.input.asOf}),()=>this.core.result,capacity);
+        this.delta?.invalidate();this.delta=journal;return journal.session;
     }
     snapshot(): ReturnType<typeof createDealingRangeCore>['result'] { return structuredClone(this.core.result); }
 }
