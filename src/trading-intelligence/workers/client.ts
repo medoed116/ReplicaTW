@@ -1,3 +1,6 @@
+import { adapters, adapterLimits, contextFor, sameContext } from './adapters';
+import type { Adapter } from './adapters';
+import type { WorkerResult } from './protocol';
 import { validateInput, nonnegative } from '../smc/contracts';
 import { displacementParameters } from '../smc/incremental-displacement-core';
 import type { FvgDeltaContext } from '../smc/fvg-delta';
@@ -10,9 +13,9 @@ export interface WorkerPort {
     removeEventListener(type: string, listener: EventListener): void;
 }
 /** Один consumer, один in-flight; очередь отсутствует. Ошибки не запускают batch fallback. */
-export class FvgWorkerClient {
+export class SmcWorkerClient<A extends Adapter = 'fvg'> {
     public lastApplyMs = 0;
-    private consumer?: FvgDeltaConsumer;
+    private consumer?: any;
     private epoch = 0;
     private seq = 0;
     private dead = false;
@@ -25,12 +28,12 @@ export class FvgWorkerClient {
         id: number;
         expected: 'snapshot' | 'delta' | 'null';
         fresh: boolean;
-        context?: FvgDeltaContext;
+        context?: any;
         resolve: () => void;
         reject: (e: Error) => void;
         timer: ReturnType<typeof setTimeout>;
     };
-    constructor(private port: WorkerPort, private timeoutMs = 10000) {
+    constructor(private port: WorkerPort, private timeoutMs = 10000, private adapter: A = 'fvg' as A) {
         if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
             throw new Error('Invalid timeout');
         port.addEventListener('message', this.message);
@@ -49,7 +52,7 @@ export class FvgWorkerClient {
     }
     private error: EventListener = () => { this.fail(new Error('Worker transport failure')); this.terminate(); };
     private message: EventListener = (event) => {
-        const r = (event as MessageEvent<WorkerResponse>).data;
+        const r = (event as MessageEvent<WorkerResponse<A>>).data;
         if (!r || typeof r !== 'object') {
             this.fail(new Error('Malformed worker response'));
             return;
@@ -60,7 +63,7 @@ export class FvgWorkerClient {
         }
         if (this.dead || r.engineId !== this.id || r.epoch < this.epoch)
             return;
-        if (r.epoch !== this.epoch || r.protocol !== 1 || r.adapter !== 'fvg' || !this.pending || r.requestId !== this.pending.id) {
+        if (r.epoch !== this.epoch || r.protocol !== 1 || r.adapter !== this.adapter || !this.pending || r.requestId !== this.pending.id) {
             this.fail(new Error('Worker response continuity'));
             return;
         }
@@ -89,13 +92,12 @@ export class FvgWorkerClient {
                 if (pending.expected === 'snapshot') {
                     if (payload.kind !== 'snapshot' || !pending.context)
                         throw new Error('Snapshot context required');
-                    const a = payload.context, b = pending.context;
-                    if (!a || ['symbol', 'timeframe', 'version', 'tickSize', 'minTicks'].some(k => a[k as keyof FvgDeltaContext] !== b[k as keyof FvgDeltaContext]) || !!a.displacement !== !!b.displacement || a.displacement && b.displacement && ['period', 'bodyRatio', 'atrMultiple'].some(k => a.displacement![k as keyof typeof a.displacement] !== b.displacement![k as keyof typeof b.displacement]))
+                    if (!sameContext(this.adapter, payload.context, pending.context))
                         throw new Error('Incompatible snapshot context');
                     if (pending.fresh) {
                         if (this.sessions.has(payload.sessionId))
                             throw new Error('Fresh session required');
-                        const next = new FvgDeltaConsumer(payload);
+                        const next = adapters[this.adapter].consumer(payload as any);
                         this.consumer = next;
                         this.sessions.add(payload.sessionId);
                     }
@@ -125,7 +127,7 @@ export class FvgWorkerClient {
             this.fail(e instanceof Error ? e : new Error(String(e)));
         }
     };
-    request(command: WorkerCommand): Promise<void> {
+    request(command: WorkerCommand<A>): Promise<void> {
         if (this.dead)
             return Promise.reject(new Error('Worker terminated'));
         if (this.pending)
@@ -136,19 +138,16 @@ export class FvgWorkerClient {
             return Promise.reject(new Error('Worker resync required'));
         const fresh = command.kind === 'init' || command.kind === 'reset';
         const expected = fresh || command.kind === 'resync' ? 'snapshot' : command.kind === 'dispose' ? 'null' : 'delta';
-        let prepared: WorkerCommand;
-        let context: FvgDeltaContext | undefined;
+        let prepared: WorkerCommand<A>;
+        let context: any;
         // Локальный preflight не меняет identity, счётчики, состояние или consumer.
         try {
             prepared = structuredClone(command);
-            if (('input' in prepared && prepared.input.bars.length > 6000) || (prepared.kind === 'append' && prepared.bars.length > 512))
+            if (('input' in prepared && prepared.input.bars.length > adapterLimits[this.adapter].history) || (prepared.kind === 'append' && prepared.bars.length > adapterLimits[this.adapter].packet))
                 throw new Error('LIMIT: pilot input');
             if (prepared.kind === 'init' || prepared.kind === 'reset') {
                 validateInput(prepared.input);
-                nonnegative(prepared.minTicks ?? 1);
-                nonnegative((prepared.minTicks ?? 1) * prepared.input.tickSize);
-                const displacement = prepared.displacement ? displacementParameters(prepared.displacement) : null;
-                context = { symbol: prepared.input.symbol, timeframe: prepared.input.timeframe, version: prepared.input.version, tickSize: prepared.input.tickSize, minTicks: prepared.minTicks ?? 1, displacement };
+                context = contextFor(this.adapter, prepared.input, prepared);
             }
             else
                 context = this.consumer?.metadata.context;
@@ -164,7 +163,7 @@ export class FvgWorkerClient {
             const timer = setTimeout(() => { this.fail(new Error('Worker timeout')); this.terminate(); }, this.timeoutMs);
             this.pending = { id: requestId, expected, fresh, context, resolve, reject, timer };
             try {
-                this.port.postMessage({ protocol: 1, adapter: 'fvg', engineId: this.id, epoch: this.epoch, requestId, command: prepared });
+                this.port.postMessage({ protocol: 1, adapter: this.adapter, engineId: this.id, epoch: this.epoch, requestId, command: prepared } as WorkerRequest);
             }
             catch (e) {
                 this.fail(e instanceof Error ? e : new Error(String(e)));
@@ -174,7 +173,7 @@ export class FvgWorkerClient {
                 this.terminate();
         });
     }
-    snapshot() {
+    snapshot(): WorkerResult<A> {
         if (this.status !== 'ready' || !this.consumer)
             throw new Error('Initial sync required');
         return this.consumer.snapshot();
@@ -192,4 +191,14 @@ export class FvgWorkerClient {
         this.port.terminate();
     }
 }
+export class FvgWorkerClient extends SmcWorkerClient<'fvg'> {
+}
+export class IfvgWorkerClient extends SmcWorkerClient<'ifvg'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'ifvg'); }
+}
+export class BprWorkerClient extends SmcWorkerClient<'bpr'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'bpr'); }
+}
+export function createIfvgWorkerClient(timeoutMs?: number) { return new IfvgWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
+export function createBprWorkerClient(timeoutMs?: number) { return new BprWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
 export function createFvgWorkerClient(timeoutMs?: number) { return new FvgWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
