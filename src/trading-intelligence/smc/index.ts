@@ -26,3 +26,6 @@ export type { CompactHistory, CompactNode, CompactToken } from './compact-histor
 export { IncrementalFvgEngine } from './incremental-fvg';
 export { IncrementalIfvgEngine } from './incremental-ifvg';
 export { IncrementalBprEngine } from './incremental-bpr';
+export { IncrementalAtrCore, DisplacementCore } from './incremental-displacement-core';
+export type { DisplacementSnapshot } from './incremental-displacement-core';
+export { IncrementalDisplacementEngine } from './incremental-displacement';
