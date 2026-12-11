@@ -149,3 +149,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.2.6.4 — Incremental Dealing Range
 
 Добавлены [DealingRange Core и IncrementalDealingRangeEngine](knowledge/smc-ict/incremental-dealing-range.md). Batch и incremental используют общую логику; только новые confirmed pivots поступают из PivotConfirmationCore. Порядок break→pivots→observe, dual exclusion, replacement/superseded, Fibonacci/OTE и история сохранены. Полные prefix-сверки с frozen main и замеры500/5000/50000 сохранены в JSONL. Snapshot остаётся полной копией; мобильная производительность и память требуют отдельной проверки. UI, Workers, Delta API и новые методики не добавлены.
+
+## Подэтап11.2.6.5 — Incremental Order Blocks & Breakers
+
+Добавлены [OrderBlock Core и IncrementalOrderBlockEngine](knowledge/smc-ict/incremental-order-blocks.md). Structure/PivotConfirmation/Displacement/FVG/Liquidity обновляются последовательно без batch fallback. Сохранены public prepare/replay, evidence causality, lifecycle и snapshots. Полные prefix/reference/statistics проверки и isolated ordinary/sticky500/5000/50000 замеры сохранены в JSONL; все размеры завершены. Sticky сохраняет142 живых блока на50000, а не50000 зон. До UI остаются мобильные замеры и оценка памяти; Workers, Delta API и новые методики не добавлены.

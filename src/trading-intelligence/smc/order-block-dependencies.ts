@@ -4,7 +4,7 @@ import { displacement } from './displacement';
 import { fairValueGaps } from './fvg';
 import { liquidity } from './liquidity';
 import { normalizeOrderBlockOptions } from './order-block-options';
-import type { ObSweepLink, OrderBlockOptions, PreparedOrderBlocks } from './order-block-types';
+import type { ObSweepLink, OrderBlockOptions, OrderBlockParameters, PreparedOrderBlocks } from './order-block-types';
 import { structure } from './structure';
 const byIndexId = <T extends {
     index: number;
@@ -14,17 +14,7 @@ const byIndexId = <T extends {
 export function prepareOrderBlocks(input: SmcInput, options: OrderBlockOptions = {}): PreparedOrderBlocks {
     validateInput(input);
     const parameters = normalizeOrderBlockOptions(options);
-    for (const ticks of [parameters.minSizeTicks, parameters.invalidation.ticks,
-        ...parameters.structures.flatMap(stream => [stream.structure.equalToleranceTicks, stream.structure.breakTicks]),
-        ...(parameters.fvg ? [parameters.fvg.minTicks] : [])]) {
-        nonnegative(ticks * input.tickSize);
-    }
-    if (parameters.sweep) {
-        const p = parameters.sweep.parameters;
-        for (const ticks of [p.penetrationTicks, p.sweepReturnTicks, p.runTicks, p.invalidationTicks,
-            ...(p.tolerance.mode === 'ticks' ? [p.tolerance.value] : [])])
-            nonnegative(ticks * input.tickSize);
-    }
+    validateOrderBlockContext(input, parameters);
     const structures = parameters.structures.flatMap(stream => structure(input, stream.pivot, stream.structure).events
         .filter(event => event.kind === 'BOS' || event.kind === 'CHoCH')).sort(byIndexId);
     const impulses = displacement(input, parameters.displacement).sort(byIndexId);
@@ -48,4 +38,18 @@ export function prepareOrderBlocks(input: SmcInput, options: OrderBlockOptions =
         sweeps.sort((a, b) => byIndexId(a.event, b.event));
     }
     return { input, parameters, structures, impulses, fvgs, sweeps };
+}
+/** Внутренняя общая проверка численных порогов контекста. */
+export function validateOrderBlockContext(input: SmcInput, parameters: OrderBlockParameters): void {
+    for (const ticks of [parameters.minSizeTicks, parameters.invalidation.ticks,
+        ...parameters.structures.flatMap(stream => [stream.structure.equalToleranceTicks, stream.structure.breakTicks]),
+        ...(parameters.fvg ? [parameters.fvg.minTicks] : [])]) {
+        nonnegative(ticks * input.tickSize);
+    }
+    if (parameters.sweep) {
+        const p = parameters.sweep.parameters;
+        for (const ticks of [p.penetrationTicks, p.sweepReturnTicks, p.runTicks, p.invalidationTicks,
+            ...(p.tolerance.mode === 'ticks' ? [p.tolerance.value] : [])])
+            nonnegative(ticks * input.tickSize);
+    }
 }
