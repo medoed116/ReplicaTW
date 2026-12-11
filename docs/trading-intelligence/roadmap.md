@@ -157,3 +157,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.3.1.1 — Delta API / FVG
 
 Добавлен [версионированный Delta API v1](knowledge/smc-ict/delta-api.md) для IncrementalFvgEngine: initial snapshot, session/generation/sequence, ограниченный журнал FvgChange и explicit resync. Consumer индексирует ID, применяет только новые зоны/transitions и отклоняет нарушения continuity. Prefix/reference/mutation проверки и500/5000/50000 initial/steady-state замеры сохранены в JSONL. Полные snapshots и история остаются дорогими; меньший payload не доказывает снижения RAM. Только FVG, без Workers/UI и новых торговых правил.
+
+## Обязательный Pre-merge CI
+
+Добавлен workflow `CI / test-and-build`: pull_request opened/synchronize/reopened в main и workflow_dispatch, Ubuntu/Node24/Bun1.4.5, frozen install → test → build. Перед слиянием обязателен успешный результат актуального PR HEAD; новый push требует новой успешной проверки. Отсутствующие/отменённые/pending проверки не подходят. [Настройка required status check владельцем](pre-merge-ci.md) описана отдельно; наличие workflow не включает branch protection автоматически. Pages workflow не изменён.
