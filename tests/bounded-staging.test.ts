@@ -248,7 +248,7 @@ test('Business hardening: resealed sparse Liquidity and FVG lifecycle faults pre
             r=>delete r.pivots[0], r=>delete r.zones[0], r=>delete r.events[0],
             r=>delete r.zones[0].geometries[0],r=>delete r.zones[0].activations[0],
             r=>delete r.zones[0].geometries[0].addedPivotIds[0],
-            r=>r.events.length++,
+            r=>r.events.length++, r=>r.zones[0].geometries.length++, r=>r.zones[0].activations.length++,
         ] : [
             r=>{const z=r.zones[0],t=z.transitions[0];z.transitions=[t,{...t,index:t.index+1,confirmedAt:t.confirmedAt+60,availableAt:t.availableAt+60,state:'touched',depth:.5,overlap:true}];},
             r=>{const z=r.zones[0],t=z.transitions[0];z.transitions=[t,{...t,index:t.index+1,confirmedAt:t.confirmedAt+60,availableAt:t.availableAt+60,state:'partial',depth:.5,overlap:false}];},
@@ -258,7 +258,7 @@ test('Business hardening: resealed sparse Liquidity and FVG lifecycle faults pre
         if(adapter==='fvg') for(const [state,depth,overlap,gap] of [['partial',0,true,false],['partial',1,true,false],['filled',1,false,true],['invalidated',1,false,false]] as const) faults.push(r=>{const z=r.zones[0],t=z.transitions[0];z.transitions=[t,{...t,index:t.index+1,confirmedAt:t.confirmedAt+60,availableAt:t.availableAt+60,state,depth,overlap,gap}];});
         for(const corrupt of faults){const base=e.openBoundedSync(),cp=base.checkpoint;base.close();const root=structuredClone(old.payload);root.sessionId=cp.sessionId;root.generation=cp.generation;corrupt(root);
             const producer=new BoundedSyncProducer(cp,()=>root);
-            expect(()=>pump(producer,c)).toThrow();expect(c.state).toBe('faulted');expect(c.lastKnown()).toBe(old);assertGraphEqual(saved,old.payload);expect(c.diagnostics.stagingNodes).toBe(0);expect(c.diagnostics.timerActive).toBe(false);
+            expect(()=>pump(producer,c)).toThrow(adapter==='liquidity'?'Sparse liquidity collection':undefined);expect(c.state).toBe('faulted');expect(c.lastKnown()).toBe(old);assertGraphEqual(saved,old.payload);expect(c.diagnostics.stagingNodes).toBe(0);expect(c.diagnostics.timerActive).toBe(false);
         }
         c.dispose();
     }
