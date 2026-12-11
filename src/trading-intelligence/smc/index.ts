@@ -35,3 +35,5 @@ export { IncrementalPivotEngine } from './incremental-pivots';
 export { IncrementalStructureEngine } from './incremental-structure';
 
 export { IncrementalLiquidityEngine } from './incremental-liquidity';
+
+export { IncrementalDealingRangeEngine } from './incremental-dealing-range';
