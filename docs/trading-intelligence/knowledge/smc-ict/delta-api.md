@@ -1,6 +1,6 @@
-# Delta API v1 — FVG, IFVG, BPR и ATR/Displacement
+# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement и Pivots
 
-Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR и ATR/Displacement; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для четырёх адаптеров.
+Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement и Pivots; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для пяти адаптеров.
 
 ## Session и сообщения
 
@@ -146,3 +146,34 @@ DisplacementDeltaConsumer хранит отдельную историю atr/imp
 |50000|217.563|232.7|14062839|0.112|0.046|0.211|102.066|3920|14065639|
 
 Одиночные облачные наблюдения Bun1.4.5; не медианы и не производительность телефона. UTF-8 JSON bytes не измеряют RAM. Initial sync и полная история остаются O(N); обычный apply — O(новых точек/impulses), без копирования старых массивов. RAM не измерялась. Другие вычислители, UI, Workers и новые торговые правила не входят.
+
+## Pivots — 11.3.1.5
+
+`IncrementalPivotEngine.openDeltaSession(capacity=4096)` использует createDeltaJournal/DeltaContinuity. Context: symbol/timeframe/version/tickSize и нормализованные PivotOptions. Initial sync: `{...header,kind:'snapshot',result:Pivot[]}` в прежнем полном порядке confirmed → preliminary. Session/reset/resync/continuity и неизменность same-session context следуют общему контракту.
+
+Typed PivotDeltaChange:
+
+- `{kind:'confirmed',from,pivot}` — один новый confirmed pivot; from равен прежней длине confirmed-части.
+- `{kind:'preliminary',pivots:Pivot[]}` — полная замена ограниченного preliminary-хвоста, включая пустой массив для удаления.
+
+Confirmed операция фиксируется в момент добавления нового подтверждения, в прежнем порядке index/high→low. После drain сравниваются только старый и новый preliminary-хвосты по полным scalar fields и options через Object.is. Replacement передаётся только при изменении содержимого; изменение asOf само по себе не создаёт payload. Старые confirmed pivots не сравниваются, не копируются и не сканируются. Математика, evaluatePivot и PivotConfirmationCore не менялись.
+
+Для ограничения журнала createDeltaJournal.record получил необязательный внутренний cost с default=1; все прежние адаптеры сохраняют прежнее поведение. Pivots confirmed стоит1, tail replacement — max(1,pivots.length). Вес проверяется до клонирования payload, включая накопленные unread записи. Поэтому большой хвост не обходит capacity одной операцией; пустая замена тоже учитывается. При overflow журнал освобождается и read требует resync, а математический результат не теряется. Initial snapshot не ограничивается этим лимитом.
+
+PivotDeltaConsumer хранит confirmed массив/Set ID и отдельно изменяемый хвост. Атомарный preflight проверяет offsets, canonical identity/options, high/low/status, index/time, строгое index/kind high→low упорядочение dual pivots, confirmationIndex=index+right<processedBars, confirmedAt/availableAt и asOf. TickSize находится в transport context, но прежний pivot ID его не включает — identity не меняется. Подтверждения не могут менять или повторно добавлять существующий confirmed ID.
+
+При confirmed append предварительная запись того же ID удаляется из текущего хвоста; далее применяется переданный replacement. Preliminary может менять цену/статус/доступность, появляться и исчезать; confirmed остаётся неизменным без reset/revision. Дубли ID внутри хвоста или пересечение с confirmed отвергаются. Окончательный хвост проверяется по batch-границам max(left,processedBars−right) ≤ index < processedBars+1, максимум2·(right+1) записей. Это сохраняет видимость не более одного доступного бара после closedPrefix. Промежуточные replacements накопленного пакета могут относиться к более раннему processedBars, поэтому нижняя граница проверяется для итогового хвоста, а не ошибочно относительно final header для каждого промежуточного состояния.
+
+После JSON round-trip consumer явно восстанавливает confirmationIndex/confirmedAt:undefined для preliminary и нормализует options; полное значение snapshot совпадает с batch, включая наличие undefined-полей. Snapshot/payload/header detached; отказ не меняет result/metadata. Preflight работает с новыми подтверждениями и ограниченным хвостом, без полного обхода confirmed history. Полные initial sync/snapshot и Set ID сохраняют O(истории) память/стоимость. Payload не является доказательством исходного OHLC predicate: consumer валидирует контракт готовых pivots, а не повторяет поиск экстремумов.
+
+Тесты tests/pivot-delta.test.ts сравнивают каждый небольшой prefix со snapshot и неизменённым pivots() через полное deepStrictEqual после JSON delta transport. Проверены asymmetric1/3,3/1,2/3, swing/internal, equal/dual/high→low, mirrors, preliminary change/removal/confirmation, пустая замена, неизменённый хвост без replacement, delayed/open/packet/updateSnapshot, reset/revisions, continuity/context, canonical ID/options/order/times/offsets, atomic refusal, weighted overflow и mutation isolation. Отдельно confirmed append проверен без redundant empty replacement: предварительный ID удаляется автоматически.
+
+Воспроизведение: `bun scripts/benchmark-pivot-delta.ts`. [Фактический JSONL](benchmark-pivot-delta.jsonl). Детерминированный чередующийся high/low ряд с окнами1/1 гарантирует непустые обе части: append1 передаёт1 confirmed +1 tail replacement, append10 —10 confirmed +1 итоговый replacement. Все6 результатов полностью совпали со snapshot и batch. Initial sync/apply отделены от steady-state; copying включено в append, после измерения initial payload вызывается GC.
+
+| N | Initial sync мс | Initial apply мс | Initial байт | Append10 | Extract10 | Apply10 | Snapshot10 | Delta10 байт | Snapshot10 байт |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|500|1.063|3.121|161269|0.109|0.007|0.091|0.694|4278|164518|
+|5000|28.24|24.114|1642856|0.158|0.013|0.101|17.043|4354|1646169|
+|50000|229.374|196.14|16728693|0.293|0.019|0.182|134.328|4430|16732070|
+
+Одиночные облачные наблюдения Bun1.4.5, не медианы и не производительность телефона. UTF-8 JSON bytes не измеряют RAM. Initial sync и полная история остаются O(N); обычный apply зависит от новых confirmed и размера preliminary-хвоста. RAM не измерялась. Другие вычислители, UI, Workers и новые торговые правила не входят.
