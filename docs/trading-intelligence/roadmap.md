@@ -145,3 +145,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.2.6.3 — Incremental Liquidity
 
 Добавлены [Liquidity Core и IncrementalLiquidityEngine](knowledge/smc-ict/incremental-liquidity.md): прежние grouping/geometry/activation/lifecycle и статистика сохранены. Настроенные PivotConfirmationCore передают только новые confirmed pivots; ATR tolerance получает previous ATR от IncrementalAtrCore. Prefix/reference проверки и isolated ordinary/long-lived500/5000/50000 замеры сохранены в JSONL. Snapshot остаётся полной дорогой копией; до UI нужны реальные мобильные проверки и оценка памяти. UI/Workers/публичный Delta API и новые методики не добавлены.
+
+## Подэтап11.2.6.4 — Incremental Dealing Range
+
+Добавлены [DealingRange Core и IncrementalDealingRangeEngine](knowledge/smc-ict/incremental-dealing-range.md). Batch и incremental используют общую логику; только новые confirmed pivots поступают из PivotConfirmationCore. Порядок break→pivots→observe, dual exclusion, replacement/superseded, Fibonacci/OTE и история сохранены. Полные prefix-сверки с frozen main и замеры500/5000/50000 сохранены в JSONL. Snapshot остаётся полной копией; мобильная производительность и память требуют отдельной проверки. UI, Workers, Delta API и новые методики не добавлены.

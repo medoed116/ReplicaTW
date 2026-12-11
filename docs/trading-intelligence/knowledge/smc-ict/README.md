@@ -45,3 +45,5 @@
 - [Incremental Market Structure](incremental-structure.md) — общее stateful ядро и поток новых confirmed pivots.
 
 - [Incremental Liquidity](incremental-liquidity.md) — общее ядро, текущие confirmed pivots и previous ATR.
+
+- [Incremental Dealing Range](incremental-dealing-range.md) — общее ядро, новые confirmed pivots и история версий.
