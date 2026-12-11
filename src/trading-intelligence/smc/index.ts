@@ -54,3 +54,6 @@ export type { DisplacementDeltaContext, DisplacementDeltaHeader, DisplacementDel
 
 export { PivotDeltaConsumer } from './pivot-delta';
 export type { PivotDeltaContext, PivotDeltaHeader, PivotDeltaChange, PivotDeltaSnapshot, PivotDeltaUpdate, PivotDeltaSession } from './pivot-delta';
+
+export {StructureDeltaConsumer} from './structure-delta';
+export type {StructureDeltaContext,StructureDeltaHeader,StructureDeltaChange,StructureDeltaSnapshot,StructureDeltaUpdate,StructureDeltaSession,StructureLevelData,StructureStateData} from './structure-delta';

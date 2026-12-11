@@ -1,6 +1,6 @@
-# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement и Pivots
+# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement, Pivots и Structure
 
-Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement и Pivots; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для пяти адаптеров.
+Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement, Pivots и Structure; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для шести адаптеров.
 
 ## Session и сообщения
 
@@ -177,3 +177,36 @@ PivotDeltaConsumer хранит confirmed массив/Set ID и отдельн�
 |50000|229.374|196.14|16728693|0.293|0.019|0.182|134.328|4430|16732070|
 
 Одиночные облачные наблюдения Bun1.4.5, не медианы и не производительность телефона. UTF-8 JSON bytes не измеряют RAM. Initial sync и полная история остаются O(N); обычный apply зависит от новых confirmed и размера preliminary-хвоста. RAM не измерялась. Другие вычислители, UI, Workers и новые торговые правила не входят.
+
+## Market Structure — 11.3.1.6
+
+`IncrementalStructureEngine.openDeltaSession(capacity=4096)` использует createDeltaJournal/DeltaContinuity. Context: symbol/timeframe/version/tickSize, normalized pivotOptions и structureOptions. Legacy numeric signature нормализуется прежним structureParameters (equalToleranceTicks=breakTicks=value, beyond/last); отдельная неэквивалентная формула не вводится. Context канонизируется независимо от порядка свойств. Reset/resync/retirement, generation/sequence, weighted journal и detached payload следуют общему контракту.
+
+Initial sync: `{...header,kind:'snapshot',pivots:Pivot[],levels:StructureLevelData[],events:StructureEvent[],states:StructureStateData[]}`. Pivots передаются полными confirmed объектами. StructureLevelData содержит прежние scalar fields уровня и pivotId вместо вложенного pivot. StructureStateData содержит EventTime/trend и ID-строки в high/low/protectedHigh/protectedLow/highLevel/lowLevel/protectedHighLevel/protectedLowLevel. Это wire-формат; consumer.snapshot возвращает прежний публичный StructureResult с объектными ссылками.
+
+Typed changes:
+
+- `{kind:'pivot',value:Pivot}` — новый confirmed pivot один раз.
+- `{kind:'level',value:StructureLevelData}` — новая structural/protected активация один раз.
+- `{kind:'event',from,value:StructureEvent}` — новый event, from=прежняя длина events.
+- `{kind:'state',from,value:StructureStateData}` — новый state, from=прежняя длина states (также index бара).
+
+Callbacks стоят в точках поступления confirmed pivot, активации уровня и добавления event/state. Порядок исходных фаз не меняется; регистрация ссылок предшествует их использованию. Прежний Structure Core без callback сохраняет batch API/математику. Только IncrementalStructureEngine держит private реестры всех полученных pivots/активаций для late initial sync/resync; они удерживают дополнительные ссылки, включая уровни, уже отсутствующие в последнем state, но используемые историческими event.levelId. Реестры наполняются текущим callback, не реконструируются обходом истории на append. Initial sync обходит их явно; read передаёт только журнал. Новые объекты имеют постоянный вес1; общий capacity уже поддерживает weighted cost. Snapshot/initial sync по-прежнему не ограничены размером журнала.
+
+StructureDeltaConsumer строит ID-индексы pivots/levels и сохраняет ровно один объект на ID внутри результата. Новые states ссылаются на уже известные объекты; level.pivot использует тот же pivot, что соответствующие state поля. Повторные registrations существующих ID отвергаются, а не создают копии уровней. Reactivation ранее пробитого pivot допускается с новым activation ID; повторный BOS/CHoCH одной активации не принимается. Event содержит только pivotId/levelId и не дублирует полные объекты.
+
+Preflight проверяет весь новый пакет до commit: canonical pivot/options и level/event IDs, activation role/index, существование ссылок, соответствие уровня исходному pivot, правильные kind в high/low, structural/protected роли, offsets, уникальность и порядок events/states. Проверяются confirmationIndex=index+right, known prefix, монотонные времена/доступность, совпадение pivot confirmation/level activation/event EventTime с соответствующим state этого бара. Нет future pivot/активации в раннем state/event. Валидируются только новые словарные записи, events/states и ссылки через Map, без обхода прежней истории. Consumer валидирует транспортные связи и активации, а не повторно вычисляет HH/HL/BOS торговые predicates по OHLC.
+
+Initial snapshot проходит отдельную полную проверку связей/времён/дубликатов до мутации. После JSON round-trip undefined-поля states и итоговых protectedHigh/Low восстанавливаются явно. Итоговые trend/protectedHigh/protectedLow не передаются отдельными потенциально противоречивыми patch: выводятся из последнего state, для пустой истории — unknown/undefined/undefined. snapshot выполняет один structuredClone всего графа: одинаковый ID остаётся одним объектом внутри снимка, а последующие обновления не мутируют ранее опубликованные результаты. Alias identity между states, levels и summary подтверждается отдельно от deep equality.
+
+Тесты tests/structure-delta.test.ts сравнивают каждый небольшой префикс полностью со snapshot, batch и замороженным referenceStructure; прежние ручные эталоны и тесты не менялись. Проверены HH/HL/LH/LL/EH/EL, BOS/CHoCH, last/protected, at-least/beyond/legacy, dual/mirrors/asymmetric, реактивация high14 с CHoCH7/8, empty/initial JSON, delayed/open/packet/updateSnapshot, reset/revisions, continuity/context/property order, offsets/IDs/активации/ссылки/времена, atomic refusal initial/apply, overflow и mutation isolation.
+
+Воспроизведение: `bun scripts/benchmark-structure-delta.ts`. [Фактический JSONL](benchmark-structure-delta.jsonl). Детерминированные чередующиеся растущие swing цены, окна1/1, changeLevel=protected. Проверяется непустой прирост events/states на каждом обновлении; append10 даёт15 events и10 states. Все6 полных результатов совпали со snapshot/batch, aliases проверены отдельно через ID-индексы. Initial sync/apply отделены от steady-state, копирование текущих callbacks входит в append. После измерения initial payload вызывается GC.
+
+| N | Initial sync мс | Initial apply мс | Initial байт | Append10 | Extract10 | Apply10 | Snapshot10 | Delta10 байт | Snapshot10 байт |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|500|13.011|18.22|1813375|0.911|0.016|0.831|9.254|38608|2109797|
+|5000|135.226|119.812|18449605|0.618|0.019|0.486|103.073|39020|21196821|
+|50000|1212.042|975.015|186565556|0.666|0.02|0.534|551.418|39487|215021084|
+
+Одиночные облачные наблюдения Bun1.4.5, не медианы и не производительность телефона. Initial payload на50000 остаётся около187МБ JSON; delta не устраняет память полной истории, reference-реестров и consumer indexes. Публичный snapshot JSON повторяет вложенные значения и потому больше wire initial sync. UTF-8 bytes не являются RAM-измерением; RAM не измерялась. Другие вычислители, UI, Workers и новые торговые правила не добавлены.
