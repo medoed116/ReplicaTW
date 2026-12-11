@@ -51,3 +51,6 @@ export type { BprDeltaContext, BprDeltaHeader, BprDeltaChange, BprDeltaSnapshot,
 
 export { DisplacementDeltaConsumer } from './displacement-delta';
 export type { DisplacementDeltaContext, DisplacementDeltaHeader, DisplacementDeltaChange, DisplacementDeltaSnapshot, DisplacementDeltaUpdate, DisplacementDeltaSession } from './displacement-delta';
+
+export { PivotDeltaConsumer } from './pivot-delta';
+export type { PivotDeltaContext, PivotDeltaHeader, PivotDeltaChange, PivotDeltaSnapshot, PivotDeltaUpdate, PivotDeltaSession } from './pivot-delta';

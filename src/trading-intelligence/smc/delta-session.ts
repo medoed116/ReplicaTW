@@ -27,22 +27,23 @@ export function createDeltaJournal<C, S extends object, D>(context: C, metadata:
     if (!Number.isSafeInteger(maxChanges) || maxChanges < 1)
         throw new RangeError('Invalid delta capacity');
     const sessionId = crypto.randomUUID(), fixed = structuredClone(context);
-    let active = true, ready = false, overflow = false, generation = 0, sequence = 0, changes: D[] = [];
+    let active = true, ready = false, overflow = false, generation = 0, sequence = 0, changes: D[] = [], weight = 0;
     const check = () => { if (!active)
         throw new Error('Delta session invalidated; open a new session'); };
     const header = (): DeltaHeader<C> => ({ apiVersion: 1, sessionId, generation, sequence, context: structuredClone(fixed), ...metadata() });
     const session: DeltaSession<C, S, D> = {
-        synchronize() { check(); const payload = snapshot(); generation++; sequence = 0; changes = []; overflow = false; ready = true; return { ...header(), ...payload, kind: 'snapshot' }; },
+        synchronize() { check(); const payload = snapshot(); generation++; sequence = 0; changes = []; weight = 0; overflow = false; ready = true; return { ...header(), ...payload, kind: 'snapshot' }; },
         read() { check(); if (!ready || overflow)
-            throw new Error('Delta resync required'); sequence++; const result: DeltaUpdate<C, D> = { ...header(), kind: 'delta', changes }; changes = []; return result; },
-        close() { active = false; changes = []; }
+            throw new Error('Delta resync required'); sequence++; const result: DeltaUpdate<C, D> = { ...header(), kind: 'delta', changes }; changes = []; weight = 0; return result; },
+        close() { active = false; changes = []; weight = 0; }
     };
-    return { session, invalidate: () => session.close(), record(make: () => D): void { if (!active || !ready || overflow)
-            return; if (changes.length >= maxChanges) {
-            changes = [];
+    return { session, invalidate: () => session.close(), record(make: () => D, cost = 1): void {
+        if (!Number.isSafeInteger(cost) || cost < 1) throw new RangeError('Invalid delta weight'); if (!active || !ready || overflow)
+            return; if (cost > maxChanges - weight) {
+            changes = []; weight = 0;
             overflow = true;
             return;
-        } changes.push(make()); } };
+        } changes.push(make()); weight += cost; } };
 }
 /** Preflight не меняет metadata; commit вызывается после успешной проверки payload. */
 export class DeltaContinuity<C> {

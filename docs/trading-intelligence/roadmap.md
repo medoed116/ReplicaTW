@@ -173,3 +173,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.3.1.4 — Delta API / ATR & Displacement
 
 [Delta API v1](knowledge/smc-ict/delta-api.md) подключён к IncrementalDisplacementEngine через прирост массивов ATR/impulses. Общие session/journal/continuity, typed offsets, атомарный consumer, время/index/ID и точный previous-ATR baseline сохранены. Prefix проверки с batch atr/displacement,500/5000/50000 initial/steady-state JSONL и непустые workloads выполнены. Математика и другие вычислители не менялись; UI/Workers не добавлены. Перед слиянием обязателен CI актуального HEAD.
+
+## Подэтап11.3.1.5 — Delta API / Pivots
+
+[Delta API v1](knowledge/smc-ict/delta-api.md) подключён к IncrementalPivotEngine: append confirmed с offsets и preliminary replacement только при изменении содержимого. Журнал учитывает вес всего хвоста; consumer проверяет canonical IDs/options, порядок и времена без обхода confirmed history. Сохраняются undefined-поля, dual high→low и переход preliminary→confirmed. Prefix/batch/JSON проверки и500/5000/50000 initial/steady-state JSONL выполнены с непустыми confirmed/tail изменениями. Математика и PivotConfirmationCore не менялись; другие вычислители, UI и Workers не добавлены. Перед слиянием обязателен CI актуального HEAD.
