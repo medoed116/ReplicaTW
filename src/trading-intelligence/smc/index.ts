@@ -24,3 +24,4 @@ export type { MtfSource, MtfDescriptor, MtfRecord, MtfTimeline, MtfOptions, MtfP
 export { packCompactHistory, restoreCompactHistory } from './compact-history';
 export type { CompactHistory, CompactNode, CompactToken } from './compact-history';
 export { IncrementalFvgEngine } from './incremental-fvg';
+export { IncrementalIfvgEngine } from './incremental-ifvg';
