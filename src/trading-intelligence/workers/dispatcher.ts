@@ -1,8 +1,5 @@
 import { adapters, adapterLimits, checkPayload } from './adapters';
 import type { Adapter } from './adapters';
-import { IncrementalFvgEngine } from '../smc/incremental-fvg';
-import type { FvgDeltaSession } from '../smc/fvg-delta';
-import { workerLimits } from './protocol';
 import type { WorkerRequest, WorkerResponse } from './protocol';
 /** Последовательный dispatcher без DOM, транспорта и альтернативной торговой математики. */
 export function createWorkerDispatcher() {

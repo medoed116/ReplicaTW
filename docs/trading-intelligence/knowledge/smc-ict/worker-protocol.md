@@ -66,3 +66,11 @@ IFVG500 init43.9мс, append10 RTT0.7мс/apply0.1мс,168 зон. BPR65 init47.
 CI сохраняет isolated smoke build; real browser CI не добавлен. Наличие3 Worker adapters не означает готовности UI. Остальные6 адаптеров не подключены. Обязательный mobile memory/compact/chunked initial-sync gate, включая Liquidity JSON972МБ, остаётся без изменений.
 
 Приёмка11.3.2.2:344 pass,0 fail,54 файла; production build, isolated smoke build и git diff --check успешны.44 относительные ссылки обновлённых правил/документов проверены.
+
+### PR109 shared hardening
+
+contextFor теперь проверяет nonnegative/finite произведения tickSize на IFVG minFvgTicks/breakTicks/retestDepthTicks и BPR minFvgTicks/minWidthTicks ровно по engine contracts. Переполнение отклоняется локальным preflight без отправки Worker и без изменения epoch/seq/state/consumer; valid append после invalid reset сохраняет batch equality.
+
+Конструктор общего SmcWorkerClient требует явный третий аргумент adapter, согласованный с generic A; скрытый default `'fvg' as A` удалён. Для default FVG используется совместимый FvgWorkerClient(port,timeout?). Некорректный или отсутствующий runtime adapter отклоняется до установки listeners. client.type-test.ts проверяется обычным tsc: отсутствие adapter, несовпадение generic/runtime и ошибочная типизация result должны давать ошибки компиляции. Прямые runtime и prefix тесты подтверждают соответствие result.
+
+Payload budget tests проверяют точное равенство character budget, превышение строк и ключей, вложенные histories на границе object budget и повторные aliases. Проверка character budget теперь выполняется сразу после учёта ключа, даже если значение — число. Dispatcher перед browser postMessage возвращает только structured LIMIT error без oversized payload; восстановление проверено reset с меньшей историей и subsequent append. Все численные лимиты, математические вычислители, roadmap и согласованное назначение проекта сохранены. Новые browser measurements не заявляются.

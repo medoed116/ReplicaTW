@@ -1,10 +1,7 @@
 import { adapters, adapterLimits, contextFor, sameContext } from './adapters';
 import type { Adapter } from './adapters';
 import type { WorkerResult } from './protocol';
-import { validateInput, nonnegative } from '../smc/contracts';
-import { displacementParameters } from '../smc/incremental-displacement-core';
-import type { FvgDeltaContext } from '../smc/fvg-delta';
-import { FvgDeltaConsumer } from '../smc/fvg-delta';
+import { validateInput } from '../smc/contracts';
 import type { WorkerCommand, WorkerRequest, WorkerResponse } from './protocol';
 export interface WorkerPort {
     postMessage(value: WorkerRequest): void;
@@ -13,7 +10,7 @@ export interface WorkerPort {
     removeEventListener(type: string, listener: EventListener): void;
 }
 /** Один consumer, один in-flight; очередь отсутствует. Ошибки не запускают batch fallback. */
-export class SmcWorkerClient<A extends Adapter = 'fvg'> {
+export class SmcWorkerClient<A extends Adapter> {
     public lastApplyMs = 0;
     private consumer?: any;
     private epoch = 0;
@@ -33,7 +30,9 @@ export class SmcWorkerClient<A extends Adapter = 'fvg'> {
         reject: (e: Error) => void;
         timer: ReturnType<typeof setTimeout>;
     };
-    constructor(private port: WorkerPort, private timeoutMs = 10000, private adapter: A = 'fvg' as A) {
+    constructor(private port: WorkerPort, private timeoutMs = 10000, private adapter: A) {
+        if (!Object.hasOwn(adapters, adapter))
+            throw new Error('Invalid worker adapter');
         if (!Number.isFinite(timeoutMs) || timeoutMs <= 0)
             throw new Error('Invalid timeout');
         port.addEventListener('message', this.message);
@@ -192,6 +191,7 @@ export class SmcWorkerClient<A extends Adapter = 'fvg'> {
     }
 }
 export class FvgWorkerClient extends SmcWorkerClient<'fvg'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'fvg'); }
 }
 export class IfvgWorkerClient extends SmcWorkerClient<'ifvg'> {
     constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'ifvg'); }
