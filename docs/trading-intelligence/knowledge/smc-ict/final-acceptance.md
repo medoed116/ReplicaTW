@@ -21,7 +21,7 @@
 | Atomic refusal | Oversized input до clone, invalid reset без изменения ready state, stale resync до staging allocation, prepared handoff failure cleanup |
 | Cancellation | cancel/reset/terminate/timeout/error/messageerror; диагностическая страница удаляет Worker при остановке/pagehide |
 | Legacy compatibility | Прежние raw clients, Delta consumers, batch/reference тесты проходят; math/identity/settings/drawings не менялись |
-| Build | bun test:469 pass,0 fail; bun run build; isolated smoke build; git diff --check; внутренние ссылки |
+| Build | bun test:469 pass,0 fail плюс адресный guard test, финальный полный CI обязателен; bun run build; isolated smoke build; git diff --check; внутренние ссылки |
 | Телефон | Физический телефон **не измерен**, мобильная готовность не заявляется |
 
 `tests/worker-final.test.ts` проверяет все9 raw/bounded pre-clone отказы без чтения элементов, rollback после live append/advance и после fault, один replay на bootstrap/resync. Существующие эталоны не изменялись. Проверки единичных публикаций не заменяют длительный device soak test.
@@ -62,11 +62,11 @@ Host sample50ms измеряет aggregate RSS всего изолированн
 
 ## Мобильная диагностика по запросу
 
-Сборка добавляет отдельную страницу `/pricesketch/diagnostics/`. Главный график и его settings/drawings не меняются. На странице нет автоматического запуска, котировочных запросов, доступа к аккаунтам, localStorage или IndexedDB. Модуль runner загружается по кнопке, использует только синтетические OHLC и прежние budgets. По умолчанию65 свечей, большие варианты требуют явного выбора; отказ честно попадает в report. Можно остановить тест и скопировать локальный JSON. Copy не отправляет данные на сервер; при недоступном clipboard текст выделяется для системного копирования.
+Сборка добавляет отдельную страницу `/pricesketch/diagnostics/`. Главный график и его settings/drawings не меняются. На странице нет автоматического запуска, котировочных запросов, доступа к аккаунтам, localStorage или IndexedDB. Модуль runner загружается по кнопке, использует только синтетические OHLC и прежние budgets. По умолчанию65 свечей, доступен только дополнительный выбор500;5000/50000 оставлены изолированному harness, а не телефону. Большие варианты в harness требуют явного выбора; отказ честно попадает в report. Можно остановить тест и скопировать локальный JSON. Copy не отправляет данные на сервер; при недоступном clipboard текст выделяется для системного копирования.
 
 Отчёт включает user-agent/viewport/timing и не подтверждает физическое устройство автоматически. Никакие trading rules не выводятся из результатов. `physicalPhoneConfirmed:false` означает отсутствие независимого подтверждения device, а не определение модели браузером.
 
-[Chromium mobile-width check](mobile-diagnostics-check.jsonl), `scripts/check-mobile-diagnostics.cjs`:390×844, on-demand/no initial Worker, все9, cancel, clipboard, cleanup и неизменность localStorage sentinel. Это emulation viewport на Linux, **не** измерение телефона. На реальном телефоне владелец должен открыть страницу после публикации, выполнить65 и500, остановить один прогон, скопировать report и проверить отзывчивость/возврат к графику. До этих замеров мобильный gate не считается пройденным.
+[Chromium mobile-width check](mobile-diagnostics-check.jsonl) и [финальный safe-size check](mobile-diagnostics-check-safe.jsonl), `scripts/check-mobile-diagnostics.cjs`:390×844, on-demand/no initial Worker, все9, cancel, clipboard, cleanup и неизменность localStorage sentinel. Это emulation viewport на Linux, **не** измерение телефона. На реальном телефоне владелец должен открыть страницу после публикации, выполнить65 и500, остановить один прогон, скопировать report и проверить отзывчивость/возврат к графику. До этих замеров мобильный gate не считается пройденным.
 
 ## Воспроизведение
 

@@ -4,7 +4,7 @@ import type { Adapter } from '../workers/adapters';
 import { diagnosticWorkload } from './workload';
 const all: Adapter[] = ['fvg', 'ifvg', 'bpr', 'displacement', 'pivots', 'structure', 'liquidity', 'dealing-range', 'order-block'];
 export async function runMobileDiagnostics(selected: string, count: number, signal: AbortSignal, onRow: (r: unknown) => void) {
-    if (selected !== 'all' && !all.includes(selected as Adapter) || ![65, 500, 5000].includes(count))
+    if (selected !== 'all' && !all.includes(selected as Adapter) || ![65, 500].includes(count))
         throw new Error('Invalid diagnostic selection');
     for (const adapter of selected === 'all' ? all : [selected as Adapter]) {
         if (signal.aborted)

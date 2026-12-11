@@ -97,3 +97,10 @@ test('Validated consumer is reused: one replay per bootstrap, no second adoption
         }
     }
 });
+import {runMobileDiagnostics} from '../src/trading-intelligence/diagnostics/runner';
+test('Mobile diagnostics refuse large histories before constructing Worker',async()=>{
+    const original=globalThis.Worker;let constructions=0;
+    globalThis.Worker=function(){constructions++;throw new Error('Unexpected mobile Worker');} as any;
+    try{for(const adapter of ['all',...allAdapters])await expect(runMobileDiagnostics(adapter,5000,new AbortController().signal,()=>{})).rejects.toThrow('Invalid diagnostic selection');expect(constructions).toBe(0);}
+    finally{globalThis.Worker=original;}
+});
