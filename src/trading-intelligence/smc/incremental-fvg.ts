@@ -1,3 +1,5 @@
+import { createFvgDeltaJournal } from './fvg-delta';
+import type { FvgDeltaSession } from './fvg-delta';
 import { nonnegative, validateInput } from './contracts';
 import type { SmcInput, SmcBar, FvgZone, DisplacementOptions } from './contracts';
 import { FvgCore } from './fvg-core';
@@ -5,6 +7,7 @@ import { DisplacementCore, displacementParameters } from './incremental-displace
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalFvgEngine {
+    private delta?: ReturnType<typeof createFvgDeltaJournal>;
     private input!: SmcInput;
     private bars: SmcBar[] = [];
     private core!: FvgCore;
@@ -23,6 +26,8 @@ export class IncrementalFvgEngine {
         nonnegative(minTicks * input.tickSize);
         const impulse = impulseOptions ? displacementParameters(impulseOptions) : undefined;
         const displacement = impulse ? new DisplacementCore({ ...input, bars: [] }, impulse) : undefined;
+        this.delta?.invalidate();
+        this.delta = undefined;
         this.minTicks = minTicks;
         this.impulse = impulse;
         this.bars = input.bars.map(b => ({ ...b }));
@@ -48,7 +53,7 @@ export class IncrementalFvgEngine {
                 this.displacement.push(b, this.received);
                 this.previousImpulse = this.displacement.result.impulses.length !== before;
             }
-            this.core.push(b, this.received, canCreate);
+            this.core.push(b, this.received, canCreate, this.delta?.record);
             this.cursor++;
         }
     }
@@ -85,6 +90,12 @@ export class IncrementalFvgEngine {
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openDeltaSession(maxChanges = 4096): FvgDeltaSession {
+        // Проверка capacity до инвалидирования прежней сессии.
+        const next=createFvgDeltaJournal({symbol:this.input.symbol,timeframe:this.input.timeframe,version:this.input.version,tickSize:this.input.tickSize,minTicks:this.minTicks,displacement:this.impulse??null},
+            ()=>({processedBars:this.cursor,asOf:this.input.asOf}),()=>this.snapshot(),maxChanges);
+        this.delta?.invalidate();this.delta=next;return next.session;
     }
     snapshot(): FvgZone[] { return this.core.zones.map(z => ({ ...z, transitions: z.transitions.map(t => ({ ...t })) })); }
 }

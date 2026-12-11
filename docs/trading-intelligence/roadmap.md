@@ -153,3 +153,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.2.6.5 — Incremental Order Blocks & Breakers
 
 Добавлены [OrderBlock Core и IncrementalOrderBlockEngine](knowledge/smc-ict/incremental-order-blocks.md). Structure/PivotConfirmation/Displacement/FVG/Liquidity обновляются последовательно без batch fallback. Сохранены public prepare/replay, evidence causality, lifecycle и snapshots. Полные prefix/reference/statistics проверки и isolated ordinary/sticky500/5000/50000 замеры сохранены в JSONL; все размеры завершены. Sticky сохраняет142 живых блока на50000, а не50000 зон. До UI остаются мобильные замеры и оценка памяти; Workers, Delta API и новые методики не добавлены.
+
+## Подэтап11.3.1.1 — Delta API / FVG
+
+Добавлен [версионированный Delta API v1](knowledge/smc-ict/delta-api.md) для IncrementalFvgEngine: initial snapshot, session/generation/sequence, ограниченный журнал FvgChange и explicit resync. Consumer индексирует ID, применяет только новые зоны/transitions и отклоняет нарушения continuity. Prefix/reference/mutation проверки и500/5000/50000 initial/steady-state замеры сохранены в JSONL. Полные snapshots и история остаются дорогими; меньший payload не доказывает снижения RAM. Только FVG, без Workers/UI и новых торговых правил.
