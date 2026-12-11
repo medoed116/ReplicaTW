@@ -33,3 +33,5 @@ export { IncrementalDisplacementEngine } from './incremental-displacement';
 export { IncrementalPivotEngine } from './incremental-pivots';
 
 export { IncrementalStructureEngine } from './incremental-structure';
+
+export { IncrementalLiquidityEngine } from './incremental-liquidity';
