@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { IncrementalFvgEngine, fairValueGaps } from '../src/trading-intelligence/smc';
+import { IncrementalFvgEngine, displacement, fairValueGaps } from '../src/trading-intelligence/smc';
 import type { SmcInput, DisplacementOptions } from '../src/trading-intelligence/smc/contracts';
 import { referenceFvg } from './helpers/fvg-reference';
 import { candles, mirror, lifecycle } from './fixtures/ifvg/golden';
@@ -76,11 +76,15 @@ test('Snapshot обнаруживает revision/context, reset явный, па
     pending.updateSnapshot(lifecycle);
     expect(pending.snapshot()).toEqual(fairValueGaps(lifecycle));
 });
-test('Terminal filled/invalidated и fallback displacement: полное сравнение префиксов', () => {
+test('Terminal filled/invalidated и stateful displacement: полное сравнение префиксов', () => {
     for (const data of [lifecycle, mirror(lifecycle)])
-        prefixes(data, 1, { period: 1, bodyRatio: .1, atrMultiple: .1 });
+        for (const period of [1, 3, 14])
+            prefixes(data, 1, { period, bodyRatio: .1, atrMultiple: .1 });
+    const ordinary = imbalanceInput(40, 'ordinary').input;
+    for (const period of [1, 3, 14])
+        prefixes(ordinary, 1, { period, bodyRatio: .1, atrMultiple: .1 });
     const e = new IncrementalFvgEngine(lifecycle, 1, { period: 1, bodyRatio: .1, atrMultiple: .1 });
-    expect(e.mode).toBe('batch-displacement-fallback');
+    expect(e.mode).toBe('incremental');
     e.reset(lifecycle, 1, null);
     expect(e.mode).toBe('incremental');
     expect(e.snapshot()).toEqual(fairValueGaps(lifecycle));
@@ -89,4 +93,13 @@ test('Terminal filled/invalidated и fallback displacement: полное сра�
     for (const z of full)
         if (['filled', 'invalidated'].includes(z.transitions.at(-1)!.state))
             expect(z.transitions.slice(0, -1).some(t => ['filled', 'invalidated'].includes(t.state))).toBe(false);
+});
+test('FVG использует impulse предыдущего бара, не текущего', () => {
+    const data = candles([[9, 10, 8, 9], [9, 10, 8, 9], [9, 10, 8, 9], [12, 14, 12, 14], [13, 15, 13, 15]]);
+    const options = { period: 3, bodyRatio: .1, atrMultiple: .1 };
+    expect(displacement(data, options).map(x => x.index)).toContain(3);
+    const zones = fairValueGaps(data, 1, options);
+    expect(zones.some(x => x.transitions[0].index === 3)).toBe(false);
+    expect(zones.some(x => x.transitions[0].index === 4)).toBe(true);
+    prefixes(data, 1, options);
 });

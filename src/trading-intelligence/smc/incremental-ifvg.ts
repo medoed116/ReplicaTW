@@ -1,9 +1,10 @@
 import { nonnegative, validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
-import type { IfvgOptions, IfvgResult } from './ifvg';
-import { inverseFairValueGaps, ifvgParameters } from './ifvg';
+import type { IfvgOptions } from './ifvg';
+import { ifvgParameters } from './ifvg';
 import { createIfvgCore } from './ifvg-core';
 import { FvgCore } from './fvg-core';
+import { DisplacementCore } from './incremental-displacement-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalIfvgEngine {
@@ -14,25 +15,27 @@ export class IncrementalIfvgEngine {
     private cursor = 0;
     private received = -Infinity;
     private options: IfvgOptions = {};
-    private fallback?: IfvgResult;
+    private displacement?: DisplacementCore;
+    private previousImpulse = false;
     constructor(input: SmcInput, options: IfvgOptions = {}) { this.reset(input, options); }
     get processedBars(): number { return this.cursor; }
-    get mode(): 'incremental' | 'batch-displacement-fallback' { return this.options.fvgDisplacement ? 'batch-displacement-fallback' : 'incremental'; }
+    get mode(): 'incremental' { return 'incremental'; }
     reset(input: SmcInput, options: IfvgOptions = this.options): void {
         validateInput(input);
         const p = ifvgParameters(options);
         for (const n of [p.breakTicks, p.retestDepthTicks, p.minFvgTicks])
             nonnegative(n * input.tickSize);
         const normalized: IfvgOptions = { ...p, fvgDisplacement: p.fvgDisplacement ?? undefined };
-        const fallback = normalized.fvgDisplacement ? inverseFairValueGaps(input, normalized) : undefined;
+        const displacement = normalized.fvgDisplacement ? new DisplacementCore({ ...input, bars: [] }, normalized.fvgDisplacement) : undefined;
         this.options = normalized;
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
-        this.sources = new FvgCore({ ...this.input, bars: [] }, p.minFvgTicks);
+        this.sources = new FvgCore({ ...this.input, bars: [] }, p.minFvgTicks, p.fvgDisplacement ?? undefined);
+        this.displacement = displacement;
+        this.previousImpulse = false;
         this.core = createIfvgCore({ ...this.input, bars: [] }, p, this.sources.zones);
         this.cursor = 0;
         this.received = -Infinity;
-        this.fallback = fallback;
         this.drain();
     }
     private clock(asOf: number): void {
@@ -45,16 +48,18 @@ export class IncrementalIfvgEngine {
             if (!b.closed || b.closeTime > this.input.asOf || b.availableAt > this.input.asOf)
                 break;
             this.received = Math.max(this.received, b.availableAt);
-            if (!this.options.fvgDisplacement) {
-                this.sources.push(b, this.received);
-                this.core.push(b, this.received);
+            const canCreate = !this.displacement || this.previousImpulse;
+            if (this.displacement) {
+                const before = this.displacement.result.impulses.length;
+                this.displacement.push(b, this.received);
+                this.previousImpulse = this.displacement.result.impulses.length !== before;
             }
+            this.sources.push(b, this.received, canCreate);
+            this.core.push(b, this.received);
             this.cursor++;
         }
     }
     private refresh(): void {
-        if (this.options.fvgDisplacement)
-            this.fallback = inverseFairValueGaps(this.input, this.options);
         this.drain();
     }
     advance(asOf: number): void {
@@ -95,5 +100,5 @@ export class IncrementalIfvgEngine {
         this.input = { ...input, bars: this.bars };
         this.refresh();
     }
-    snapshot(): IfvgResult { return structuredClone(this.options.fvgDisplacement ? this.fallback! : this.core.result); }
+    snapshot(): import('./ifvg').IfvgResult { return structuredClone(this.core.result); }
 }

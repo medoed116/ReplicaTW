@@ -4,6 +4,7 @@ import type { SmcInput } from '../src/trading-intelligence/smc/contracts';
 import type { BprOptions } from '../src/trading-intelligence/smc/bpr';
 import { referenceBpr } from './helpers/bpr-reference';
 import { candles, lifecycle, mirror, setup } from './fixtures/bpr/golden';
+import { imbalanceInput } from './fixtures/imbalance/performance';
 function prefixes(input: SmcInput, options: BprOptions = {}) {
     const e = new IncrementalBprEngine({ ...input, bars: [] }, options), old: {
         result: ReturnType<typeof e.snapshot>;
@@ -56,7 +57,7 @@ test('Open/delayed/batch/asOf, полный snapshot-update и стабильн�
     o.updateSnapshot(lifecycle);
     expect(o.snapshot()).toEqual(referenceBpr(lifecycle));
 });
-test('Revisions/reset/tickSize/параметры и displacement fallback', () => {
+test('Revisions/reset/tickSize/параметры и stateful displacement', () => {
     const e = new IncrementalBprEngine(lifecycle), old = e.snapshot(), json = JSON.stringify(old), revision = { ...lifecycle, version: 'revision' };
     expect(() => e.updateSnapshot(revision)).toThrow();
     expect(() => e.advance(0)).toThrow();
@@ -68,11 +69,16 @@ test('Revisions/reset/tickSize/параметры и displacement fallback', () 
     e.reset({ ...lifecycle, tickSize: .2 }, {});
     expect(e.snapshot()).toEqual(referenceBpr({ ...lifecycle, tickSize: .2 }));
     expect(JSON.stringify(old)).toBe(json);
+    const ordinary = imbalanceInput(40, 'ordinary').input;
+    for (const period of [1, 3, 14]) {
+        const options = { fvgDisplacement: { period, bodyRatio: .1, atrMultiple: .1 } };
+        prefixes(ordinary, options);
+        prefixes(mirror(ordinary), options);
+        prefixes(lifecycle, options);
+    }
     const options = { fvgDisplacement: { period: 1, bodyRatio: .1, atrMultiple: .1 } };
-    prefixes(lifecycle, options);
-    prefixes(mirror(lifecycle), options);
     const f = new IncrementalBprEngine(lifecycle, options);
-    expect(f.mode).toBe('batch-displacement-fallback');
+    expect(f.mode).toBe('incremental');
     f.reset(lifecycle, {});
     expect(f.mode).toBe('incremental');
     expect(f.snapshot()).toEqual(referenceBpr(lifecycle));
