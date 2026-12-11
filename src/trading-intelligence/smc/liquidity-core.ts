@@ -1,3 +1,4 @@
+import type {LiquidityCoreChange} from './liquidity-changes';
 import { epsilon, identity, nonnegative } from './contracts';
 import type { Pivot, SmcInput, SmcBar } from './contracts';
 import { PriceQueue } from './price-queue';
@@ -37,7 +38,7 @@ interface Timer {
     group?: Group;
 }
 const timerBefore = (a: Timer, b: Timer) => a.at < b.at || a.at === b.at && a.id < b.id;
-export function createLiquidityCore(input: SmcInput, supplied: LiquidityOptions = {}, stats?: LiquidityStats) {
+export function createLiquidityCore(input: SmcInput, supplied: LiquidityOptions = {}, stats?: LiquidityStats, notify?: (change:LiquidityCoreChange)=>void) {
     const parameters = liquidityParameters(supplied);
     let current: SmcBar, arrival = 0, count = 0, previousAtr: number | undefined;
     for (const value of [parameters.penetrationTicks, parameters.sweepReturnTicks, parameters.runTicks, parameters.invalidationTicks])
@@ -89,6 +90,7 @@ export function createLiquidityCore(input: SmcInput, supplied: LiquidityOptions 
             ...time(index), side: runtime.zone.side, state: runtime.state, kind, overlap, gap, simultaneousId: `${key}/bar/${index}`, intrabarOrder: 'unknown' };
         runtime.zone.history.push(event);
         result.events.push(event);
+        notify?.({kind:'event',from:result.events.length-1,historyFrom:runtime.zone.history.length-1,value:event});
     };
     const watch = (runtime: Runtime) => {
         const { low, high } = runtime.geometry, tol = epsilon(input, low, high), upper = runtime.zone.side === 'BSL';
@@ -106,6 +108,7 @@ export function createLiquidityCore(input: SmcInput, supplied: LiquidityOptions 
         runtime.activation = { id: `${runtime.zone.id}/activation/${index}/${runtime.geometry.revision}`, zoneId: runtime.zone.id,
             geometryId: runtime.geometry.id, previousId: previous?.id, reason, ...time(index) };
         runtime.zone.activations.push(runtime.activation);
+        notify?.({kind:'activation',zoneId:runtime.zone.id,from:runtime.zone.activations.length-1,value:runtime.activation});
         runtime.state = 'active';
         runtime.contact = false;
         runtime.swept = false;
@@ -124,8 +127,10 @@ export function createLiquidityCore(input: SmcInput, supplied: LiquidityOptions 
     const create = (pivot: Pivot, index: number, source: 'single' | 'group', low: number, high: number, mean: number, count: number, added: readonly Pivot[], cap: number, group?: Group) => {
         const zone: LiquidityZone = { id: `${key}/${source}/${pivot.id}`, side: pivot.kind === 'high' ? 'BSL' : 'SSL', scale: pivot.options.scale, source,
             originIndex: pivot.index, originTime: pivot.time, createdIndex: index, geometries: [], activations: [], history: [] };
+        notify?.({kind:'zone',from:result.zones.length,value:{id:zone.id,side:zone.side,scale:zone.scale,source:zone.source,originIndex:zone.originIndex,originTime:zone.originTime,createdIndex:zone.createdIndex,originPivotId:pivot.id}});
         const geom = geometry(zone, index, low, high, mean, count, added, cap);
         zone.geometries.push(geom);
+        notify?.({kind:'geometry',zoneId:zone.id,from:0,value:geom});
         // activate присваивает метаданные до первого использования runtime.
         const runtime = { zone, geometry: geom, group } as Runtime;
         activate(runtime, index, 'created');
@@ -262,6 +267,7 @@ export function createLiquidityCore(input: SmcInput, supplied: LiquidityOptions 
                 }
             }
             for (const pivot of confirmed) {
+                notify?.({kind:'pivot',value:pivot});
                 create(pivot, index, 'single', pivot.price, pivot.price, pivot.price, 1, [pivot], 0);
                 const cap = tolerance(pivot, index);
                 if (cap === undefined)
@@ -308,6 +314,7 @@ export function createLiquidityCore(input: SmcInput, supplied: LiquidityOptions 
                     const runtime = match.runtime;
                     const g = geometry(runtime.zone, index, match.low, match.high, match.mean, match.count, [pivot], Math.min(match.cap, cap));
                     runtime.zone.geometries.push(g);
+                    notify?.({kind:'geometry',zoneId:runtime.zone.id,from:runtime.zone.geometries.length-1,value:g});
                     runtime.geometry = g;
                     activate(runtime, index, 'expanded');
                     emit(runtime, 'expanded', index);

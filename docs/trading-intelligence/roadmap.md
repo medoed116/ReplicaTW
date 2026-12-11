@@ -181,3 +181,8 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.3.1.6 — Delta API / Market Structure
 
 [Delta API v1](knowledge/smc-ict/delta-api.md) подключён к IncrementalStructureEngine: новые pivots/активации передаются один раз, events/states append используют offsets и ID-ссылки. Consumer атомарно проверяет canonical IDs, references/activation/causality и восстанавливает alias identity/undefined/summary из последнего state. Prefix/batch/frozen reference проверки и500/5000/50000 initial/steady-state JSONL с непустыми events/states выполнены. Математика/фазы и прежние API сохранены; дополнительная память реестров и большой initial sync явно описаны. Другие вычислители, UI/Workers не подключены. Перед слиянием обязателен CI актуального HEAD.
+
+
+## Подэтап11.3.1.7 — Delta API / Liquidity
+
+[Delta API v1](knowledge/smc-ict/delta-api.md) подключён к IncrementalLiquidityEngine: pivot registry, новые зоны, append geometry/activation и однократные events. ID-индексы consumer восстанавливают addedPivots/history aliases, проверяют canonical links/revisions/memberCount/activation/causality до атомарного commit. Взвешенный journal учитывает вложенные pivot-ссылки до копирования. Прежние формулы, previous ATR baseline, порядок фаз, статистика и API сохранены. Полные prefix/batch/reference проверки и ordinary/long-lived500/5000/50000 initial/steady-state JSONL выполнены с непустыми изменениями и без ресурсных пропусков. Initial payload до972МБ остаётся дорогим; RAM и смартфон не измерялись, до UI они требуют отдельной проверки. UI/Workers и другие вычислители не изменены. Перед слиянием обязателен успешный CI актуального PR HEAD.

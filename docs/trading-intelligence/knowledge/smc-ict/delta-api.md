@@ -1,6 +1,6 @@
-# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement, Pivots и Structure
+# Delta API v1 — FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure и Liquidity
 
-Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement, Pivots и Structure; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для шести адаптеров.
+Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR, ATR/Displacement, Pivots, Structure и Liquidity; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для семи адаптеров.
 
 ## Session и сообщения
 
@@ -210,3 +210,62 @@ Initial snapshot проходит отдельную полную проверк
 |50000|1212.042|975.015|186565556|0.666|0.02|0.534|551.418|39487|215021084|
 
 Одиночные облачные наблюдения Bun1.4.5, не медианы и не производительность телефона. Initial payload на50000 остаётся около187МБ JSON; delta не устраняет память полной истории, reference-реестров и consumer indexes. Публичный snapshot JSON повторяет вложенные значения и потому больше wire initial sync. UTF-8 bytes не являются RAM-измерением; RAM не измерялась. Другие вычислители, UI, Workers и новые торговые правила не добавлены.
+
+
+## Подэтап 11.3.1.7 — Liquidity
+
+`IncrementalLiquidityEngine.openDeltaSession(maxChanges=4096)` использует общие `createDeltaJournal` и `DeltaContinuity`. `LiquidityDeltaConsumer` предоставляет `synchronize`, `apply`, `snapshot`, `metadata` по тому же контракту v1. Context включает symbol/timeframe/version/tickSize и весь нормализованный `LiquidityParameters`: все отсортированные pivot streams, tolerance/atrPeriod, ограничения групп/возраста, пороги sweep/run/invalidation и reset. Порядок полей настроек не влияет на сравнение контекста. Optional поля параметров и `activation.previousId: undefined` восстанавливаются и после JSON-передачи.
+
+```ts
+const engine = new IncrementalLiquidityEngine(input, options);
+const session = engine.openDeltaSession();
+const consumer = new LiquidityDeltaConsumer(session.synchronize());
+engine.append(closedBars, asOf);
+consumer.apply(session.read());
+const result = consumer.snapshot(); // полный LiquidityResult, отдельная дорогая копия
+```
+
+### Типизированный payload и порядок
+
+Initial snapshot содержит один `pivots: Pivot[]` реестр, `zones` без history и один глобальный `events`. В каждой wire-геометрии `addedPivotIds` заменяют вложенные `addedPivots`; origin зоны задан `originPivotId`. Delta передаёт callbacks непосредственно в точках мутации Liquidity Core:
+
+| kind | Поля | Назначение |
+|---|---|---|
+| pivot | value | Новый confirmed pivot один раз независимо от числа использующих его геометрий |
+| zone | from, value с originPivotId | Создание метаданных зоны без массивов истории |
+| geometry | zoneId, from, value с addedPivotIds | Только следующая ревизия геометрии |
+| activation | zoneId, from, value | Только новая активация, включая previousId/reason |
+| event | from, historyFrom, value | Один объект события с глобальным и локальным offsets |
+
+`from` — нулевой индекс в соответствующей коллекции до append. Новый pivot передаётся до использующих его single/group зон; зона — до геометрии, геометрия — до активации, активация — до события. Расширение группы передаёт только новые pivot ID, новую геометрию/активацию и expanded/activated events. Reset создаёт новую активацию существующей геометрии. Каждый event передаётся один раз, consumer помещает тот же объект в result.events и zone.history. Все вхождения одного pivot ID, включая различные зоны/ревизии, используют один объект реестра. Геометрия и состав прежних ревизий не изменяются.
+
+Фазы вычислителя сохранены: expiry → group deadlines → reset timers → contacts → price interactions → reactivation → новые pivots. Математика, canonical ID, grouping/tie-break, предыдущий ATR baseline и `LiquidityStats` не изменены. Batch не требует delta callbacks; прежние batch/snapshot API сохранены.
+
+### Атомарный preflight и сложность
+
+Consumer проверяет весь пакет до commit: канонические pivot/zone/geometry/activation/event ID, offsets, статус/stream pivots, confirmationIndex и availableAt, порядок новых подтверждений, ссылки side/sourceIndex/geometry/level, revision/memberCount и уникальность added pivots. Low/high/referencePrice восстанавливаются из прежних агрегатов и только добавленных pivots с прежним порядком арифметики; старые members не копируются. Проверяются цепь previousId, причины created/expanded/reset, cooldown после sweep, времена и типы событий. Новые операции не могут относиться к уже обработанным барам. Протокол не вычисляет заново OHLC-условия sweep/run и не заменяет валидацию рыночных данных.
+
+Preflight хранит только затронутые зоны и новые объекты; прежние geometry/activation/event/pivot ID находятся через Map/Set. Commit дописывает только новые элементы. При отказе result и metadata неизменны, последующий apply требует resync. Initial synchronization строится во временном хранилище, до замены прежнего результата; её отказ также атомарен. Same-session context mismatch запрещён независимо от generation. Новая законная session допускает новый context; retired session отклоняется.
+
+Вес geometry callback равен `1 + addedPivots.length`, остальные callbacks весят 1. Проверка лимита выполняется общей journal-инфраструктурой **до** кодирования addedPivotIds и structuredClone. Overflow освобождает журнал, engine продолжает расчёт, read требует synchronize. Это лимит операций/вложенных ссылок, не точный лимит байтов.
+
+Append/read/apply не обходят и не копируют прежнюю историю. Стоимость адаптера — O(размера новых payload) при фиксированной конфигурации streams; стоимость самой математики Liquidity и числа реально затронутых уровней этим не отменяется. Initial sync и snapshot требуют O(полной истории), consumer дополнительно хранит ID-индексы/реестр и membership. Непрочитанный journal ограничен, полная история — нет. `snapshot()` отделяет результат, сохраняя aliases внутри него; mutable ссылки ядра наружу не передаются.
+
+### Проверки и воспроизводимость
+
+`tests/liquidity-delta.test.ts`: каждый небольшой prefix против snapshot/batch и неизменённого `referenceLiquidity`, отдельно aliases и LiquidityStats. Проверены single/group, EQH/EQL/relative, expansion/seal/reset/expiry, lifecycle sweep/run/retest/invalidation, зеркала, epsilon/tickSize, multi-stream, ticks/percent/ATR1/3/14, JSON/undefined, delayed/open/packet/advance/updateSnapshot, revisions/reset, continuity/context/property order/retired sessions, malformed ссылки/offsets/revision/memberCount/previousId/reason/time, overflow и атомарность initial/apply. Snapshot/payload mutation isolation проверены отдельно. Это проверка транспорта принятой проектной модели, не подтверждение наличия реальных биржевых заявок.
+
+Воспроизведение: `bun scripts/benchmark-liquidity-delta.ts`. [Фактический JSONL](benchmark-liquidity-delta.jsonl). Каждый размер/сценарий запускается отдельным процессом; один облачный отсчёт Bun1.4.5, не медиана. Ordinary — чередующиеся swing цены с ограниченным временем наблюдения, long-lived — растущие swings без expiry. На каждом append1/10 проверены непустые pivot/event changes, полное равенство consumer/snapshot/batch и aliases. Все 6 сценариев и 12 обновлений завершены, ресурсных пропусков нет. Проверки полной истории и JSON-измерения выполняются вне измеряемых append/extract/apply; detach текущих callbacks входит в append. После измерения initial payload вызывается GC.
+
+| Сценарий | N | Initial sync мс | Initial apply мс | Initial байт | Append10 мс | Extract10 мс | Apply10 мс | Snapshot10 мс | Delta10 байт | Snapshot10 байт |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|ordinary|500|25.531|38.774|9547421|2.113|0.022|1.18|22.757|207996|17157480|
+|ordinary|5000|558.327|452.683|96565573|1.008|0.023|0.741|156.242|158577|169876011|
+|ordinary|50000|2810.478|3565.697|972478084|1.406|0.048|1.212|1863.365|162280|1708070148|
+|long-lived|500|13.496|23.511|4735597|1.113|0.022|0.587|7.759|107459|7896494|
+|long-lived|5000|152.043|221.919|47837837|1.145|0.026|0.931|124.307|108156|78204691|
+|long-lived|50000|1913.484|2701.697|481738077|1.312|0.023|1.287|1046.499|108853|785640138|
+
+Initial payload достигает 972 МБ, полный публичный JSON — 1.71 ГБ на 50000 ordinary. Меньший steady-state payload не устраняет стоимость полной истории и реестров. Размер UTF-8 JSON не является RAM-измерением: RSS/heap и производительность смартфона в этом подэтапе не измерялись. UI, Workers и другие delta-адаптеры не изменены. До интеграции в UI нужны мобильные замеры памяти/производительности; результаты облака не гарантируют работоспособность таких полных snapshots на телефоне.
+
+Локальная итоговая приёмка: `bun test` — 318 pass, 0 fail, 50 файлов; `bun run build` и `git diff --check` успешны. Все 44 относительные ссылки в обновлённых delta-api.md/roadmap.md существуют.
