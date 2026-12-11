@@ -1,3 +1,21 @@
+// Внутренняя capability привязки frozen bootstrap, legacy session API не меняется.
+const bootstrapBindings = new WeakMap<object, (header: DeltaHeader<any>) => void>();
+export function bindDeltaBootstrap(session: object, header: DeltaHeader<any>): void {
+    const bind = bootstrapBindings.get(session);
+    if (!bind) throw new Error('Delta bootstrap unsupported');
+    bind(header);
+}
+export function beforeDeltaBootstrap(session: object, prepare: () => void): void {
+    const bind = bootstrapBindings.get(session);
+    if (!bind) throw new Error('Delta bootstrap unsupported');
+    bootstrapBindings.set(session, h => { prepare(); bind(h); });
+}
+function equalBootstrapContext(a: any, b: any): boolean {
+    if (Object.is(a,b)) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    const ak=Object.keys(a).sort(), bk=Object.keys(b).sort();
+    return ak.length===bk.length && ak.every((k,i)=>k===bk[i] && equalBootstrapContext(a[k],b[k]));
+}
 export interface DeltaHeader<C> {
     apiVersion: 1;
     sessionId: string;
@@ -26,7 +44,8 @@ export function createDeltaJournal<C, S extends object, D>(context: C, metadata:
 }, snapshot: () => S, maxChanges: number) {
     if (!Number.isSafeInteger(maxChanges) || maxChanges < 1)
         throw new RangeError('Invalid delta capacity');
-    const sessionId = crypto.randomUUID(), fixed = structuredClone(context);
+    let sessionId: string = crypto.randomUUID();
+    const fixed = structuredClone(context);
     let active = true, ready = false, overflow = false, generation = 0, sequence = 0, changes: D[] = [], weight = 0;
     const check = () => { if (!active)
         throw new Error('Delta session invalidated; open a new session'); };
@@ -37,6 +56,12 @@ export function createDeltaJournal<C, S extends object, D>(context: C, metadata:
             throw new Error('Delta resync required'); sequence++; const result: DeltaUpdate<C, D> = { ...header(), kind: 'delta', changes }; changes = []; weight = 0; return result; },
         close() { active = false; changes = []; weight = 0; }
     };
+    bootstrapBindings.set(session, h => {
+        check();
+        const m=metadata();
+        if (ready || !h || h.apiVersion!==1 || typeof h.sessionId!=='string' || !h.sessionId || !Number.isSafeInteger(h.generation) || h.generation<1 || h.sequence!==0 || h.processedBars!==m.processedBars || h.asOf!==m.asOf || !equalBootstrapContext(h.context,fixed)) throw new Error('Invalid delta bootstrap');
+        sessionId=h.sessionId; generation=h.generation; sequence=0; changes=[]; weight=0; overflow=false; ready=true;
+    });
     return { session, invalidate: () => session.close(), record(make: () => D, cost = 1): void {
         if (!Number.isSafeInteger(cost) || cost < 1) throw new RangeError('Invalid delta weight'); if (!active || !ready || overflow)
             return; if (cost > maxChanges - weight) {

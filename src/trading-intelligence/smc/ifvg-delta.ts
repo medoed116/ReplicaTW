@@ -67,6 +67,13 @@ export class IfvgDeltaConsumer {
     private indexes = new Map<Collection, Map<string, Item>>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: IfvgDeltaSnapshot) { this.synchronize(sync); }
+    /** Передача исключительного владения уже проверенным staging payload. */
+    static adoptBounded(sync: IfvgDeltaSnapshot): IfvgDeltaConsumer {
+        const consumer = Object.create(IfvgDeltaConsumer.prototype) as IfvgDeltaConsumer;
+        consumer.continuity = new DeltaContinuity(contextKey);
+        consumer.loadSnapshot(sync, true);
+        return consumer;
+    }
     static validateBounded(sync: IfvgDeltaSnapshot, clock = () => {}): void {
         const validator = Object.create(IfvgDeltaConsumer.prototype) as IfvgDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);

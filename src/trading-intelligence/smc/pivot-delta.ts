@@ -75,6 +75,13 @@ export class PivotDeltaConsumer {
     private ids = new Set<string>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: PivotDeltaSnapshot) { this.synchronize(sync); }
+    /** Передача исключительного владения уже проверенным staging payload. */
+    static adoptBounded(sync: PivotDeltaSnapshot): PivotDeltaConsumer {
+        const consumer = Object.create(PivotDeltaConsumer.prototype) as PivotDeltaConsumer;
+        consumer.continuity = new DeltaContinuity(contextKey);
+        consumer.loadSnapshot(sync, true);
+        return consumer;
+    }
     static validateBounded(sync: PivotDeltaSnapshot, clock = () => {}): void {
         const validator = Object.create(PivotDeltaConsumer.prototype) as PivotDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);

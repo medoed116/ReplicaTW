@@ -12,7 +12,7 @@
 | Liquidity | прежний replay геометрий/активаций/events, pivot links, stats, dense обязательные collections |
 | IFVG | исходные FVG и independent observer после filled, inversion/candidate/zone coverage, direction/CE, deadlines, retest links, mitigation/lifecycle |
 | BPR | opposite parent IDs, точное пересечение/CE/min width, историческая совместная активность, formation distance, neutral lifecycle, event/history aliases |
-| Displacement | normalized context, ATR warmup/count/finite points, impulse IDs/order, previous ATR baseline |
+| Displacement | normalized context, ATR warmup/count/numeric points, impulse IDs/order, previous ATR baseline |
 | Pivots | canonical options/IDs, strict metadata order, high→low, confirmation/preliminary chronology |
 | Structure | pivot/level registries, activation links, HH/HL/LH/LL/EH/EL geometry, state trend и latest pivots, BOS/CHoCH priority, retired activations |
 | Dealing Range | pair/activation IDs, pivot links, geometry/EQ/Fibonacci/OTE, exclusions, observations, break/supersede lifecycle |
@@ -37,3 +37,5 @@ OB bootstrap остаётся `order-block-graph-v1`: distinct same-ID source/ev
 Математика, Worker/Delta payload API, защитные лимиты и UI не менялись. Мобильная готовность не заявляется: memory/compact/chunked initial-sync gate (Liquidity972МБ, Dealing Range255МБ, OB285МБ legacy JSON на50k) остаётся обязательным. Персональное назначение pricesketch и приоритеты Classic Price Action/Profitunity сохранены.
 
 Фактическая приёмка: 444 теста / 0 ошибок, build и isolated smoke build успешны; внутренние ссылки и git diff --check чистые. Из102 изолированных процессов все завершены без process errors; 20 budget refusals и 10 пропусков второго old+staging прохода сохранены отдельно. Успешных publication (включая initial-old): 72. Максимальный sampled RSS всего дочернего процесса: 470.3 MiB; это не память исключительно validator и не мобильный замер.
+
+11.4.4: [Worker handoff и OB identity bridge](worker-bounded-sync.md) подключены opt-in. ATR overflow policy согласована с прежним Delta контрактом; standalone immutable commit и прежние API сохранены.

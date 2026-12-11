@@ -128,6 +128,13 @@ export class DealingRangeDeltaConsumer {
     constructor(sync: DealingRangeDeltaSnapshot) { this.synchronize(sync); }
     get metadata(): DealingRangeDeltaHeader { return this.continuity.metadata; }
     snapshot(): DealingRangeResult { return structuredClone(this.storage.result); }
+    /** Передача исключительного владения уже проверенным staging payload. */
+    static adoptBounded(sync: DealingRangeDeltaSnapshot): DealingRangeDeltaConsumer {
+        const consumer = Object.create(DealingRangeDeltaConsumer.prototype) as DealingRangeDeltaConsumer;
+        consumer.continuity = new DeltaContinuity(contextKey);
+        consumer.loadSnapshot(sync, true);
+        return consumer;
+    }
     static validateBounded(sync: DealingRangeDeltaSnapshot, clock = () => {}): void {
         const validator = Object.create(DealingRangeDeltaConsumer.prototype) as DealingRangeDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);

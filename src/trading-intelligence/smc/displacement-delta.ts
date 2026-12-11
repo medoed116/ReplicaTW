@@ -62,6 +62,13 @@ export class DisplacementDeltaConsumer {
     private ids = new Set<string>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: DisplacementDeltaSnapshot) { this.synchronize(sync); }
+    /** Передача исключительного владения уже проверенным staging payload. */
+    static adoptBounded(sync: DisplacementDeltaSnapshot): DisplacementDeltaConsumer {
+        const consumer = Object.create(DisplacementDeltaConsumer.prototype) as DisplacementDeltaConsumer;
+        consumer.continuity = new DeltaContinuity(contextKey);
+        consumer.loadSnapshot(sync, true);
+        return consumer;
+    }
     static validateBounded(sync: DisplacementDeltaSnapshot, clock = () => {}): void {
         const validator = Object.create(DisplacementDeltaConsumer.prototype) as DisplacementDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);

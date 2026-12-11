@@ -74,7 +74,7 @@ for (const adapter of ['ifvg', 'bpr', 'displacement', 'pivots', 'structure', 'de
         ] : adapter === 'bpr' ? [
             r => r.result.zones[0].width++, r => r.result.zones[0].ce++, r => r.result.zones[0].parentConfirmationIndices.push(0), r => r.result.zones[0].bullishFvgId = 'missing', r => r.result.zones[0].history[0] = structuredClone(r.result.zones[0].history[0]), r => r.result.zones[0].history[1].position = 'invalid', r => r.result.events.length++,
         ] : adapter === 'displacement' ? [
-            r => r.result.atr[0].value = NaN, r => r.result.atr[0].value = Infinity, r => r.result.atr.pop(), r => r.result.impulses[0].baselineAtr++, r => r.result.impulses[0].id = 'bad', r => r.result.atr[1].time = r.result.atr[0].time, r => r.result.impulses.length++,
+            r => r.result.atr[0].value = -1, r => r.result.atr[0].value = undefined, r => r.result.atr.pop(), r => r.result.impulses[0].baselineAtr++, r => r.result.impulses[0].id = 'bad', r => r.result.atr[1].time = r.result.atr[0].time, r => r.result.impulses.length++,
         ] : adapter === 'pivots' ? [
             r => r.result[0].price = NaN, r => r.result[0].options.left++, r => r.result[0].confirmationIndex--, r => r.result.reverse(), r => r.result[0].options.extra = true, r => r.result.length++,
         ] : adapter === 'structure' ? [
