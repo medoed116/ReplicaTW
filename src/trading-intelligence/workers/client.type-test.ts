@@ -43,3 +43,13 @@ function structureLiquidityTypes(port: WorkerPort) {
     void [r, l, wrong];
 }
 void structureLiquidityTypes;
+function finalAdapterTypes(port: WorkerPort) {
+    // @ts-expect-error Generic и runtime adapter обязаны совпадать.
+    new SmcWorkerClient<'order-block'>(port, 1000, 'dealing-range');
+    const d: import('../smc/dealing-range').DealingRangeResult = new SmcWorkerClient(port, 1000, 'dealing-range').snapshot();
+    const o: import('../smc/order-block-types').OrderBlockResult = new SmcWorkerClient(port, 1000, 'order-block').snapshot();
+    // @ts-expect-error OB result нельзя подменять Dealing Range result.
+    const wrong: typeof d = o;
+    void [d, o, wrong];
+}
+void finalAdapterTypes;

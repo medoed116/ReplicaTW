@@ -225,3 +225,9 @@ pricesketch — персональный mobile-first инструмент те�
 ## Подэтап11.3.2.4 — Structure / Liquidity Workers
 
 Общие typed adapters расширены на Structure/Liquidity с atomic pivot/structure/liquidity preflight и tick-products, legacy numeric semantics, нормализованным nested context, принятыми Delta consumers и graph aliases. Новые бюджеты: Structure6000/256/20000/4M characters, Liquidity1000/128/20000/4M. Prefix/batch/frozen reference и fault/recovery тесты выполнены. Реальный Chromium smoke всех7 адаптеров и JSONL сохранены: новые500 успешны; Structure5000 character skip и Liquidity5000 history skip, меньшие65 smoke отдельно. Лимиты ради benchmark не повышались. Остальные2 адаптера и UI не подключены, математика не менялась. Обязательные mobile RAM/compact/chunked initial-sync gate (включая Liquidity972МБ), персональное назначение и приоритетные Price Action/Profitunity направления сохраняются. Перед слиянием обязателен CI актуального HEAD.
+
+## Подэтап11.3.2.5 — последние2 Worker adapters
+
+Добавлены Dealing Range/Order Blocks с typed contracts, atomic normalization/context validation, Delta consumers и graph aliases. [Сводка всех9 контрактов/лимитов/проверок](knowledge/smc-ict/worker-protocol.md) обновлена. Новые H1000/P128/C4M; N20000 DR, N40000 OB. Реальный Chromium smoke всех9 выполнен: новые65/500 успешны и равны batch,5000 — history skips. Лимиты не повышались. Сохранены все прежние hardening tests и CI isolated smoke build.
+
+Worker слой всех9 адаптеров не означает готовности UI: mobile memory/compact/chunked initial-sync gate включает Liquidity972МБ, DR255МБ и OB285МБ initial JSON на50k. Production UI/новые торговые правила не добавлены; математические engines не менялись. Персональное назначение и приоритеты Classic Price Action/Profitunity сохраняются. Перед слиянием обязателен CI актуального HEAD.

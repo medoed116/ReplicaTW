@@ -133,3 +133,44 @@ worker-structure-liquidity.test.ts сравнивает каждый небол�
 Mobile memory/compact/chunked initial-sync gate и приоритетные будущие Price Action/Profitunity направления сохраняются. Production UI, остальные2 Worker adapters и новые торговые методики не реализованы.
 
 Приёмка11.3.2.4:358 pass,0 fail,56 файлов; production build, isolated smoke build и git diff --check успешны.46 относительных ссылок обновлённых документов проверены.
+
+## Подэтап11.3.2.5 — Dealing Range / Order Blocks
+
+Общие client/dispatcher/adapters расширены на dealing-range/order-block. Добавлены typed DealingRangeWorkerClient/OrderBlockWorkerClient и browser factories, options/result/payload и compile-time regressions. Прежние7 клиентов и shared hardening сохранены. Atomic local preflight вызывает dealingRangeParameters либо normalizeOrderBlockOptions + validateOrderBlockContext (включая nested structure/FVG/sweep tick-products) до epoch/seq/state и отправки Worker. Нормализованный OB context переводит fvg/sweep null обратно в выключенные options, enabled sweep.parameters — в sweep.options; это только сравнение context, не изменение engine contracts.
+
+Delta consumers сохраняют DR confirmed pivots/versions/EQ/Fibonacci/OTE/exclusions/observations/lifecycle, OB candidates/evidence/confirmations/breakers и graph registry. Numeric refs registry локальны, не заменяют рыночные ID. Structured clone сохраняет optional undefined/null и object identity; malformed registry отклоняется consumer preflight без публикации, после отказа нужен explicit resync. Матрицы тестов сравнивают prefixes с batch/замороженным DR reference и неизменённым OB reference (проверенные зависимости переиспользуются), отдельно alias bijection OB и history/events DR. Проверены mirrors/asymmetric/custom Fibonacci, OB nested FVG/sweep/structure filters, candidate/zone/breaker lifecycle, open/delayed/packet/updateSnapshot, atomic local refusal, overflow/resync, registry corruption, stale/cross-adapter, budgets/recovery/cleanup. OHLC-предикаты не пересчитываются transport-слоем.
+
+### Сводка всех9 адаптеров
+
+H=history bars, P=packet bars, N=unique nested payload objects/arrays, C=UTF-16 key/string characters. Это защитные pilot budgets, не точная RAM-оценка. Проверки выполняются до postMessage, но worker может уже материализовать snapshot. Публикация consumer выполняется только после preflight; один in-flight, очередь отсутствует.
+
+| adapter | options / result | H/P/N/C | проверки и текущие ограничения |
+|---|---|---|---|
+|fvg|minTicks/displacement / FvgZone[]|6000/512/20000/8M|prefix/batch, hardening; browser500/5000|
+|ifvg|IfvgOptions / IfvgResult|6000/256/50000/8M|prefix/reference/aliases; browser500;5000 character skip|
+|bpr|BprOptions / BprResult|1000/128/20000/4M|prefix/reference/aliases; browser65;500 character/5000 history skips|
+|displacement|DisplacementOptions defaults / ATR+impulses|6000/512/20000/8M|periods1/3/14, previous baseline; browser500/5000|
+|pivots|required PivotOptions / Pivot[]|6000/512/20000/8M|asymmetric/dual/preliminary; browser500/5000|
+|structure|required pivot + structure options/legacy number / states+events|6000/256/20000/4M|frozen/prefix/aliases; browser500;5000 character skip|
+|liquidity|LiquidityOptions / LiquidityResult|1000/128/20000/4M|multi-stream/ATR/geometry/activation; browser500;5000 history skip|
+|dealing-range|DealingRangeOptions / DealingRangeResult|1000/128/20000/4M|frozen/prefix/lifecycle; browser65/500;5000 history skip|
+|order-block|OrderBlockOptions / OrderBlockResult|1000/128/40000/4M|reference/prefix/graph aliases/registry; browser65/500;5000 history skip|
+
+Новые лимиты выбраны до benchmark и не увеличивались ради успеха. OB budget учитывает registry nodes, fields tuples, references и strings; DR — ranges/Fibonacci/history/pivot refs. Слишком большой initial snapshot не отправляется в main thread; ошибка не означает экономии пика памяти вычислителя. Journal capacity и payload budget — разные ограничения. JSONL прошлых этапов не переписывались.
+
+### Реальный Chromium / Vite
+
+[Новый JSONL всех9 адаптеров](benchmark-workers-nine.jsonl), isolated build/preview с /pricesketch/ на4181. Новые адаптеры на65 и500 прошли с непустыми результатами и batch equality. Для OB поле zones в harness означает candidates; проверки сравнивают полный результат, не только count.5000 у обоих — явный history-limit skip,65 — отдельный безопасный smoke. Прежние skips остальных адаптеров сохранены. Непроведённые замеры не засчитаны успешными.
+
+| adapter | N | init ms | append1 RTT | append10 RTT | apply10 ms | max heartbeat |
+|---|---:|---:|---:|---:|---:|---:|
+|dealing-range|65|19.4|0.9|1.5|0.4|5.4|
+|dealing-range|500|57.4|2.6|3.7|0.3|23.5|
+|order-block|65|31.6|3.5|2.5|0.8|9.3|
+|order-block|500|97.5|2.4|9.2|0.9|27.6|
+
+RTT исключает4мс settle. Heartbeat активен во время request/settle; snapshot/batch verification после остановки timer. Единственные cloud samples, не медианы, не phone/RAM measurements. Непустой результат не доказывает непустоту каждого delta packet; постоянный контакт может не публиковать событий. CI сохраняет isolated smoke build, это не real browser CI.
+
+Все9 Worker adapters доступны, но production UI и новые торговые правила не добавлены. Обязательный mobile memory/compact/chunked initial-sync gate сохраняется: Liquidity972МБ, Dealing Range255МБ, Order Block285МБ initial JSON на50k. Нужны отдельные peak RAM/device/compact round-trip/chunk continuity проверки; наличие Workers не отменяет main-thread materialization/consumer cost. Персональное назначение и приоритетные Classic Price Action/Profitunity сохранены. Мобильная готовность не заявляется.
+
+Приёмка11.3.2.5:365 pass,0 fail,58 файлов; production build, isolated smoke build и git diff --check успешны.48 относительных ссылок обновлённых документов проверены.
