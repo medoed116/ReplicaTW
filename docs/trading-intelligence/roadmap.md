@@ -203,3 +203,5 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.3.2.1 — Worker Foundation / FVG pilot
 
 Добавлены [Worker Protocol v1, dispatcher/client и FVG browser entrypoint](knowledge/smc-ict/worker-protocol.md). Один in-flight, explicit backpressure/resync, structured errors, epoch/identity, timeout/termination cleanup; защитные limits6000/512/20000. Реальный Chromium smoke выполнен в отдельном Vite build/preview с /pricesketch/ base,500/5000 browser JSONL сохранён. Simulated fault/prefix тесты отделены от browser init/append smoke. Остальные8 адаптеров и production UI не подключены. Обязательный mobile RAM/compact/chunked initial-sync gate сохранён; готовность мобильного UI не заявляется. Перед слиянием обязателен CI актуального HEAD.
+
+PR108 hardening: expected response kinds, fresh/same-session/context checks до mutation, явные состояния и запрет snapshot вне ready, cleanup consumer/session/pending/listeners. Malformed dispatcher envelope возвращает structured error. CI проверяет isolated smoke build; реальный Chromium smoke повторён локально и отделён от simulated fault tests. Мобильный memory/compact/chunked gate остаётся обязательным.

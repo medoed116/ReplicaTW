@@ -6,19 +6,21 @@ import type { WorkerRequest, WorkerResponse } from './protocol';
 export function createWorkerDispatcher() {
     let engine: IncrementalFvgEngine | undefined, session: FvgDeltaSession | undefined, id = '', epoch = 0, last = 0, count = 0, disposed = false;
     return (r: WorkerRequest): WorkerResponse => {
-        const header = { protocol: 1 as const, adapter: 'fvg' as const, engineId: r.engineId, epoch: r.epoch, requestId: r.requestId };
+        const header = { protocol: 1 as const, adapter: 'fvg' as const, engineId: r?.engineId ?? '', epoch: r?.epoch ?? 0, requestId: r?.requestId ?? 0 };
         try {
-            if (disposed || r.protocol !== 1 || r.adapter !== 'fvg' || !r.engineId || !Number.isSafeInteger(r.requestId) || r.requestId <= last || !Number.isSafeInteger(r.epoch) || r.epoch < 1)
+            if (!r || typeof r !== 'object' || Array.isArray(r) || disposed || r.protocol !== 1 || r.adapter !== 'fvg' || typeof r.engineId !== 'string' || !r.engineId.trim() || !Number.isSafeInteger(r.requestId) || r.requestId <= last || !Number.isSafeInteger(r.epoch) || r.epoch < 1)
                 throw new Error('PROTOCOL: invalid request');
             const c = r.command;
-            if (!c || !['init', 'reset', 'append', 'updateOpen', 'advance', 'updateSnapshot', 'resync', 'dispose'].includes(c.kind))
+            if (!c || typeof c !== 'object' || Array.isArray(c) || !['init', 'reset', 'append', 'updateOpen', 'advance', 'updateSnapshot', 'resync', 'dispose'].includes(c.kind))
                 throw new Error('PROTOCOL: unsupported command');
             const fresh = c.kind === 'init' || c.kind === 'reset';
             if (fresh ? (r.epoch <= epoch || id && id !== r.engineId) : (r.engineId !== id || r.epoch !== epoch || !engine))
                 throw new Error('PROTOCOL: engine identity');
             last = r.requestId;
-            const limit = (n: number, max: number) => { if (!Number.isSafeInteger(n) || n < 0 || n > max)
-                throw new Error('LIMIT: pilot capacity exceeded'); };
+            const limit = (n: number, max: number) => {
+                if (!Number.isSafeInteger(n) || n < 0 || n > max)
+                    throw new Error('LIMIT: pilot capacity exceeded');
+            };
             if (fresh) {
                 limit(c.input.bars.length, workerLimits.history);
                 const next = new IncrementalFvgEngine(c.input, c.minTicks, c.displacement), s = next.openDeltaSession(c.journalCapacity ?? 4096);

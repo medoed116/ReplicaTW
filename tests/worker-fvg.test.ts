@@ -8,8 +8,11 @@ class Port extends EventTarget {
     hold = false;
     last: any;
     closed = false;
-    postMessage(r: any) { this.last = structuredClone(this.dispatch(structuredClone(r))); if (!this.hold)
-        queueMicrotask(() => this.deliver(this.last)); }
+    postMessage(r: any) {
+        this.last = structuredClone(this.dispatch(structuredClone(r)));
+        if (!this.hold)
+            queueMicrotask(() => this.deliver(this.last));
+    }
     deliver(r: any) { this.dispatchEvent(new MessageEvent('message', { data: structuredClone(r) })); }
     terminate() { this.closed = true; }
 }
@@ -70,3 +73,73 @@ test('Timeout/error/messageerror, malformed/duplicate response, limits and clean
     c.terminate();
 });
 test('Missing delta sequence, consumer refusal, mutation isolation and stale terminate', async () => { const p = new Port(), c = new FvgWorkerClient(p); await c.request({ kind: 'init', input: lifecycle }); const old = c.snapshot(), copy = structuredClone(old); p.hold = true; const job = c.request({ kind: 'advance', asOf: 9000 }); p.last.payload.sequence += 1; p.deliver(p.last); await expect(job).rejects.toThrow(); p.hold = false; await c.request({ kind: 'resync' }); expect(old).toEqual(copy); const external = c.snapshot(); external.length = 0; expect(c.snapshot()).toEqual(copy); p.hold = true; const pending = c.request({ kind: 'advance', asOf: 10000 }); const stale = p.last; c.terminate(); p.deliver(stale); await expect(pending).rejects.toThrow(); });
+test('Strict expected payload/envelope/error matrix is atomic and recoverable', async () => {
+    const edits = [(r: any) => delete r.payload, (r: any) => r.payload = null, (r: any) => r.payload = false, (r: any) => r.payload = {}, (r: any) => r.payload.kind = 'other', (r: any) => r.payload.kind = 'snapshot', (r: any) => delete r.ok, (r: any) => r.ok = 'yes', (r: any) => delete r.engineId, (r: any) => { r.ok = false; delete r.payload; }, (r: any) => { r.ok = false; delete r.payload; r.error = { code: 'BOGUS', message: 'bad', resyncRequired: true }; }, (r: any) => r.error = { code: 'ENGINE', message: 'unexpected', resyncRequired: true }];
+    for (const edit of edits) {
+        const p = new Port(), c = new FvgWorkerClient(p);
+        expect(c.state).toBe('uninitialized');
+        await c.request({ kind: 'init', input: lifecycle });
+        const before = c.snapshot(), metadata = (c as any).consumer.metadata;
+        p.hold = true;
+        const job = c.request({ kind: 'advance', asOf: 9000 });
+        expect(c.state).toBe('in-flight');
+        expect(() => c.snapshot()).toThrow();
+        const r = structuredClone(p.last);
+        edit(r);
+        p.deliver(r);
+        await expect(job).rejects.toThrow();
+        expect(c.state).toBe('faulted');
+        expect(() => c.snapshot()).toThrow();
+        expect((c as any).consumer.snapshot()).toEqual(before);
+        expect((c as any).consumer.metadata).toEqual(metadata);
+        p.hold = false;
+        await c.request({ kind: 'resync' });
+        expect(c.state).toBe('ready');
+        expect(c.snapshot()).toEqual(before);
+        c.terminate();
+        expect(c.state).toBe('disposed');
+        expect((c as any).consumer).toBeUndefined();
+        expect((c as any).pending).toBeUndefined();
+        p.deliver(r);
+        expect(() => c.snapshot()).toThrow();
+    }
+});
+test('Fresh session, same-session resync, context compatibility, snapshot and dispose expectations', async () => {
+    for (const mode of ['reset-old', 'reset-context', 'resync-new', 'init-delta', 'dispose-payload']) {
+        const p = new Port(), c = new FvgWorkerClient(p);
+        await c.request({ kind: 'init', input: lifecycle });
+        const old = structuredClone(p.last.payload);
+        p.hold = true;
+        const job = c.request(mode.startsWith('reset') ? { kind: 'reset', input: mode === 'reset-old' ? lifecycle : { ...lifecycle, version: 'v2' } } : mode === 'resync-new' ? { kind: 'resync' } : mode === 'init-delta' ? { kind: 'init', input: lifecycle } : { kind: 'dispose' });
+        const r = structuredClone(p.last);
+        if (mode === 'reset-old')
+            r.payload = old;
+        if (mode === 'reset-context')
+            r.payload.context.version = 'wrong';
+        if (mode === 'resync-new')
+            r.payload.sessionId = 'new-illegal';
+        if (mode === 'init-delta')
+            r.payload = { ...r.payload, kind: 'delta', changes: [] };
+        if (mode === 'dispose-payload')
+            r.payload = old;
+        p.deliver(r);
+        await expect(job).rejects.toThrow();
+        expect(c.state).toBe('faulted');
+        expect(() => c.snapshot()).toThrow();
+        c.terminate();
+    }
+    const p = new Port(), c = new FvgWorkerClient(p);
+    await c.request({ kind: 'init', input: lifecycle });
+    await c.request({ kind: 'dispose' });
+    expect(c.state).toBe('disposed');
+    expect((c as any).consumer).toBeUndefined();
+    expect((c as any).pending).toBeUndefined();
+    p.deliver(p.last);
+    expect(c.state).toBe('disposed');
+});
+test('Dispatcher malformed envelopes never escape as exceptions', () => { const d = createWorkerDispatcher(); for (const x of [null, undefined, [], {}, false, { protocol: 1, command: null }]) {
+    let r: any;
+    expect(() => { r = d(x as any); }).not.toThrow();
+    expect(r.ok).toBe(false);
+    expect(r.error.resyncRequired).toBe(true);
+} });
