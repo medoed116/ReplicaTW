@@ -21,3 +21,6 @@
 - [Liquidity Engine: правила, состояния и API](liquidity-engine.md)
 - [Независимая валидация и производительность этапа 6](liquidity-validation.md)
 - [Отложенные календарные и диапазонные контракты](liquidity-deferred.md)
+- [Order Block Engine и отдельная модель Breaker](order-block-engine.md)
+- [Независимые тесты и измерения этапа 7](order-block-validation.md)
+- [Исследованные источники и пределы авторской сверки OB](order-block-sources.md)

@@ -9,3 +9,7 @@ export type { FvgStats } from './fvg';
 export { liquidity } from './liquidity';
 export type { LiquidityOptions, LiquidityParameters, LiquidityResult, LiquidityZone, LiquidityGeometry, LiquidityActivation,
   LiquidityEvent, LiquiditySide, LiquidityState, LiquidityStats } from './liquidity-types';
+export { orderBlocks, prepareOrderBlocks, replayOrderBlocks } from './order-block';
+export type { OrderBlockOptions, OrderBlockParameters, PreparedOrderBlocks, OrderBlockResult, OrderBlockZone,
+  OrderBlockCandidate, BreakerCandidate, OrderBlockEvent, OrderBlockStats, ObState, ObDirection,
+  ObSource, ObSweepLink, ObFvgLink, ObCandidateEvent, BreakerCandidateEvent, ObRejection } from './order-block-types';
