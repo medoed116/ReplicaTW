@@ -43,3 +43,5 @@
 - [Incremental Pivots](incremental-pivots.md) — сохранение подтверждений и изменяемый preliminary tail.
 
 - [Incremental Market Structure](incremental-structure.md) — общее stateful ядро и поток новых confirmed pivots.
+
+- [Incremental Liquidity](incremental-liquidity.md) — общее ядро, текущие confirmed pivots и previous ATR.
