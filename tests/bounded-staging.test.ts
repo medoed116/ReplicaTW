@@ -168,20 +168,16 @@ test('Pilot business checks reject a validly hashed corrupted FVG/Liquidity grap
         expect(c.diagnostics.stagingNodes).toBe(0);
     }
 });
-test('Structural-only projection preserves sparse/undefined/special values and distinct same-ID objects', () => {
+test('Codec preserves sparse/special/alias semantics; business validation rejects invalid pivot collections', () => {
     const { input, command } = workload('pivots', 4, 'ordinary'), e: any = adapters.pivots.create(input, command), original = e.openBoundedSync();
-    const a = { id: 'same' }, b = { id: 'same' }, array: any = [a, b, a, undefined, NaN, Infinity, -Infinity, -0];
-    array.length = 10;
-    const cp = original.checkpoint;
-    original.close();
+    const a = { id: 'same' }, b = { id: 'same' }, array: any = [a, b, a, undefined, NaN, Infinity, -Infinity, -0]; array.length = 10;
+    const cp = original.checkpoint; original.close();
     const root = { apiVersion: 1, sessionId: cp.sessionId, generation: cp.generation, sequence: 0, context: cp.context, processedBars: cp.processedBars, asOf: cp.asOf, kind: 'snapshot', result: array };
-    const c = new BoundedStagingConsumer('pivots'), pub = pump(new BoundedSyncProducer(cp, () => root, tiny), c);
-    assertGraphEqual(root, pub.payload);
-    expect(pub.validation).toBe('structural-only');
-    expect(pub.payload.result[0]).toBe(pub.payload.result[2]);
-    expect(pub.payload.result[0]).not.toBe(pub.payload.result[1]);
-    expect(Object.hasOwn(pub.payload.result, 9)).toBe(false);
+    const restored = assembleSync(new BoundedSyncProducer(cp, () => root, tiny)); assertGraphEqual(root, restored);
+    expect(restored.result[0]).toBe(restored.result[2]);expect(restored.result[0]).not.toBe(restored.result[1]);expect(Object.hasOwn(restored.result,9)).toBe(false);
+    const c = new BoundedStagingConsumer('pivots'); expect(()=>pump(new BoundedSyncProducer(cp,()=>root,tiny),c)).toThrow();expect(c.lastKnown()).toBeUndefined();expect(c.diagnostics.stagingNodes).toBe(0);
 });
+
 import { referenceFvg } from './helpers/fvg-reference';
 import { referenceLiquidity } from './helpers/liquidity-reference';
 import { fairValueGaps } from '../src/trading-intelligence/smc/fvg';

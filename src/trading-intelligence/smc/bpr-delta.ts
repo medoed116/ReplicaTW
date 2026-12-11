@@ -74,18 +74,26 @@ export class BprDeltaConsumer {
     private eventIds = new Set<string>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: BprDeltaSnapshot) { this.synchronize(sync); }
-    synchronize(sync: BprDeltaSnapshot): void {
-        const header = this.continuity.prepareSync(sync), result = structuredClone(sync.result);
+    static validateBounded(sync: BprDeltaSnapshot, clock = () => {}): void {
+        const validator = Object.create(BprDeltaConsumer.prototype) as BprDeltaConsumer;
+        validator.continuity = new DeltaContinuity(contextKey);
+        validator.loadSnapshot(sync, true, clock);
+    }
+    synchronize(sync: BprDeltaSnapshot): void { this.loadSnapshot(sync, false); }
+    private loadSnapshot(sync: BprDeltaSnapshot, borrowed: boolean, clock = () => {}): void {
+        const header = this.continuity.prepareSync(sync), result = borrowed ? sync.result : structuredClone(sync.result);
         if (contextKey(result) !== contextKey(sync.context))
             throw new Error('Snapshot context mismatch');
-        result.parameters = bprParameters({ ...result.parameters, fvgDisplacement: result.parameters.fvgDisplacement ?? undefined });
+        if (!borrowed) result.parameters = bprParameters({ ...result.parameters, fvgDisplacement: result.parameters.fvgDisplacement ?? undefined });
         const sources = new Map<string, FvgZone>(), zones = new Map<string, BprZone>(), ids = new Set<string>(), histories = new Map<string, BprEvent[]>();
         for (const s of result.sourceFvgs) {
+            if (borrowed) clock();
             if (!s.id || sources.has(s.id) || !s.transitions.length)
                 throw new Error('Invalid source snapshot');
             sources.set(s.id, s);
         }
         for (const z of result.zones) {
+            if (borrowed) clock();
             if (zones.has(z.id))
                 throw new Error('Duplicate zone');
             checkZone(z, sources, sync.context);
@@ -93,6 +101,7 @@ export class BprDeltaConsumer {
             histories.set(z.id, []);
         }
         for (const e of result.events) {
+            if (borrowed) clock();
             const z = zones.get(e.zoneId);
             if (!z || ids.has(e.id))
                 throw new Error('Invalid event snapshot');
@@ -102,10 +111,12 @@ export class BprDeltaConsumer {
             h.push(e);
         }
         for (const z of result.zones) {
+            if (borrowed) clock();
             const h = histories.get(z.id)!;
             if (!h.length || h.length !== z.history.length || h.some((e, i) => eventKey(e) !== eventKey(z.history[i])))
                 throw new Error('Invalid BPR snapshot history');
-            z.history = h;
+            if (borrowed && h.some((e, i) => e !== z.history[i])) throw new Error('BPR event alias');
+            if (!borrowed) z.history = h;
         }
         this.result = result;
         this.sources = sources;

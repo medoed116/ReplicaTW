@@ -206,40 +206,7 @@ export class OrderBlockDeltaConsumer {
     snapshot(): OrderBlockResult { return structuredClone(this.s.result); }
     synchronize(sync: OrderBlockDeltaSnapshot) {
         const h = this.continuity.prepareSync(sync), registry = decode(structuredClone(sync.registry), 0, new Map()), result = registry.get(sync.root) as OrderBlockResult, c = normalized(h.context);
-        if (!result || result.symbol !== c.symbol || result.timeframe !== c.timeframe || result.version !== c.version || result.tickSize !== c.tickSize || contextKey({ ...c, parameters: result.parameters }) !== contextKey(c))
-            throw new Error('Invalid initial context');
-        const s = state(result, registry), v = checks(s, h);
-        if (s.candidates.size !== result.candidates.length || s.zones.size !== result.zones.length || s.breakers.size !== result.breakerCandidates.length || s.events.size !== result.events.length)
-            throw new Error('Duplicate initial ID');
-        for (const x of result.candidates)
-            v.candidate(x);
-        for (const x of result.breakerCandidates)
-            v.breaker(x);
-        for (const x of result.zones) {
-            v.zone(x);
-            let prev;
-            for (const e of x.history) {
-                if (s.events.get(e.id) !== e)
-                    throw new Error('Event alias');
-                v.event(e, x, prev);
-                prev = e;
-            }
-        }
-        let total = 0;
-        for (const z of result.zones)
-            total += z.history.length;
-        if (total !== result.events.length)
-            throw new Error('Initial event coverage');
-        for (const [list, breaker] of [[result.candidates, false], [result.breakerCandidates, true]] as const)
-            for (const a of list) {
-                let prev;
-                for (const e of a.history) {
-                    v.transition(e, a, prev, breaker);
-                    prev = e;
-                }
-                if (!prev)
-                    throw new Error('Empty history');
-            }
+        const s = validateOrderBlockResult(result, h, registry);
         this.s = s;
         this.continuity.commitSync(h);
     }
@@ -327,4 +294,52 @@ export class OrderBlockDeltaConsumer {
             throw e;
         }
     }
+}
+
+/** Общие business checks decoded result; bootstrap не использует legacy numeric registry. */
+function validateOrderBlockResult(result: OrderBlockResult, h: DeltaHeader<OrderBlockDeltaContext>, registry = new Map<number, any>(), clock = () => {}): State {
+ const c = normalized(h.context);
+        if (!result || result.symbol !== c.symbol || result.timeframe !== c.timeframe || result.version !== c.version || result.tickSize !== c.tickSize || contextKey({ ...c, parameters: result.parameters }) !== contextKey(c))
+            throw new Error('Invalid initial context');
+        const s = state(result, registry), v = checks(s, h);
+        if (s.candidates.size !== result.candidates.length || s.zones.size !== result.zones.length || s.breakers.size !== result.breakerCandidates.length || s.events.size !== result.events.length)
+            throw new Error('Duplicate initial ID');
+        for (const x of result.candidates)
+            v.candidate(x);
+        for (const x of result.breakerCandidates)
+            v.breaker(x);
+        for (const x of result.zones) {
+            clock();
+            v.zone(x);
+            let prev;
+            for (const e of x.history) {
+            clock();
+                if (s.events.get(e.id) !== e)
+                    throw new Error('Event alias');
+                v.event(e, x, prev);
+                prev = e;
+            }
+        }
+        let total = 0;
+        for (const z of result.zones)
+            total += z.history.length;
+        if (total !== result.events.length)
+            throw new Error('Initial event coverage');
+        for (const [list, breaker] of [[result.candidates, false], [result.breakerCandidates, true]] as const)
+            for (const a of list) {
+            clock();
+                let prev;
+                for (const e of a.history) {
+            clock();
+                    v.transition(e, a, prev, breaker);
+                    prev = e;
+                }
+                if (!prev)
+                    throw new Error('Empty history');
+            }
+
+return s;
+}
+export function validateOrderBlockBoundedResult(result: OrderBlockResult, h: DeltaHeader<OrderBlockDeltaContext>, clock = () => {}): void {
+ const header = new DeltaContinuity(contextKey).prepareSync({...h,kind:'snapshot'}); validateOrderBlockResult(result,header,new Map(),clock);
 }

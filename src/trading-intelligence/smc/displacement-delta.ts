@@ -62,13 +62,20 @@ export class DisplacementDeltaConsumer {
     private ids = new Set<string>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: DisplacementDeltaSnapshot) { this.synchronize(sync); }
-    synchronize(sync: DisplacementDeltaSnapshot): void {
-        const header = this.continuity.prepareSync(sync), result = structuredClone(sync.result), ids = new Set<string>();
+    static validateBounded(sync: DisplacementDeltaSnapshot, clock = () => {}): void {
+        const validator = Object.create(DisplacementDeltaConsumer.prototype) as DisplacementDeltaConsumer;
+        validator.continuity = new DeltaContinuity(contextKey);
+        validator.loadSnapshot(sync, true, clock);
+    }
+    synchronize(sync: DisplacementDeltaSnapshot): void { this.loadSnapshot(sync, false); }
+    private loadSnapshot(sync: DisplacementDeltaSnapshot, borrowed: boolean, clock = () => {}): void {
+        const header = this.continuity.prepareSync(sync), result = borrowed ? sync.result : structuredClone(sync.result), ids = new Set<string>();
         if (result.atr.length !== Math.max(0, header.processedBars - normalized(header.context).parameters.period + 1))
             throw new Error('Invalid ATR warmup/count');
         for (let i = 0; i < result.atr.length; i++)
             checkPoint(result.atr[i], result.atr[i - 1], header.asOf);
         for (let i = 0; i < result.impulses.length; i++) {
+            if (borrowed) clock();
             const e = result.impulses[i];
             checkImpulse(e, result.impulses[i - 1], index => result.atr[index], header, ids);
             ids.add(e.id);

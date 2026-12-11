@@ -13,7 +13,7 @@ try {
         consumer.apply(chunk);
         producer.acknowledge(chunk.sequence);
     }
-    // apply(final) проверяет целостность и семантику пилотных адаптеров.
+    // apply(final) проверяет целостность и семантику всех девяти адаптеров.
     const publication = consumer.commit();
     useReadonlyPayload(publication.payload);
 } catch (e) {
@@ -26,7 +26,7 @@ try {
 
 Commit замораживает все восстановленные nodes **на месте** и атомарно заменяет publication pointer. Нет второго полного clone для чтения/публикации. `current()` и `lastKnown()` возвращают readonly view того же замороженного графа; это не mutable snapshot. Старую publication может удерживать caller, её lifetime относится к его ownership. Никакого automatic apply legacy Delta к frozen payload нет.
 
-Публикация содержит checkpoint, typed payload, validation (`business-pilot` для FVG/Liquidity, `structural-only` для остальных7), deltaContinuity (`not-established`, для OB `requires-legacy-resync`). Structural-only не означает подтверждённой бизнес-корректности: остальные validators отложены до11.4.3.2.
+Публикация содержит checkpoint, typed payload, validation (`business-pilot` для FVG/Liquidity, `business-validated` для остальных7), deltaContinuity (`not-established`, для OB `requires-legacy-resync`). [Все девять business validators](bounded-all-business.md) включены в11.4.3.2; legacy structural-only label больше не публикуется.
 
 ## Checkpoint и lineage
 
@@ -91,7 +91,7 @@ Process peaks включают отдельно маркированную verif
 
 ## PR116 business hardening
 
-Перед Liquidity replay bounded validator требует плотных pivots/zones/events и каждой geometries/activations/addedPivotIds collection: все индексы0..length−1 должны быть own elements. Sparse holes/продление length отвергаются до replay. Общий structural assembler по-прежнему сохраняет sparse arrays у structural-only projections; legacy consumer API не менялся.
+Перед Liquidity replay bounded validator требует плотных pivots/zones/events и каждой geometries/activations/addedPivotIds collection: все индексы0..length−1 должны быть own elements. Sparse holes/продление length отвергаются до replay. Общий structural assembler по-прежнему сохраняет sparse arrays на уровне codec; business projections теперь требуют плотные collections; legacy consumer API не менялся.
 
 FVG проверяет touched depth0, partial строго между0 и1, filled depth1; все три требуют overlap и исключают gap. Для invalidated допустим overlap либо gap, но не оба и не отсутствие обоих. Обоснование: у core gap означает весь bar за дальней границей, что даёт invalidated, а не filled. Новый transition обязан менять state либо увеличивать depth: совпадение обоих не публикуется FvgCore и отвергается validator. Правила расчёта core не менялись.
 
