@@ -95,6 +95,8 @@ export class FvgDeltaConsumer {
             throw new Error('Initial snapshot required');
         if (this.retiredSessions.has(sync.sessionId))
             throw new Error('Retired session');
+        if (this.current && sync.sessionId === this.current.sessionId && contextKey(sync.context) !== contextKey(this.current.context))
+            throw new Error('Session context cannot change');
         if (this.current && sync.sessionId === this.current.sessionId && (sync.generation <= this.current.generation || sync.processedBars < this.current.processedBars || sync.asOf < this.current.asOf))
             throw new Error('Stale synchronization');
         const nextHeader = this.copyHeader(sync);

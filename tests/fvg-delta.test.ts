@@ -153,3 +153,30 @@ test('Версия протокола, отложенный старый пак�
     c.synchronize(next.synchronize());
     expect(c.snapshot()).toEqual(e.snapshot());
 });
+test('Synchronize сохраняет context сессии независимо от generation и порядка полей', () => {
+    const impulse = { period: 1, bodyRatio: .1, atrMultiple: .1 };
+    const engine = new IncrementalFvgEngine(lifecycle, 1, impulse);
+    const session = engine.openDeltaSession(), initial = session.synchronize();
+    const consumer = new FvgDeltaConsumer(initial);
+    const resync = session.synchronize();
+    const beforeMetadata = consumer.metadata, beforeResult = consumer.snapshot();
+    for (const change of [{ symbol: 'other' }, { timeframe: '5m' }, { version: 'v2' }, { tickSize: .2 }, { minTicks: 2 }, { displacement: null }, { displacement: { ...impulse, period: 3 } }]) {
+        expect(() => consumer.synchronize({ ...resync, context: { ...resync.context, ...change }, zones: [] })).toThrow('Session context cannot change');
+        expect(consumer.metadata).toEqual(beforeMetadata);
+        expect(consumer.snapshot()).toEqual(beforeResult);
+    }
+    const p = resync.context;
+    const reordered = { displacement: { atrMultiple: .1, bodyRatio: .1, period: 1 }, minTicks: p.minTicks, tickSize: p.tickSize, version: p.version, timeframe: p.timeframe, symbol: p.symbol };
+    consumer.synchronize({ ...resync, context: reordered });
+    expect(consumer.metadata.generation).toBe(resync.generation);
+    expect(consumer.snapshot()).toEqual(engine.snapshot());
+    consumer.apply(session.read());
+    consumer.synchronize(session.synchronize());
+    expect(consumer.snapshot()).toEqual(engine.snapshot());
+    engine.reset({ ...lifecycle, version: 'legitimate-revision', tickSize: .2 }, 2, null);
+    const next = engine.openDeltaSession(), fresh = next.synchronize();
+    consumer.synchronize(fresh);
+    expect(consumer.metadata).toEqual({ apiVersion: fresh.apiVersion, sessionId: fresh.sessionId, generation: fresh.generation, sequence: fresh.sequence, context: fresh.context, processedBars: fresh.processedBars, asOf: fresh.asOf });
+    expect(consumer.snapshot()).toEqual(engine.snapshot());
+    consumer.apply(next.read());
+});
