@@ -31,3 +31,5 @@ export type { DisplacementSnapshot } from './incremental-displacement-core';
 export { IncrementalDisplacementEngine } from './incremental-displacement';
 
 export { IncrementalPivotEngine } from './incremental-pivots';
+
+export { IncrementalStructureEngine } from './incremental-structure';
