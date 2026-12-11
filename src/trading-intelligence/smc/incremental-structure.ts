@@ -1,3 +1,6 @@
+import { createStructureDeltaJournal } from './structure-delta';
+import type { StructureDeltaSession } from './structure-delta';
+import type { Pivot, StructureLevel } from './contracts';
 import { validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
 import type { PivotOptions, StructureOptions } from './contracts';
@@ -6,6 +9,9 @@ import { PivotConfirmationCore, pivotParameters } from './pivot-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalStructureEngine {
+    private delta?: ReturnType<typeof createStructureDeltaJournal>;
+    private knownPivots = new Map<string, Pivot>();
+    private knownLevels = new Map<string, StructureLevel>();
     private input!: SmcInput;
     private bars: SmcBar[] = [];
     private core!: ReturnType<typeof createStructureCore>;
@@ -19,12 +25,18 @@ export class IncrementalStructureEngine {
     reset(input: SmcInput, pivotOptions: PivotOptions = this.pivotOptions, supplied: StructureOptions | number = this.options): void {
         validateInput(input);
         const p = pivotParameters(pivotOptions), options = structureParameters(input, supplied);
+        this.delta?.invalidate();
+        this.delta = undefined;
+        this.knownPivots.clear();
+        this.knownLevels.clear();
         this.options = options;
         this.pivotOptions = p;
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         const context = { ...this.input, bars: [] };
-        this.core = createStructureCore(context, p, options);
+        this.core = createStructureCore(context, p, options, change => { if (change.kind === 'pivot')
+            this.knownPivots.set(change.value.id, change.value); if (change.kind === 'level')
+            this.knownLevels.set(change.value.id, change.value); this.delta?.record(change); });
         this.pivots = new PivotConfirmationCore(context, p);
         this.cursor = 0;
         this.received = -Infinity;
@@ -82,6 +94,12 @@ export class IncrementalStructureEngine {
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openDeltaSession(capacity = 4096): StructureDeltaSession {
+        const next = createStructureDeltaJournal({ symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, pivotOptions: this.pivotOptions, structureOptions: structureParameters(this.input, this.options) }, () => ({ processedBars: this.cursor, asOf: this.input.asOf }), () => ({ pivots: this.knownPivots.values(), levels: this.knownLevels.values(), events: this.core.result.events, states: this.core.result.states }), capacity);
+        this.delta?.invalidate();
+        this.delta = next;
+        return next.session;
     }
     snapshot(): ReturnType<typeof createStructureCore>['result'] { return structuredClone(this.core.result); }
 }

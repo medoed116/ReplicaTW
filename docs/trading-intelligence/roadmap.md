@@ -177,3 +177,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.3.1.5 — Delta API / Pivots
 
 [Delta API v1](knowledge/smc-ict/delta-api.md) подключён к IncrementalPivotEngine: append confirmed с offsets и preliminary replacement только при изменении содержимого. Журнал учитывает вес всего хвоста; consumer проверяет canonical IDs/options, порядок и времена без обхода confirmed history. Сохраняются undefined-поля, dual high→low и переход preliminary→confirmed. Prefix/batch/JSON проверки и500/5000/50000 initial/steady-state JSONL выполнены с непустыми confirmed/tail изменениями. Математика и PivotConfirmationCore не менялись; другие вычислители, UI и Workers не добавлены. Перед слиянием обязателен CI актуального HEAD.
+
+## Подэтап11.3.1.6 — Delta API / Market Structure
+
+[Delta API v1](knowledge/smc-ict/delta-api.md) подключён к IncrementalStructureEngine: новые pivots/активации передаются один раз, events/states append используют offsets и ID-ссылки. Consumer атомарно проверяет canonical IDs, references/activation/causality и восстанавливает alias identity/undefined/summary из последнего state. Prefix/batch/frozen reference проверки и500/5000/50000 initial/steady-state JSONL с непустыми events/states выполнены. Математика/фазы и прежние API сохранены; дополнительная память реестров и большой initial sync явно описаны. Другие вычислители, UI/Workers не подключены. Перед слиянием обязателен CI актуального HEAD.

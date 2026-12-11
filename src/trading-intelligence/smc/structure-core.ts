@@ -1,3 +1,4 @@
+import type { StructureCoreChange } from './structure-changes';
 import { epsilon, identity, nonnegative } from './contracts';
 import type { Pivot, PivotOptions, SmcInput, SmcBar, StructureEvent, StructureLevel, StructureOptions, StructureState } from './contracts';
 export function structureParameters(input: SmcInput, supplied: StructureOptions | number = {}) {
@@ -13,7 +14,7 @@ export function structureParameters(input: SmcInput, supplied: StructureOptions 
         throw new RangeError('Invalid structure options');
     return options;
 }
-export function createStructureCore(input: SmcInput, pivotOptions: PivotOptions, supplied: StructureOptions | number = {}) {
+export function createStructureCore(input: SmcInput, pivotOptions: PivotOptions, supplied: StructureOptions | number = {}, notify?: (change: StructureCoreChange) => void) {
     const options = structureParameters(input, supplied);
     let current: SmcBar, arrival = 0, count = 0;
     const config = { pivotOptions, ...options, tickSize: input.tickSize };
@@ -24,10 +25,11 @@ export function createStructureCore(input: SmcInput, pivotOptions: PivotOptions,
     let highLabel = '', lowLabel = '', trend: StructureState['trend'] = 'unknown';
     // Пробой расходует активацию, а не сам экстремум навсегда.
     const broken = new Set<string>();
-    const activate = (pivot: Pivot, role: StructureLevel['role'], index: number): StructureLevel => ({
-        id: identity(input, config, `level/${role}/${pivot.id}/${index}`), pivot, role, index,
-        confirmedAt: current.closeTime, availableAt: arrival,
-    });
+    const activate = (pivot: Pivot, role: StructureLevel['role'], index: number): StructureLevel => {
+        const level: StructureLevel = { id: identity(input, config, `level/${role}/${pivot.id}/${index}`), pivot, role, index, confirmedAt: current.closeTime, availableAt: arrival };
+        notify?.({ kind: 'level', value: level });
+        return level;
+    };
     const protect = (pivot: Pivot | undefined, previous: StructureLevel | undefined, index: number): StructureLevel | undefined => {
         if (!pivot)
             return undefined;
@@ -44,6 +46,7 @@ export function createStructureCore(input: SmcInput, pivotOptions: PivotOptions,
             confirmedAt: current.closeTime, availableAt: arrival, price: pivot.price, pivotId: pivot.id, pivotTime: pivot.time,
             ...(level ? { levelId: level.id } : {}),
         });
+        notify?.({ kind: 'event', from: events.length - 1, value: events[events.length - 1] });
     };
     const crosses = (level: StructureLevel | undefined, close: number): level is StructureLevel => {
         if (!level || broken.has(level.id))
@@ -58,6 +61,7 @@ export function createStructureCore(input: SmcInput, pivotOptions: PivotOptions,
             arrival = availableAt;
             const index = count++;
             for (const pivot of confirmed) {
+                notify?.({ kind: 'pivot', value: pivot });
                 const previous = pivot.kind === 'high' ? high : low;
                 if (previous) {
                     const delta = pivot.price - previous.price;
@@ -130,6 +134,7 @@ export function createStructureCore(input: SmcInput, pivotOptions: PivotOptions,
                 protectedHigh: protectedHighLevel?.pivot, protectedLow: protectedLowLevel?.pivot,
                 highLevel, lowLevel, protectedHighLevel, protectedLowLevel,
             });
+            notify?.({ kind: 'state', from: states.length - 1, value: states[states.length - 1] });
         },
         get result() { return { events, states, trend, protectedHigh: protectedHighLevel?.pivot, protectedLow: protectedLowLevel?.pivot }; }
     };
