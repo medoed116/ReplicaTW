@@ -1,3 +1,6 @@
+import { BoundedSyncLifetime, SyncArrayView } from './bounded-sync';
+import type { SyncOptions } from './bounded-sync';
+import { boundedDeltaHeader } from './bounded-sync-views';
 import { createPivotDeltaJournal, samePivotTail } from './pivot-delta';
 import type { PivotDeltaSession } from './pivot-delta';
 import { evaluatePivot } from './pivot-core';
@@ -7,6 +10,7 @@ import type { Pivot, PivotOptions } from './contracts';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalPivotEngine {
+    private boundedSync?: BoundedSyncLifetime;
     private delta?: ReturnType<typeof createPivotDeltaJournal>;
     private input!: SmcInput;
     private bars: SmcBar[] = [];
@@ -24,6 +28,7 @@ export class IncrementalPivotEngine {
         positiveInteger(options.right);
         if (options.equalPolicy !== 'reject' || !['internal', 'swing'].includes(options.scale))
             throw new RangeError('Invalid pivot options');
+        this.boundedSync?.invalidate();
         this.delta?.invalidate();
         this.delta = undefined;
         this.options = { left: options.left, right: options.right, scale: options.scale, equalPolicy: options.equalPolicy };
@@ -76,12 +81,14 @@ export class IncrementalPivotEngine {
         this.clock(asOf);
         if (asOf === this.input.asOf)
             return;
+        this.boundedSync?.invalidate();
         this.input.asOf = asOf;
         this.refresh();
     }
     append(bars: readonly SmcBar[], asOf: number): void {
         this.clock(asOf);
         validateInput({ ...this.input, asOf, bars: [...this.bars.slice(-1), ...bars] });
+        this.boundedSync?.invalidate();
         for (const bar of bars)
             this.bars.push({ ...bar });
         this.input.asOf = asOf;
@@ -94,6 +101,7 @@ export class IncrementalPivotEngine {
         const neighbors = this.bars.slice(Math.max(0, index - 1), index + 2);
         neighbors[index === 0 ? 0 : 1] = bar;
         validateInput({ ...this.input, asOf, bars: neighbors });
+        this.boundedSync?.invalidate();
         this.bars[index] = { ...bar };
         this.input.asOf = asOf;
         this.refresh();
@@ -106,9 +114,14 @@ export class IncrementalPivotEngine {
         for (let i = 0; i < this.cursor; i++)
             if (!sameBar(this.bars[i], input.bars[i]))
                 throw new RangeError('Processed history revision requires explicit reset');
+        this.boundedSync?.invalidate();
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openBoundedSync(options?: SyncOptions) {
+        const context = { symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, parameters: this.options };
+        return (this.boundedSync ??= new BoundedSyncLifetime()).open('pivots', context, { processedBars: this.cursor, asOf: this.input.asOf }, c => ({ ...boundedDeltaHeader(c), result: new SyncArrayView(this.confirmed.length + this.preliminary.length, function* (this: IncrementalPivotEngine) { yield* this.confirmed; yield* this.preliminary; }.bind(this)) }), options);
     }
     openDeltaSession(capacity = 4096): PivotDeltaSession {
         const next = createPivotDeltaJournal({ symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, parameters: this.options }, () => ({ processedBars: this.cursor, asOf: this.input.asOf }), () => this.snapshot(), capacity);

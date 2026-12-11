@@ -1,3 +1,6 @@
+import { BoundedSyncLifetime } from './bounded-sync';
+import type { SyncOptions } from './bounded-sync';
+import { boundedDeltaHeader } from './bounded-sync-views';
 import { createIfvgDeltaJournal } from './ifvg-delta';
 import type { IfvgDeltaSession } from './ifvg-delta';
 import { nonnegative, validateInput } from './contracts';
@@ -10,6 +13,7 @@ import { DisplacementCore } from './incremental-displacement-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalIfvgEngine {
+    private boundedSync?: BoundedSyncLifetime;
     private delta?: ReturnType<typeof createIfvgDeltaJournal>;
     private input!: SmcInput;
     private bars: SmcBar[] = [];
@@ -30,6 +34,7 @@ export class IncrementalIfvgEngine {
             nonnegative(n * input.tickSize);
         const normalized: IfvgOptions = { ...p, fvgDisplacement: p.fvgDisplacement ?? undefined };
         const displacement = normalized.fvgDisplacement ? new DisplacementCore({ ...input, bars: [] }, normalized.fvgDisplacement) : undefined;
+        this.boundedSync?.invalidate();
         this.delta?.invalidate();
         this.delta = undefined;
         this.options = normalized;
@@ -71,12 +76,14 @@ export class IncrementalIfvgEngine {
         this.clock(asOf);
         if (asOf === this.input.asOf)
             return;
+        this.boundedSync?.invalidate();
         this.input.asOf = asOf;
         this.refresh();
     }
     append(bars: readonly SmcBar[], asOf: number): void {
         this.clock(asOf);
         validateInput({ ...this.input, asOf, bars: [...this.bars.slice(-1), ...bars] });
+        this.boundedSync?.invalidate();
         for (const bar of bars)
             this.bars.push({ ...bar });
         this.input.asOf = asOf;
@@ -89,6 +96,7 @@ export class IncrementalIfvgEngine {
         const neighbors = this.bars.slice(Math.max(0, index - 1), index + 2);
         neighbors[index === 0 ? 0 : 1] = bar;
         validateInput({ ...this.input, asOf, bars: neighbors });
+        this.boundedSync?.invalidate();
         this.bars[index] = { ...bar };
         this.input.asOf = asOf;
         this.refresh();
@@ -101,9 +109,14 @@ export class IncrementalIfvgEngine {
         for (let i = 0; i < this.cursor; i++)
             if (!sameBar(this.bars[i], input.bars[i]))
                 throw new RangeError('Processed history revision requires explicit reset');
+        this.boundedSync?.invalidate();
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openBoundedSync(options?: SyncOptions) {
+        const context = { symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, parameters: this.core.result.parameters };
+        return (this.boundedSync ??= new BoundedSyncLifetime()).open('ifvg', context, { processedBars: this.cursor, asOf: this.input.asOf }, c => ({ ...boundedDeltaHeader(c), result: this.core.result }), options);
     }
     openDeltaSession(maxChanges = 4096): IfvgDeltaSession {
         const next = createIfvgDeltaJournal({ symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, parameters: this.core.result.parameters }, () => ({ processedBars: this.cursor, asOf: this.input.asOf }), () => this.snapshot(), maxChanges);

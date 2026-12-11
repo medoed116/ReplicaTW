@@ -67,3 +67,4 @@ export type {OrderBlockDeltaContext,OrderBlockDeltaSnapshot,OrderBlockDeltaUpdat
 
 export { BoundedSyncProducer, pilotSyncBudgets } from './bounded-sync';
 export type { SyncOptions, SyncBudgets, SyncCheckpoint, SyncChunk, SyncRecord, SyncAtom, SyncTotals } from './bounded-sync';
+export type { BoundedPayloadMap, BoundedAdapter, BoundedContext, BoundedPayload, OrderBlockGraphBootstrap } from './bounded-sync-contracts';
