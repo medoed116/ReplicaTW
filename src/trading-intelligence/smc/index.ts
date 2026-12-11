@@ -29,3 +29,5 @@ export { IncrementalBprEngine } from './incremental-bpr';
 export { IncrementalAtrCore, DisplacementCore } from './incremental-displacement-core';
 export type { DisplacementSnapshot } from './incremental-displacement-core';
 export { IncrementalDisplacementEngine } from './incremental-displacement';
+
+export { IncrementalPivotEngine } from './incremental-pivots';
