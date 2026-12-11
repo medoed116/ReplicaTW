@@ -45,3 +45,6 @@ export type { FvgDeltaContext, FvgDeltaHeader, FvgDeltaChange, FvgDeltaSnapshot,
 
 export { IfvgDeltaConsumer } from './ifvg-delta';
 export type { IfvgDeltaContext, IfvgDeltaHeader, IfvgDeltaChange, IfvgDeltaSnapshot, IfvgDeltaUpdate, IfvgDeltaSession } from './ifvg-delta';
+
+export { BprDeltaConsumer } from './bpr-delta';
+export type { BprDeltaContext, BprDeltaHeader, BprDeltaChange, BprDeltaSnapshot, BprDeltaUpdate, BprDeltaSession } from './bpr-delta';
