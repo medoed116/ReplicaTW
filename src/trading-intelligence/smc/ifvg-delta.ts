@@ -67,14 +67,22 @@ export class IfvgDeltaConsumer {
     private indexes = new Map<Collection, Map<string, Item>>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: IfvgDeltaSnapshot) { this.synchronize(sync); }
-    synchronize(sync: IfvgDeltaSnapshot): void {
-        const header = this.continuity.prepareSync(sync), result = structuredClone(sync.result);
+    static validateBounded(sync: IfvgDeltaSnapshot, clock = () => {}): void {
+        const validator = Object.create(IfvgDeltaConsumer.prototype) as IfvgDeltaConsumer;
+        validator.continuity = new DeltaContinuity(contextKey);
+        validator.loadSnapshot(sync, true, clock);
+    }
+    synchronize(sync: IfvgDeltaSnapshot): void { this.loadSnapshot(sync, false); }
+    private loadSnapshot(sync: IfvgDeltaSnapshot, borrowed: boolean, clock = () => {}): void {
+        const header = this.continuity.prepareSync(sync), result = borrowed ? sync.result : structuredClone(sync.result);
         if (contextKey({ ...result, parameters: result.parameters }) !== contextKey(sync.context))
             throw new Error('Snapshot context mismatch');
         const indexes = new Map<Collection, Map<string, Item>>();
         for (const collection of collections) {
+            if (borrowed) clock();
             const index = new Map<string, Item>();
             for (const item of result[collection]) {
+                if (borrowed) clock();
                 if (!item.id || index.has(item.id) || !Array.isArray(history(item, collection)) || !history(item, collection).length)
                     throw new Error('Invalid IFVG snapshot');
                 index.set(item.id, item);

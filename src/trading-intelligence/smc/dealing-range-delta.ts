@@ -128,9 +128,15 @@ export class DealingRangeDeltaConsumer {
     constructor(sync: DealingRangeDeltaSnapshot) { this.synchronize(sync); }
     get metadata(): DealingRangeDeltaHeader { return this.continuity.metadata; }
     snapshot(): DealingRangeResult { return structuredClone(this.storage.result); }
-    synchronize(sync: DealingRangeDeltaSnapshot): void {
+    static validateBounded(sync: DealingRangeDeltaSnapshot, clock = () => {}): void {
+        const validator = Object.create(DealingRangeDeltaConsumer.prototype) as DealingRangeDeltaConsumer;
+        validator.continuity = new DeltaContinuity(contextKey);
+        validator.loadSnapshot(sync, true, clock);
+    }
+    synchronize(sync: DealingRangeDeltaSnapshot): void { this.loadSnapshot(sync, false); }
+    private loadSnapshot(sync: DealingRangeDeltaSnapshot, borrowed: boolean, clock = () => {}): void {
         const h = this.continuity.prepareSync(sync), c = normalize(h.context), storage: Storage = { result: { symbol: c.symbol, timeframe: c.timeframe, version: c.version, tickSize: c.tickSize, parameters: c.parameters, confirmedPivots: [], ranges: [], events: [], observations: [], exclusions: [] }, pivots: new Map(), ranges: new Map(), eventIds: new Set(), pair: [] };
-        applyChanges(storage, initialChanges(structuredClone({ confirmedPivots: sync.confirmedPivots, ranges: sync.ranges, events: sync.events, observations: sync.observations, exclusions: sync.exclusions })), h, 0);
+        applyChanges(storage, initialChanges(borrowed ? sync : structuredClone({ confirmedPivots: sync.confirmedPivots, ranges: sync.ranges, events: sync.events, observations: sync.observations, exclusions: sync.exclusions })), h, 0);
         this.storage = storage;
         this.continuity.commitSync(h);
     }

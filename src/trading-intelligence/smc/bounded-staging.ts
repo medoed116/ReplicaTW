@@ -1,3 +1,4 @@
+import { validateBoundedBusiness } from './bounded-business';
 import { syncOptions, SyncIntegrity } from './bounded-sync';
 import type { SyncCheckpoint, SyncOptions, SyncBudgets, SyncRecord, SyncAtom, SyncTotals, SyncChunk } from './bounded-sync';
 import type { BoundedAdapter, BoundedPayload } from './bounded-sync-contracts';
@@ -10,7 +11,7 @@ export type Frozen<T> = T extends object ? {
 export interface StagingPublication<A extends BoundedAdapter> {
     checkpoint: Readonly<SyncCheckpoint>;
     payload: Frozen<BoundedPayload<A>>;
-    validation: 'business-pilot' | 'structural-only';
+    validation: 'business-pilot' | 'business-validated' | 'structural-only';
     deltaContinuity: 'not-established' | 'requires-legacy-resync';
 }
 type Node = {
@@ -351,6 +352,8 @@ export class BoundedStagingConsumer<A extends BoundedAdapter> {
             validateFvgBoundedSnapshot(r as any, () => this.clock());
         if (this.adapter === 'liquidity')
             validateLiquidityBoundedSnapshot(r as any, () => this.clock());
+        if (this.adapter !== 'fvg' && this.adapter !== 'liquidity')
+            validateBoundedBusiness(this.adapter, r, () => this.clock());
     }
     commit(): Readonly<StagingPublication<A>> {
         try {
@@ -369,7 +372,7 @@ export class BoundedStagingConsumer<A extends BoundedAdapter> {
                 Object.freeze(v);
             } };
             freeze(checkpoint.context);
-            const publication = Object.freeze({ checkpoint, payload: s.root, validation: this.adapter === 'fvg' || this.adapter === 'liquidity' ? 'business-pilot' as const : 'structural-only' as const, deltaContinuity: this.adapter === 'order-block' ? 'requires-legacy-resync' as const : 'not-established' as const });
+            const publication = Object.freeze({ checkpoint, payload: s.root, validation: this.adapter === 'fvg' || this.adapter === 'liquidity' ? 'business-pilot' as const : 'business-validated' as const, deltaContinuity: this.adapter === 'order-block' ? 'requires-legacy-resync' as const : 'not-established' as const });
             this.clock();
             this.published = publication;
             this.clear();

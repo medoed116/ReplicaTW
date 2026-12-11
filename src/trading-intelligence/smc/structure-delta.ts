@@ -132,10 +132,17 @@ export class StructureDeltaConsumer {
     private lastPivot?: Pivot;
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: StructureDeltaSnapshot) { this.synchronize(sync); }
-    synchronize(sync: StructureDeltaSnapshot): void {
+    static validateBounded(sync: StructureDeltaSnapshot, clock = () => {}): void {
+        const validator = Object.create(StructureDeltaConsumer.prototype) as StructureDeltaConsumer;
+        validator.continuity = new DeltaContinuity(contextKey);
+        validator.loadSnapshot(sync, true, clock);
+    }
+    synchronize(sync: StructureDeltaSnapshot): void { this.loadSnapshot(sync, false); }
+    private loadSnapshot(sync: StructureDeltaSnapshot, borrowed: boolean, clock = () => {}): void {
         const h = this.continuity.prepareSync(sync), p = new Map<string, Pivot>(), l = new Map<string, StructureLevel>(), events: StructureEvent[] = [], states: StructureState[] = [], ids = new Set<string>(), used = new Set<string>();
         let last: Pivot | undefined;
-        for (const raw of structuredClone(sync.pivots)) {
+        for (const raw of (borrowed ? sync.pivots : structuredClone(sync.pivots))) {
+            if (borrowed) clock();
             const value = { ...raw, confirmationIndex: raw.confirmationIndex, confirmedAt: raw.confirmedAt, options: pivotParameters(raw.options) };
             if (p.has(value.id))
                 throw new Error('Duplicate pivot');
@@ -143,12 +150,14 @@ export class StructureDeltaConsumer {
             p.set(value.id, value);
             last = value;
         }
-        for (const raw of structuredClone(sync.levels)) {
+        for (const raw of (borrowed ? sync.levels : structuredClone(sync.levels))) {
+            if (borrowed) clock();
             if (l.has(raw.id))
                 throw new Error('Duplicate level');
             l.set(raw.id, makeLevel(raw, p, h));
         }
-        for (const raw of structuredClone(sync.events)) {
+        for (const raw of (borrowed ? sync.events : structuredClone(sync.events))) {
+            if (borrowed) clock();
             const e = makeEvent(raw, p, l, h);
             this.checkEventOrder(e, events.at(-1), ids, used);
             events.push(e);
@@ -156,7 +165,8 @@ export class StructureDeltaConsumer {
             if (e.levelId)
                 used.add(e.levelId);
         }
-        for (const v of structuredClone(sync.states)) {
+        for (const v of (borrowed ? sync.states : structuredClone(sync.states))) {
+            if (borrowed) clock();
             if (v.index !== states.length)
                 throw new Error('Invalid state offset');
             const s = makeState(v, p, l, h);

@@ -57,3 +57,5 @@
 - [Bounded Initial Sync Producer v1](bounded-sync.md) — FVG/Liquidity pilot, checkpoint, lazy chunks, budgets, integrity и test-only round-trip.
 
 - [Bounded Staging Consumer](bounded-staging.md) — structural assembly всех9, атомарная publication, FVG/Liquidity business pilot и fault matrix.
+
+- [Все9 bounded business validators](bounded-all-business.md) — borrowed Delta checks, atomic refusal и OB continuity boundary.

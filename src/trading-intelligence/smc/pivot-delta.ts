@@ -75,10 +75,17 @@ export class PivotDeltaConsumer {
     private ids = new Set<string>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: PivotDeltaSnapshot) { this.synchronize(sync); }
-    synchronize(sync: PivotDeltaSnapshot): void {
-        const header = this.continuity.prepareSync(sync), result = structuredClone(sync.result).map(copyPivot), confirmed: Pivot[] = [], tail: Pivot[] = [], ids = new Set<string>();
+    static validateBounded(sync: PivotDeltaSnapshot, clock = () => {}): void {
+        const validator = Object.create(PivotDeltaConsumer.prototype) as PivotDeltaConsumer;
+        validator.continuity = new DeltaContinuity(contextKey);
+        validator.loadSnapshot(sync, true, clock);
+    }
+    synchronize(sync: PivotDeltaSnapshot): void { this.loadSnapshot(sync, false); }
+    private loadSnapshot(sync: PivotDeltaSnapshot, borrowed: boolean, clock = () => {}): void {
+        const header = this.continuity.prepareSync(sync), result = borrowed ? sync.result : structuredClone(sync.result).map(copyPivot), confirmed: Pivot[] = [], tail: Pivot[] = [], ids = new Set<string>();
         let previous: Pivot | undefined;
         for (const p of result) {
+            if (borrowed) clock();
             if (p.status === 'confirmed') {
                 if (tail.length || ids.has(p.id))
                     throw new Error('Invalid confirmed snapshot order');
