@@ -41,3 +41,5 @@
 - [Incremental ATR/Displacement: арифметика и временной контракт](incremental-displacement.md)
 
 - [Incremental Pivots](incremental-pivots.md) — сохранение подтверждений и изменяемый preliminary tail.
+
+- [Incremental Market Structure](incremental-structure.md) — общее stateful ядро и поток новых confirmed pivots.

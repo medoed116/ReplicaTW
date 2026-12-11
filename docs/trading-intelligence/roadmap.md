@@ -137,3 +137,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.2.6.1 — Incremental Pivots
 
 Добавлен [IncrementalPivotEngine](knowledge/smc-ict/incremental-pivots.md): подтверждённые pivots сохраняются, пересчитывается окно нового подтверждения и preliminary tail. Batch pivots и ID сохранены; preliminary видит максимум один доступный бар за closedPrefix. Полные prefix-сравнения, asymmetric/equal/dual/open/delayed/reset проверки. Market Structure/Liquidity/OB, UI, Workers и масштабные бенчмарки не входят.
+
+## Подэтап11.2.6.2 — Incremental Market Structure
+
+Добавлены [Structure Core и IncrementalStructureEngine](knowledge/smc-ict/incremental-structure.md). Batch и incremental используют общую математику; внутренний PivotConfirmationCore передаёт только текущие confirmed pivots. Сохранены activation lifecycle, CHoCH priority, legacy signature, immutable snapshots/aliases и reset/revisions. Полные prefix/original-oracle проверки и малые 500/5000/50000 замеры сохранены в JSONL. До интеграции остаются реальные мобильные замеры и оценка памяти; Liquidity/OB/Dealing Range, UI, Workers и публичный Delta API не подключены.

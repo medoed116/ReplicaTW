@@ -1,4 +1,5 @@
-import { identity, positiveInteger, validateInput } from './contracts';
+import { evaluatePivot } from './pivot-core';
+import { positiveInteger, validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
 import type { Pivot, PivotOptions } from './contracts';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
@@ -26,27 +27,8 @@ export class IncrementalPivotEngine {
         this.cursor = 0; this.received = -Infinity;
         this.drain();
     }
-    // Тот же строгий predicate и порядок high/low, что в pivots().
     private evaluate(index: number, visible: number, confirmed: boolean): Pivot[] {
-        const options = this.options, center = this.bars[index], result: Pivot[] = [];
-        for (const kind of ['high', 'low'] as const) {
-            let extreme = true;
-            for (let other = index - options.left; other <= Math.min(visible - 1, index + options.right); other++) {
-                if (other === index) continue;
-                if (kind === 'high' ? center.high <= this.bars[other].high : center.low >= this.bars[other].low) {
-                    extreme = false; break;
-                }
-            }
-            if (!extreme) continue;
-            const confirmationIndex = index + options.right, lastIndex = Math.min(visible - 1, confirmationIndex);
-            result.push({ id: identity(this.input, options, `${kind}/${center.time}`), kind, price: center[kind], index, time: center.time,
-                confirmationIndex: confirmed ? confirmationIndex : undefined,
-                confirmedAt: confirmed ? this.bars[confirmationIndex].closeTime : undefined,
-                availableAt: Math.max(this.arrivals[Math.min(lastIndex, this.cursor - 1)] ?? -Infinity,
-                    lastIndex >= this.cursor ? this.bars[lastIndex].availableAt : -Infinity),
-                status: confirmed ? 'confirmed' : 'preliminary', options: { ...options } });
-        }
-        return result;
+        return evaluatePivot(this.input,this.options,this.bars,this.arrivals,this.cursor,index,visible,confirmed);
     }
     private clock(asOf: number): void {
         if (!Number.isFinite(asOf) || asOf < this.input.asOf)
