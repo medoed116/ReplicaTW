@@ -121,3 +121,7 @@ Mitigation обычного OB реализуется как геометрич�
 ## Подэтап11.2.2 — Incremental IFVG
 
 Добавлен [IncrementalIfvgEngine](knowledge/smc-ict/incremental-ifvg.md), общее stateful ядро batch/incremental и последовательный FvgCore. Регистрация новых источников — после обработки существующих IFVG текущего бара; наблюдение source FVG после filled сохранено. Append не делает full FVG/IFVG пересчёт или snapshot без явно обозначенного displacement fallback. Полная материализация результата и safe snapshot-update остаются O(истории)/O(N). Малые ordinary/constant-contact500/5000/50000 и many-bpr5000 замеры/полные проверки сохранены; тяжёлый many-bpr50000 не повторялся. Другие incremental-ядра, Workers, UI и persistent cache не реализованы. PR без слияния, для независимого аудита.
+
+## Подэтап11.2.3 — Incremental BPR
+
+Добавлены [IncrementalBprEngine и общее BPR-ядро](knowledge/smc-ict/incremental-bpr.md). FvgCore имеет минимальный внутренний callback текущих переходов/новых источников без сканирования истории; математика и прежний FVG API сохранены. Порядок expiry→terminal parents→old BPR→new pairs, snapshots/aliases и explicit reset сохранены. Малые500/5000 benchmark/reference-prefix проверки выполнены;50000 не запускались. Delta API, Workers, UI и дополнительные оптимизации не добавлены. PR без слияния для независимого аудита.

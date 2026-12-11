@@ -1,10 +1,14 @@
 import { epsilon, identity } from './contracts';
-import type { SmcInput, SmcBar, FvgZone, DisplacementOptions } from './contracts';
+import type { SmcInput, SmcBar, FvgZone, DisplacementOptions, FvgTransition } from './contracts';
 import { PriceQueue } from './price-queue';
 export interface FvgStats {
     created: number;
     maxActive: number;
     visited: number;
+}
+export interface FvgChange {
+    source: FvgZone;
+    state: FvgTransition['state'];
 }
 interface Frontier {
     zone: FvgZone;
@@ -25,10 +29,10 @@ export class FvgCore {
         if (stats)
             Object.assign(stats, { created: 0, maxActive: 0, visited: 0 });
     }
-    push(bar: SmcBar, availableAt: number, canCreate = true): void {
+    push(bar: SmcBar, availableAt: number, canCreate = true, notify?: (change: FvgChange) => void): void {
         const index = this.count++;
         try {
-            this.step(bar, index, availableAt, canCreate);
+            this.step(bar, index, availableAt, canCreate, notify);
         }
         finally {
             this.recent.push(bar);
@@ -36,7 +40,7 @@ export class FvgCore {
                 this.recent.shift();
         }
     }
-    private step(bar: SmcBar, index: number, availableAt: number, canCreate: boolean): void {
+    private step(bar: SmcBar, index: number, availableAt: number, canCreate: boolean, notify?: (change: FvgChange) => void): void {
         const { input, minTicks, stats, config, zones, bullish, bearish } = this;
         let active = this.active;
         try {
@@ -62,6 +66,7 @@ export class FvgCore {
                     const state = invalid ? 'invalidated' : depth === 1 ? 'filled' : depth > 0 ? 'partial' : overlap ? 'touched' : previous.state;
                     if (state !== previous.state || depth > previous.depth) {
                         zone.transitions.push({ index, confirmedAt: bar.closeTime, availableAt: availableAt, state, depth, overlap, gap });
+                        notify?.({ source: zone, state });
                     }
                     if (state === 'filled' || state === 'invalidated')
                         active--;
@@ -88,6 +93,7 @@ export class FvgCore {
                 createdAt: bar.time, confirmedAt: bar.closeTime, availableAt: availableAt,
                 transitions: [{ index, confirmedAt: bar.closeTime, availableAt: availableAt, state: 'active', depth: 0, overlap: false, gap: false }] };
             zones.push(zone);
+            notify?.({ source: zone, state: 'active' });
             const price = bull ? high : -low;
             (bull ? bullish : bearish).push({ zone, price, threshold: price + epsilon(input, high, low) });
             active++;

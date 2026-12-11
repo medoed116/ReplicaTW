@@ -37,3 +37,4 @@
 - [Compact History v1: обратимый словарь ID и объектный граф](compact-history.md)
 - [Incremental FVG: append, safe snapshot, rebuild и замеры](incremental-fvg.md)
 - [Incremental IFVG: общее ядро и сохранённые источники/истории](incremental-ifvg.md)
+- [Incremental BPR: порядок фаз и малые замеры](incremental-bpr.md)
