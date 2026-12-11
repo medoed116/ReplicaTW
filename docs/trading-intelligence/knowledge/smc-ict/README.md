@@ -30,3 +30,5 @@
 - [BPR: строгая нейтральная модель и API](bpr-engine.md)
 - [Источники дисбалансов: IFVG/BPR/VI/Void/NDOG/NWOG](imbalance-sources.md)
 - [Воспроизводимые измерения этапа8.4](benchmark-imbalance.jsonl)
+- [Dealing Range: пара pivot, версии, EQ/Fibonacci/OTE](dealing-range-engine.md)
+- [Этап9: ручные тесты и простой benchmark](dealing-range-validation.md)

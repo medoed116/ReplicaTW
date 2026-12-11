@@ -17,3 +17,5 @@ export { inverseFairValueGaps } from './ifvg';
 export type { IfvgOptions, IfvgParameters, IfvgResult, IfvgZone, IfvgCandidate, IfvgObservation, IfvgEvent, IfvgState, IfvgDirection } from './ifvg';
 export { balancedPriceRanges } from './bpr';
 export type { BprOptions, BprParameters, BprResult, BprZone, BprEvent, BprState, BprEventKind, BprPosition } from './bpr';
+export { dealingRanges, classifyDealingRangePrice } from './dealing-range';
+export type { DealingRangeOptions, DealingRangeParameters, DealingRangeResult, DealingRangeVersion, DealingRangeEvent, DealingRangeObservation, DealingRangeExclusion, DealingRangePosition, DealingRangeEventKind } from './dealing-range';
