@@ -118,8 +118,12 @@ export function inverseFairValueGaps(input: SmcInput, options: IfvgOptions = {})
         contact: boolean;
     }
     const sourceUp = new LiquidityIndex<Watch>(), sourceDown = new LiquidityIndex<Watch>();
-    const zoneUp = new LiquidityIndex<Live>(), zoneDown = new LiquidityIndex<Live>();
-    const watched = new Map<string, Watch>(), live = new Map<string, Live>(), contacts = new Map<string, Live>();
+    // Отдельные фронты: глубина, отмена по close, вход и окончание контакта.
+    // Постоянный контакт без новых событий не требует повторного обхода всех зон.
+    const depthUp = new LiquidityIndex<Live>(), depthDown = new LiquidityIndex<Live>();
+    const closeUp = new LiquidityIndex<Live>(), closeDown = new LiquidityIndex<Live>();
+    const contactEntry = new LiquidityIndex<Live>(), contactLow = new LiquidityIndex<Live>(), contactHigh = new LiquidityIndex<Live>();
+    const watched = new Map<string, Watch>(), live = new Map<string, Live>();
     const pending = new Map<string, IfvgCandidate>();
     const timers = new PriceQueue<{
         at: number;
@@ -147,7 +151,30 @@ export function inverseFairValueGaps(input: SmcInput, options: IfvgOptions = {})
         return { overlap, gap: !overlap && (direction === 'bullish' ? b.high < low - tol : b.low > high + tol) };
     };
     const removeSource = (w: Watch) => { watched.delete(w.observation.id); sourceUp.delete(w.observation.id); sourceDown.delete(w.observation.id); };
-    const removeZone = (r: Live) => { live.delete(r.zone.id); contacts.delete(r.zone.id); zoneUp.delete(r.zone.id); zoneDown.delete(r.zone.id); };
+    const removeZone = (r: Live) => {
+        const id = r.zone.id;
+        live.delete(id);
+        for (const index of [depthUp, depthDown, closeUp, closeDown, contactEntry, contactLow, contactHigh]) index.delete(id);
+    };
+    const watchDepth = (r: Live) => {
+        const z = r.zone, tol = epsilon(input, z.low, z.high), width = z.high - z.low;
+        depthUp.delete(z.id); depthDown.delete(z.id);
+        if (r.depth === 1) return;
+        // Окно far±epsilon включается даже при приросте меньше epsilon.
+        const point = z.direction === 'bullish'
+            ? Math.max(z.high - r.depth * width - tol, z.low + tol)
+            : Math.min(z.low + r.depth * width + tol, z.high - tol);
+        (z.direction === 'bullish' ? depthDown : depthUp).set(z.id, point, point, r);
+    };
+    const watchContact = (r: Live, overlap: boolean) => {
+        const z = r.zone, tol = epsilon(input, z.low, z.high);
+        r.contact = overlap;
+        contactEntry.delete(z.id); contactLow.delete(z.id); contactHigh.delete(z.id);
+        if (overlap) {
+            contactLow.set(z.id, z.low - tol, z.low - tol, r);
+            contactHigh.set(z.id, z.high + tol, z.high + tol, r);
+        } else contactEntry.set(z.id, z.low - tol, z.high + tol, r);
+    };
     let cursor = 0;
     for (let i = 0; i < length; i++) {
         const b = input.bars[i];
@@ -181,19 +208,16 @@ export function inverseFairValueGaps(input: SmcInput, options: IfvgOptions = {})
             pending.set(c.id, c);
             removeSource(w);
         }
-        for (const r of contacts.values()) {
-            if (!flags(r.zone.low, r.zone.high, r.zone.direction, i).overlap) {
-                r.contact = false;
-                contacts.delete(r.zone.id);
-            }
-        }
-        const selected = [...zoneUp.query(-Infinity, b.high), ...zoneDown.query(b.low, Infinity)].sort((a, b) => a.zone.id.localeCompare(b.zone.id, 'en'));
+        // Включительная выборка границы безопасна: точный predicate сохраняет overlap.
+        const exits = [...contactLow.query(b.high, Infinity), ...contactHigh.query(-Infinity, b.low)];
+        for (const r of exits) if (!flags(r.zone.low, r.zone.high, r.zone.direction, i).overlap) watchContact(r, false);
+        const affected = [...depthUp.query(-Infinity, b.high), ...depthDown.query(b.low, Infinity),
+            ...closeUp.query(-Infinity, b.close), ...closeDown.query(b.close, Infinity), ...contactEntry.query(b.low, b.high)];
+        const selected = [...new Map(affected.map(r => [r.zone.id, r])).values()].sort((a, b) => a.zone.id.localeCompare(b.zone.id, 'en'));
         for (const r of selected) {
             const z = r.zone, f = flags(z.low, z.high, z.direction, i), tol = epsilon(input, z.low, z.high), width = z.high - z.low;
             const entered = f.overlap && !r.contact;
-            r.contact = f.overlap;
-            if (f.overlap)
-                contacts.set(z.id, r);
+            watchContact(r, f.overlap);
             const extreme = z.direction === 'bullish' ? b.low : b.high, far = z.direction === 'bullish' ? z.low : z.high;
             let barDepth = Math.min(1, Math.max(0, z.direction === 'bullish' ? (z.high - extreme) / width : (extreme - z.low) / width));
             if (Math.abs(extreme - far) <= tol)
@@ -218,6 +242,7 @@ export function inverseFairValueGaps(input: SmcInput, options: IfvgOptions = {})
                     r.state = 'tested';
                 emit(z, r.state, i, depth, barDepth, true, false, 'tested');
             }
+            if (live.has(z.id)) watchDepth(r);
         }
         for (const c of [...pending.values()].sort((a, b) => a.id.localeCompare(b.id, 'en'))) {
             if (c.createdIndex >= i)
@@ -245,9 +270,11 @@ export function inverseFairValueGaps(input: SmcInput, options: IfvgOptions = {})
             emit(z, 'fresh', i);
             result.zones.push(z);
             pending.delete(c.id);
-            const r: Live = { zone: z, depth: 0, state: 'fresh', contact: false }, point = c.direction === 'bullish' ? c.high + tol : c.low - tol;
+            const r: Live = { zone: z, depth: 0, state: 'fresh', contact: false };
             live.set(id, r);
-            (c.direction === 'bullish' ? zoneDown : zoneUp).set(id, point, point, r);
+            watchDepth(r); watchContact(r, false);
+            const point = c.direction === 'bullish' ? c.low - p.breakTicks * input.tickSize + tol : c.high + p.breakTicks * input.tickSize - tol;
+            (c.direction === 'bullish' ? closeDown : closeUp).set(id, point, point, r);
             if (p.maxAgeBars !== undefined)
                 timers.push({ at: i + p.maxAgeBars + 1, id, kind: 'zone' });
         }

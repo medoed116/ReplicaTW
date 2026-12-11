@@ -21,3 +21,4 @@ Update these documents when source code or data publication behavior changes. Ke
 [Математические спецификации и контрольные примеры для двенадцати индикаторов](knowledge/README.md)
 
 [Balanced Price Range: строгая модель, API и состояния](knowledge/smc-ict/bpr-engine.md) · [Валидация дисбалансов](knowledge/smc-ict/imbalance-validation.md)
+[Источники и пределы авторской сверки дисбалансов](knowledge/smc-ict/imbalance-sources.md) · [Итоговые проверки этапа8](knowledge/smc-ict/imbalance-validation.md)

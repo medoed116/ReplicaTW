@@ -27,3 +27,6 @@
 
 - [IFVG: модель, API и состояния подэтапа 8.2](ifvg-engine.md)
 - [Этап 8: выполненные проверки и оставшаяся область](imbalance-validation.md)
+- [BPR: строгая нейтральная модель и API](bpr-engine.md)
+- [Источники дисбалансов: IFVG/BPR/VI/Void/NDOG/NWOG](imbalance-sources.md)
+- [Воспроизводимые измерения этапа8.4](benchmark-imbalance.jsonl)
