@@ -23,3 +23,4 @@ export { createMtfTimeline, synchronizeTimeframes } from './multi-timeframe';
 export type { MtfSource, MtfDescriptor, MtfRecord, MtfTimeline, MtfOptions, MtfParameters, MtfDecision, MtfResult } from './multi-timeframe';
 export { packCompactHistory, restoreCompactHistory } from './compact-history';
 export type { CompactHistory, CompactNode, CompactToken } from './compact-history';
+export { IncrementalFvgEngine } from './incremental-fvg';
