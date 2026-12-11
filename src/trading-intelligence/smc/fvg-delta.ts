@@ -141,7 +141,7 @@ export function validateFvgBoundedSnapshot(sync: FvgDeltaSnapshot, clock = () =>
                 if (t.state !== 'active' || t.depth !== 0 || t.overlap || t.gap || t.confirmedAt !== z.confirmedAt || t.availableAt !== z.availableAt)
                     throw new Error('Invalid FVG creation');
             }
-            else if (t.index <= previous.index || t.confirmedAt <= previous.confirmedAt || t.availableAt < previous.availableAt || t.depth < previous.depth || ['filled', 'invalidated'].includes(previous.state) || t.state === 'active' || t.state === 'filled' && t.depth !== 1 || t.state === 'partial' && !(t.depth > 0 && t.depth < 1))
+            else if ((!t.overlap && !t.gap) || (t.state === 'touched' || t.state === 'partial' || t.state === 'filled') && !t.overlap || t.state === 'touched' && t.depth !== 0 || t.state === previous.state && t.depth === previous.depth || t.index <= previous.index || t.confirmedAt <= previous.confirmedAt || t.availableAt < previous.availableAt || t.depth < previous.depth || ['filled', 'invalidated'].includes(previous.state) || t.state === 'active' || t.state === 'filled' && t.depth !== 1 || t.state === 'partial' && !(t.depth > 0 && t.depth < 1))
                 throw new Error('Invalid FVG lifecycle');
             previous = t;
         }

@@ -88,3 +88,13 @@ Process peaks включают отдельно маркированную verif
 Общее время cold drain (producer + apply + bounded wire sizing)5000: FVG525.85мс, Liquidity2189.63мс. Время public чтения committed payload не содержит clone; повторное создание полного mutable snapshot является ответственностью внешнего caller. В raw серии public snapshot по старому API клонирует результат, потому сравниваются конкретные операции разных ownership contracts, не равные end-to-end transport тракты.
 
 `bun test`: **416 pass,0 fail**,1695385 expect,62 файла. Production build, isolated smoke build, git diff --check успешны;291 относительная Markdown-ссылка без отсутствующих целей. All9 prefix/alias/immutability tests, независимые FVG/Liquidity reference/batch проверки, resealed fault matrix, schema/context/identity/budgets/accessor/deadline/cleanup checks выполнены. CI актуального PR HEAD проверяется отдельно после push.
+
+## PR116 business hardening
+
+Перед Liquidity replay bounded validator требует плотных pivots/zones/events и каждой geometries/activations/addedPivotIds collection: все индексы0..length−1 должны быть own elements. Sparse holes/продление length отвергаются до replay. Общий structural assembler по-прежнему сохраняет sparse arrays у structural-only projections; legacy consumer API не менялся.
+
+FVG проверяет touched depth0, partial строго между0 и1, filled depth1; все три требуют overlap и исключают gap. Для invalidated допустим overlap либо gap, но не оба и не отсутствие обоих. Обоснование: у core gap означает весь bar за дальней границей, что даёт invalidated, а не filled. Новый transition обязан менять state либо увеличивать depth: совпадение обоих не публикуется FvgCore и отвергается validator. Правила расчёта core не менялись.
+
+Добавлены resealed regressions: правильные hash/totals с holes во всех указанных Liquidity collections, неверными FVG depth/flags и повторным неизменным transition. На каждом отказе сохранены immutable lastKnown, stagingNodes0 и отсутствие timer. Адресные повторные500-свечные измерения — отдельный benchmark-bounded-staging-business-hardening.jsonl; прежний JSONL не переписывался.
+
+Приёмка hardening:417 tests pass,0 fail; production build, isolated smoke build и git diff --check успешны.12 адресных benchmark processes500 завершены без ошибок/отказов,8 полных verification сравнений; результаты не экстраполируются на5000/телефон. Legacy API, math core, structural sparse support и прежние budgets не менялись.

@@ -288,6 +288,21 @@ function buildLiquiditySnapshot(sync: LiquidityDeltaSnapshot, h: LiquidityDeltaH
     return empty;
 }
 export function validateLiquidityBoundedSnapshot(sync: LiquidityDeltaSnapshot, clock = () => { }): void {
+    const dense = (values: unknown): void => {
+        if (!Array.isArray(values)) throw new Error('Invalid liquidity collection');
+        let count = 0;
+        for (let i = 0; i < values.length; i++) {
+            clock();
+            if (!Object.hasOwn(values, i)) throw new Error('Sparse liquidity collection');
+            count++;
+        }
+        if (count !== values.length) throw new Error('Liquidity collection length mismatch');
+    };
+    dense(sync.pivots); dense(sync.zones); dense(sync.events);
+    for (const zone of sync.zones) {
+        dense(zone.geometries); dense(zone.activations);
+        for (const geometry of zone.geometries) dense(geometry.addedPivotIds);
+    }
     const h = new DeltaContinuity(contextKey).prepareSync(sync);
     buildLiquiditySnapshot(sync, h, false, clock);
 }
