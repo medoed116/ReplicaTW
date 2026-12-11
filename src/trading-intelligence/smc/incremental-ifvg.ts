@@ -1,3 +1,5 @@
+import { createIfvgDeltaJournal } from './ifvg-delta';
+import type { IfvgDeltaSession } from './ifvg-delta';
 import { nonnegative, validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
 import type { IfvgOptions } from './ifvg';
@@ -8,6 +10,7 @@ import { DisplacementCore } from './incremental-displacement-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalIfvgEngine {
+    private delta?: ReturnType<typeof createIfvgDeltaJournal>;
     private input!: SmcInput;
     private bars: SmcBar[] = [];
     private sources!: FvgCore;
@@ -27,13 +30,15 @@ export class IncrementalIfvgEngine {
             nonnegative(n * input.tickSize);
         const normalized: IfvgOptions = { ...p, fvgDisplacement: p.fvgDisplacement ?? undefined };
         const displacement = normalized.fvgDisplacement ? new DisplacementCore({ ...input, bars: [] }, normalized.fvgDisplacement) : undefined;
+        this.delta?.invalidate();
+        this.delta = undefined;
         this.options = normalized;
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.sources = new FvgCore({ ...this.input, bars: [] }, p.minFvgTicks, p.fvgDisplacement ?? undefined);
         this.displacement = displacement;
         this.previousImpulse = false;
-        this.core = createIfvgCore({ ...this.input, bars: [] }, p, this.sources.zones);
+        this.core = createIfvgCore({ ...this.input, bars: [] }, p, this.sources.zones, change => this.delta?.record(change));
         this.cursor = 0;
         this.received = -Infinity;
         this.drain();
@@ -54,7 +59,7 @@ export class IncrementalIfvgEngine {
                 this.displacement.push(b, this.received);
                 this.previousImpulse = this.displacement.result.impulses.length !== before;
             }
-            this.sources.push(b, this.received, canCreate);
+            this.sources.push(b, this.received, canCreate, this.delta?.source);
             this.core.push(b, this.received);
             this.cursor++;
         }
@@ -99,6 +104,12 @@ export class IncrementalIfvgEngine {
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openDeltaSession(maxChanges = 4096): IfvgDeltaSession {
+        const next = createIfvgDeltaJournal({ symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, parameters: this.core.result.parameters }, () => ({ processedBars: this.cursor, asOf: this.input.asOf }), () => this.snapshot(), maxChanges);
+        this.delta?.invalidate();
+        this.delta = next;
+        return next.session;
     }
     snapshot(): import('./ifvg').IfvgResult { return structuredClone(this.core.result); }
 }

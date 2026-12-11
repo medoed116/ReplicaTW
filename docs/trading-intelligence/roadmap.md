@@ -161,3 +161,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Обязательный Pre-merge CI
 
 Добавлен workflow `CI / test-and-build`: pull_request opened/synchronize/reopened в main и workflow_dispatch, Ubuntu/Node24/Bun1.4.5, frozen install → test → build. Перед слиянием обязателен успешный результат актуального PR HEAD; новый push требует новой успешной проверки. Отсутствующие/отменённые/pending проверки не подходят. [Настройка required status check владельцем](pre-merge-ci.md) описана отдельно; наличие workflow не включает branch protection автоматически. Pages workflow не изменён.
+
+## Подэтап11.3.1.2 — Delta API / IFVG
+
+[Delta API v1](knowledge/smc-ict/delta-api.md) расширен на IFVG: общая session/journal/continuity инфраструктура сохраняет контракт FVG, typed callbacks передают новые sourceFvgs/observations/candidates/zones и append transitions/history. ID-индексы consumer обеспечивают атомарный preflight, reset/resync/context hardening и mutation isolation. Полные prefix/reference проверки и ordinary/constant-contact500/5000/50000 initial/steady-state JSONL сохранены. Initial sync остаётся большим; constant-contact steady-state пакеты пусты и это явно отмечено. BPR, UI, Workers и новые методики не добавлены. Перед слиянием обязателен успешный CI актуального PR HEAD.
