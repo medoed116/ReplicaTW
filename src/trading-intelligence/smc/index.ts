@@ -48,3 +48,6 @@ export type { IfvgDeltaContext, IfvgDeltaHeader, IfvgDeltaChange, IfvgDeltaSnaps
 
 export { BprDeltaConsumer } from './bpr-delta';
 export type { BprDeltaContext, BprDeltaHeader, BprDeltaChange, BprDeltaSnapshot, BprDeltaUpdate, BprDeltaSession } from './bpr-delta';
+
+export { DisplacementDeltaConsumer } from './displacement-delta';
+export type { DisplacementDeltaContext, DisplacementDeltaHeader, DisplacementDeltaChange, DisplacementDeltaSnapshot, DisplacementDeltaUpdate, DisplacementDeltaSession } from './displacement-delta';

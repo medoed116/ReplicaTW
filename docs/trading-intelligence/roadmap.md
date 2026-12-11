@@ -169,3 +169,7 @@ FVG/IFVG/BPR используют единый DisplacementCore в послед�
 ## Подэтап11.3.1.3 — Delta API / BPR
 
 [Delta API v1](knowledge/smc-ict/delta-api.md) расширен на BPR через общую session/journal/continuity инфраструктуру. Зона передаётся без history, каждое новое событие — один раз с глобальным и локальным offsets; consumer восстанавливает events/history aliases и проверяет parent/pair/activation links до мутации. Prefix/reference/JSON/alias проверки и ordinary500/5000/50000, many-bpr500/5000 замеры сохранены в JSONL; ресурсных пропусков нет. Initial sync остаётся большим. Другие вычислители, UI, Workers и новые методики не добавлены. Перед слиянием обязателен CI актуального HEAD.
+
+## Подэтап11.3.1.4 — Delta API / ATR & Displacement
+
+[Delta API v1](knowledge/smc-ict/delta-api.md) подключён к IncrementalDisplacementEngine через прирост массивов ATR/impulses. Общие session/journal/continuity, typed offsets, атомарный consumer, время/index/ID и точный previous-ATR baseline сохранены. Prefix проверки с batch atr/displacement,500/5000/50000 initial/steady-state JSONL и непустые workloads выполнены. Математика и другие вычислители не менялись; UI/Workers не добавлены. Перед слиянием обязателен CI актуального HEAD.

@@ -1,6 +1,6 @@
-# Delta API v1 — FVG, IFVG и BPR
+# Delta API v1 — FVG, IFVG, BPR и ATR/Displacement
 
-Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG и BPR; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для трёх адаптеров.
+Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG, BPR и ATR/Displacement; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для четырёх адаптеров.
 
 ## Session и сообщения
 
@@ -117,3 +117,32 @@ Consumer использует ID-индексы source/zone и Set event IDs. Pr
 |many-bpr|5000|195.73|587.115|174689015|1.902|0.022|1.473|106.805|57772|174800866|22|
 
 Все запрошенные размеры завершились без ресурсных пропусков. Many-bpr50000 не запускался (не входит в объём). Ordinary append10 на500/50000 не содержит новых BPR events, но содержит source изменения; ordinary5000 передал6 событий. Many-bpr append10 передал26/22 события на500/5000. Это фактическая нагрузка, не универсальный коэффициент ускорения. Initial payload many-bpr5000 около175МБ, ordinary50000 около72МБ. Один облачный прогон Bun1.4.5 с влиянием GC/JIT; RAM и смартфон не измерены. BPR delta не означает уменьшения памяти самого расчёта.
+
+## ATR & Displacement — 11.3.1.4
+
+`IncrementalDisplacementEngine.openDeltaSession(maxChanges=4096)` использует общие createDeltaJournal/DeltaContinuity. Context: symbol/timeframe/version/tickSize и normalized displacement parameters period/bodyRatio/atrMultiple. Все правила same-session context, generation/sequence, один consumer, bounded journal, overflow, reset/resync/retirement и mutation isolation сохранены. Initial sync: `{...header,kind:'snapshot',result:{atr,impulses}}`.
+
+Typed DisplacementDeltaChange содержит отдельные append операции:
+
+- `{kind:'atr',from,point:{time,value}}` — одна новая ATR-точка, from равен прежней длине atr.
+- `{kind:'impulse',from,impulse:Impulse}` — один новый impulse, from равен прежней длине impulses.
+
+Wrapper сохраняет длины обоих массивов перед DisplacementCore.push и читает только их прирост. На бар ядро добавляет максимум один элемент каждого вида; ATR операция предшествует impulse операции этой свечи. Payload копируется лениво через журнал (до sync/после overflow не копируется). Предыдущая история не обходится. Это порядок доставки двух независимых массивов, не изменение арифметики ядра: Displacement по-прежнему использует предыдущий ATR до обновления текущим TR. TR, SMA seed, Wilder recurrence, warmup, epsilon, timestamps/IDs и прежние batch/snapshot API не менялись. Другие вычислители не подключались.
+
+DisplacementDeltaConsumer хранит отдельную историю atr/impulses и Set impulse IDs. Атомарный preflight клонирует только новый payload/header, проверяет offsets, строго возрастающее время ATR, строго возрастающие impulse index/confirmedAt и неубывающий availableAt, диапазон index/warmup, уникальность ID и доступность не позже asOf. Impulse связывается с ATR-точкой того же индекса и точным baselineAtr предыдущей точки, ID сверяется с прежним canonical context и временем исходной ATR-точки. Это проверка связей готовых результатов, не повторное вычисление ATR по свечам.
+
+Число ATR-точек в initial snapshot и после delta должно равняться max(0,processedBars−period+1). Для префикса, не прошедшего прогрев, допустимы пустые delta с изменившимися processedBars/asOf. Предыдущие точки читаются по прямому числовому индексу, а новые — из временного массива текущего preflight. До успешной проверки всего пакета result/metadata не меняются; ошибки apply требуют resync. Initial sync отдельно проверяет полную историю перед commit. Snapshot/payload/metadata отделены от ядра и consumer; опубликованные snapshots не мутируют.
+
+Проверка значений сохраняет числовой тип результатов ядра: ATR не пересчитывается и не округляется. Если существующая математика на экстремальных конечных входах переполнит seed/recurrence до Infinity/NaN, typed structured-clone transport сам по себе не исправляет это; JSON не является lossless codec для таких чисел. Обычные проверенные OHLC и все benchmark payload содержат конечные значения. Изменение математических правил переполнения не входит в этот этап.
+
+Тесты tests/displacement-delta.test.ts сравнивают каждый небольшой префикс с snapshot и независимыми batch atr()/displacement(), period1/3/14, warmup/flat/gaps/mirrors, точные пороги bodyRatio/atrMultiple и ручной baseline10/3. Проверены delayed/open/packet/asOf/updateSnapshot, revisions/reset/options, continuity/overflow/context/property order, неверные offsets/time/index/availableAt/ID/baseline/count, duplicate IDs, атомарный отказ initial sync/apply и mutation isolation. Прежние тесты не менялись.
+
+Воспроизведение: `bun scripts/benchmark-displacement-delta.ts`. [Фактический JSONL](benchmark-displacement-delta.jsonl). Детерминированный OHLC workload с чередующимся направлением, period14/bodyRatio.7/atrMultiple.3. Проверяется непустой ATR и impulse прирост после каждого добавления: append1 добавляет1+1, append10 —10+10. Все6 результатов полностью совпали со snapshot и batch atr/displacement. Initial sync/apply отделены от steady-state; callback/payload copy учтён в append. После initial payload measurement вызывается GC.
+
+| N | Initial sync мс | Initial apply мс | Initial байт | Append10 | Extract10 | Apply10 | Snapshot10 | Delta10 байт | Snapshot10 байт |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|500|1.332|2.351|132347|0.079|0.016|0.106|0.566|3777|135042|
+|5000|26.518|25.969|1378201|0.127|0.056|0.138|11.897|3844|1380945|
+|50000|217.563|232.7|14062839|0.112|0.046|0.211|102.066|3920|14065639|
+
+Одиночные облачные наблюдения Bun1.4.5; не медианы и не производительность телефона. UTF-8 JSON bytes не измеряют RAM. Initial sync и полная история остаются O(N); обычный apply — O(новых точек/impulses), без копирования старых массивов. RAM не измерялась. Другие вычислители, UI, Workers и новые торговые правила не входят.

@@ -1,3 +1,5 @@
+import { createDisplacementDeltaJournal } from './displacement-delta';
+import type { DisplacementDeltaSession } from './displacement-delta';
 import { validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
 import type { DisplacementOptions } from './contracts';
@@ -7,6 +9,7 @@ import type { DisplacementSnapshot } from './incremental-displacement-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalDisplacementEngine {
+    private delta?: ReturnType<typeof createDisplacementDeltaJournal>;
     private input!: SmcInput;
     private bars: SmcBar[] = [];
     private core!: DisplacementCore;
@@ -18,6 +21,8 @@ export class IncrementalDisplacementEngine {
     reset(input: SmcInput, options: DisplacementOptions = this.options): void {
         validateInput(input);
         const p = displacementParameters(options);
+        this.delta?.invalidate();
+        this.delta = undefined;
         this.options = p;
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
@@ -36,7 +41,12 @@ export class IncrementalDisplacementEngine {
             if (!b.closed || b.closeTime > this.input.asOf || b.availableAt > this.input.asOf)
                 break;
             this.received = Math.max(this.received, b.availableAt);
+            const atrFrom = this.core.result.atr.length, impulseFrom = this.core.result.impulses.length;
             this.core.push(b, this.received);
+            if (this.core.result.atr.length > atrFrom)
+                this.delta?.record(() => ({ kind: 'atr', from: atrFrom, point: { ...this.core.result.atr[atrFrom] } }));
+            if (this.core.result.impulses.length > impulseFrom)
+                this.delta?.record(() => ({ kind: 'impulse', from: impulseFrom, impulse: { ...this.core.result.impulses[impulseFrom] } }));
             this.cursor++;
         }
     }
@@ -78,6 +88,12 @@ export class IncrementalDisplacementEngine {
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openDeltaSession(maxChanges = 4096): DisplacementDeltaSession {
+        const next = createDisplacementDeltaJournal({ symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, parameters: this.options }, () => ({ processedBars: this.cursor, asOf: this.input.asOf }), () => this.snapshot(), maxChanges);
+        this.delta?.invalidate();
+        this.delta = next;
+        return next.session;
     }
     snapshot(): DisplacementSnapshot { return structuredClone(this.core.result); }
 }
