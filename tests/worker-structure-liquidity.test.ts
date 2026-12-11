@@ -1,3 +1,5 @@
+import {workerCleanup} from './helpers/worker-cleanup';
+const trackWorker=workerCleanup();
 import { test, expect } from 'bun:test';
 import { isDeepStrictEqual } from 'node:util';
 import { SmcWorkerClient } from '../src/trading-intelligence/workers/client';
@@ -29,7 +31,7 @@ function aliases(a: any, b: any) { const ab = new Map(), ba = new Map(); const v
     visit(x[k], y[k]); }; visit(a, b); }
 const batch = (a: 'structure' | 'liquidity', i: any, o: any) => a === 'structure' ? structure(i, o.pivot, o.structure) : liquidity(i, o);
 const ref = (a: 'structure' | 'liquidity', i: any, o: any) => a === 'structure' ? referenceStructure(i, o.pivot, o.structure) : referenceLiquidity(i, o);
-async function prefixes(adapter: 'structure' | 'liquidity', input: any, options: any) { const c = new SmcWorkerClient(new Port(), 1000, adapter); await c.request({ kind: 'init', input: { ...input, bars: [] }, options }); for (let n = 1; n <= input.bars.length; n++) {
+async function prefixes(adapter: 'structure' | 'liquidity', input: any, options: any) { const c = trackWorker(new SmcWorkerClient(new Port(), 1000, adapter)); await c.request({ kind: 'init', input: { ...input, bars: [] }, options }); for (let n = 1; n <= input.bars.length; n++) {
     const old = c.snapshot(), copy = structuredClone(old);
     await c.request({ kind: 'append', bars: [input.bars[n - 1]], asOf: input.asOf });
     const part = { ...input, bars: input.bars.slice(0, n) }, expected = batch(adapter, part, options);
@@ -56,7 +58,7 @@ test('Liquidity prefixes/reference: lifecycle, multi-stream, groups and tick/per
 });
 for (const adapter of ['structure', 'liquidity'] as const)
     test(`${adapter}: preflight overflow, invalid reset/append, delayed/open, faults and budgets`, async () => {
-        const options: any = adapter === 'structure' ? { pivot: pivotOptions, structure: { changeLevel: 'protected' } } : { pivots: [pivotOptions] }, p = new Port(), c = new SmcWorkerClient(p, 1000, adapter);
+        const options: any = adapter === 'structure' ? { pivot: pivotOptions, structure: { changeLevel: 'protected' } } : { pivots: [pivotOptions] }, p = new Port(), c = trackWorker(new SmcWorkerClient(p, 1000, adapter));
         const invalids: any[] = adapter === 'structure' ? [{ pivot: { ...pivotOptions, left: 0 } }, { pivot: pivotOptions, structure: -1 }, { pivot: pivotOptions, structure: { equalToleranceTicks: 2 } }, { pivot: pivotOptions, structure: { breakTicks: 2 } }] : ['penetrationTicks', 'sweepReturnTicks', 'runTicks', 'invalidationTicks'].map(k => ({ ...options, [k]: 2 })).concat([{ ...options, tolerance: { mode: 'ticks', value: 2 } }, { pivots: [{ ...pivotOptions, right: 0 }] }]);
         const huge = { ...lifecycle, tickSize: 1e308 };
         for (const opts of invalids) {
@@ -112,5 +114,5 @@ for (const adapter of ['structure', 'liquidity'] as const)
     });
 test('Liquidity expiry/sealing events survive prefix replay and initial sync',async()=>{
  const input=bars([...expansion.bars.map(b=>[b.open,b.high,b.low,b.close]),...Array(5).fill([8,9,7,8])]),options={pivots:[pivotOptions],maxAgeBars:2,maxGroupAgeBars:2,maxDistanceBars:2,penetrationTicks:100,runTicks:100};
- await prefixes('liquidity',input,options);const c=new SmcWorkerClient(new Port(),1000,'liquidity');await c.request({kind:'init',input,options});expect(c.snapshot().events.some(e=>e.kind==='expired')).toBe(true);expect(c.snapshot().events.some(e=>e.kind==='sealed')).toBe(true);aliases(c.snapshot(),liquidity(input,options));c.terminate();
+ await prefixes('liquidity',input,options);const c=trackWorker(new SmcWorkerClient(new Port(),1000,'liquidity'));await c.request({kind:'init',input,options});expect(c.snapshot().events.some(e=>e.kind==='expired')).toBe(true);expect(c.snapshot().events.some(e=>e.kind==='sealed')).toBe(true);aliases(c.snapshot(),liquidity(input,options));c.terminate();
 });

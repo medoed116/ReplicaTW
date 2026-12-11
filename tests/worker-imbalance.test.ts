@@ -1,3 +1,5 @@
+import {workerCleanup} from './helpers/worker-cleanup';
+const trackWorker=workerCleanup();
 import { adapterLimits, checkPayload } from '../src/trading-intelligence/workers/adapters';
 import { test, expect } from 'bun:test';
 import { SmcWorkerClient } from '../src/trading-intelligence/workers/client';
@@ -43,7 +45,7 @@ function aliases(a: any, b: any) {
 for (const adapter of ['ifvg', 'bpr'] as const)
     test(`${adapter} prefix/reference/clone/aliases and hardening`, async () => {
         const f = imbalanceInput(65, adapter === 'bpr' ? 'many-bpr' : 'active-ifvg'), batch = adapter === 'bpr' ? balancedPriceRanges : inverseFairValueGaps, reference = adapter === 'bpr' ? referenceBpr : referenceIfvg;
-        const p = new Port(), c = new SmcWorkerClient(p, 1000, adapter), options = f[adapter];
+        const p = new Port(), c = trackWorker(new SmcWorkerClient(p, 1000, adapter)), options = f[adapter];
         await c.request({ kind: 'init', input: { ...f.input, bars: [] }, options });
         for (let n = 1; n <= f.input.bars.length; n++) {
             await c.request({ kind: 'append', bars: [f.input.bars[n - 1]], asOf: f.input.asOf });
@@ -86,7 +88,7 @@ for (const adapter of ['ifvg', 'bpr'] as const)
 test('IFVG/BPR timeout, malformed payload and cleanup use shared hardened client', async () => {
     for (const adapter of ['ifvg', 'bpr'] as const) {
         for (const mode of ['timeout', 'payload', 'error']) {
-            const p = new Port(), c = new SmcWorkerClient(p, 15, adapter);
+            const p = new Port(), c = trackWorker(new SmcWorkerClient(p, 15, adapter));
             p.hold = true;
             const job = c.request({ kind: 'init', input: imbalanceInput(8, 'ordinary').input });
             if (mode === 'payload')
@@ -105,7 +107,7 @@ test('IFVG/BPR timeout, malformed payload and cleanup use shared hardened client
 test('Overflow tick products reject init/reset atomically for every engine threshold', async () => {
     for (const adapter of ['ifvg', 'bpr'] as const)
         for (const field of adapter === 'ifvg' ? ['minFvgTicks', 'breakTicks', 'retestDepthTicks'] : ['minFvgTicks', 'minWidthTicks']) {
-            const f = imbalanceInput(12, 'ordinary'), input = { ...f.input, tickSize: 1e308 }, p = new Port(), c = new SmcWorkerClient(p, 1000, adapter), options = { [field]: 2 };
+            const f = imbalanceInput(12, 'ordinary'), input = { ...f.input, tickSize: 1e308 }, p = new Port(), c = trackWorker(new SmcWorkerClient(p, 1000, adapter)), options = { [field]: 2 };
             await expect(c.request({ kind: 'init', input, options })).rejects.toThrow();
             expect(c.state).toBe('uninitialized');
             expect((c as any).epoch).toBe(0);
@@ -128,9 +130,9 @@ test('Overflow tick products reject init/reset atomically for every engine thres
 test('Explicit runtime adapters match result; invalid/missing adapter installs no listeners', async () => {
     const p = new Port();
     expect(() => new (SmcWorkerClient as any)(p)).toThrow('adapter');
-    expect(() => new SmcWorkerClient(p, 1000, 'bogus' as any)).toThrow('adapter');
+    expect(() => trackWorker(new SmcWorkerClient(p, 1000, 'bogus' as any))).toThrow('adapter');
     for (const adapter of ['ifvg', 'bpr'] as const) {
-        const f = imbalanceInput(20, 'ordinary'), c = new SmcWorkerClient(new Port(), 1000, adapter);
+        const f = imbalanceInput(20, 'ordinary'), c = trackWorker(new SmcWorkerClient(new Port(), 1000, adapter));
         await c.request({ kind: 'init', input: f.input });
         expect(c.snapshot()).toEqual(adapter === 'ifvg' ? inverseFairValueGaps(f.input) : balancedPriceRanges(f.input));
         c.terminate();
@@ -152,7 +154,7 @@ test('Payload budgets: exact strings, oversized keys, nested histories and alias
 });
 test('Dispatcher rejects oversized output before worker postMessage and reset restores client', async () => {
     for (const adapter of ['ifvg', 'bpr'] as const) {
-        const p = new Port(), c = new SmcWorkerClient(p, 1000, adapter), input = imbalanceInput(10, 'ordinary').input;
+        const p = new Port(), c = trackWorker(new SmcWorkerClient(p, 1000, adapter)), input = imbalanceInput(10, 'ordinary').input;
         await c.request({ kind: 'init', input });
         const saved = c.snapshot();
         // Dispatcher — та же функция, которую browser entrypoint вызывает ДО self.postMessage.

@@ -1,3 +1,5 @@
+import {workerCleanup} from './helpers/worker-cleanup';
+const trackWorker=workerCleanup();
 import { test, expect } from 'bun:test';
 import { createWorkerDispatcher } from '../src/trading-intelligence/workers/dispatcher';
 import { FvgWorkerClient } from '../src/trading-intelligence/workers/client';
@@ -17,7 +19,7 @@ class Port extends EventTarget {
     terminate() { this.closed = true; }
 }
 test('Structured clone prefixes/batch, reset, open/delayed, backpressure, resync/overflow', async () => {
-    const p = new Port(), c = new FvgWorkerClient(p);
+    const p = new Port(), c = trackWorker(new FvgWorkerClient(p));
     await c.request({ kind: 'init', input: { ...lifecycle, bars: [] } });
     for (let n = 1; n <= lifecycle.bars.length; n++) {
         await c.request({ kind: 'append', bars: [lifecycle.bars[n - 1]], asOf: lifecycle.asOf });
@@ -50,7 +52,7 @@ test('Structured clone prefixes/batch, reset, open/delayed, backpressure, resync
 });
 test('Timeout/error/messageerror, malformed/duplicate response, limits and cleanup', async () => {
     for (const mode of ['timeout', 'error', 'messageerror', 'bad', 'terminate']) {
-        const p = new Port(), c = new FvgWorkerClient(p, 20);
+        const p = new Port(), c = trackWorker(new FvgWorkerClient(p, 20));
         p.hold = true;
         const job = c.request({ kind: 'init', input: bars([]) });
         if (mode === 'error' || mode === 'messageerror')
@@ -63,7 +65,7 @@ test('Timeout/error/messageerror, malformed/duplicate response, limits and clean
         c.terminate();
         expect(p.closed).toBe(true);
     }
-    const p = new Port(), c = new FvgWorkerClient(p);
+    const p = new Port(), c = trackWorker(new FvgWorkerClient(p));
     await c.request({ kind: 'init', input: bars([]) });
     p.deliver(p.last);
     await expect(c.request({ kind: 'advance', asOf: 1 })).rejects.toThrow('resync');
@@ -72,11 +74,11 @@ test('Timeout/error/messageerror, malformed/duplicate response, limits and clean
     await c.request({ kind: 'resync' });
     c.terminate();
 });
-test('Missing delta sequence, consumer refusal, mutation isolation and stale terminate', async () => { const p = new Port(), c = new FvgWorkerClient(p); await c.request({ kind: 'init', input: lifecycle }); const old = c.snapshot(), copy = structuredClone(old); p.hold = true; const job = c.request({ kind: 'advance', asOf: 9000 }); p.last.payload.sequence += 1; p.deliver(p.last); await expect(job).rejects.toThrow(); p.hold = false; await c.request({ kind: 'resync' }); expect(old).toEqual(copy); const external = c.snapshot(); external.length = 0; expect(c.snapshot()).toEqual(copy); p.hold = true; const pending = c.request({ kind: 'advance', asOf: 10000 }); const stale = p.last; c.terminate(); p.deliver(stale); await expect(pending).rejects.toThrow(); });
+test('Missing delta sequence, consumer refusal, mutation isolation and stale terminate', async () => { const p = new Port(), c = trackWorker(new FvgWorkerClient(p)); await c.request({ kind: 'init', input: lifecycle }); const old = c.snapshot(), copy = structuredClone(old); p.hold = true; const job = c.request({ kind: 'advance', asOf: 9000 }); p.last.payload.sequence += 1; p.deliver(p.last); await expect(job).rejects.toThrow(); p.hold = false; await c.request({ kind: 'resync' }); expect(old).toEqual(copy); const external = c.snapshot(); external.length = 0; expect(c.snapshot()).toEqual(copy); p.hold = true; const pending = c.request({ kind: 'advance', asOf: 10000 }); const stale = p.last; c.terminate(); p.deliver(stale); await expect(pending).rejects.toThrow(); });
 test('Strict expected payload/envelope/error matrix is atomic and recoverable', async () => {
     const edits = [(r: any) => delete r.payload, (r: any) => r.payload = null, (r: any) => r.payload = false, (r: any) => r.payload = {}, (r: any) => r.payload.kind = 'other', (r: any) => r.payload.kind = 'snapshot', (r: any) => delete r.ok, (r: any) => r.ok = 'yes', (r: any) => delete r.engineId, (r: any) => { r.ok = false; delete r.payload; }, (r: any) => { r.ok = false; delete r.payload; r.error = { code: 'BOGUS', message: 'bad', resyncRequired: true }; }, (r: any) => r.error = { code: 'ENGINE', message: 'unexpected', resyncRequired: true }];
     for (const edit of edits) {
-        const p = new Port(), c = new FvgWorkerClient(p);
+        const p = new Port(), c = trackWorker(new FvgWorkerClient(p));
         expect(c.state).toBe('uninitialized');
         await c.request({ kind: 'init', input: lifecycle });
         const before = c.snapshot(), metadata = (c as any).consumer.metadata;
@@ -106,7 +108,7 @@ test('Strict expected payload/envelope/error matrix is atomic and recoverable', 
 });
 test('Fresh session, same-session resync, context compatibility, snapshot and dispose expectations', async () => {
     for (const mode of ['reset-old', 'reset-context', 'resync-new', 'init-delta', 'dispose-payload']) {
-        const p = new Port(), c = new FvgWorkerClient(p);
+        const p = new Port(), c = trackWorker(new FvgWorkerClient(p));
         await c.request({ kind: 'init', input: lifecycle });
         const old = structuredClone(p.last.payload);
         p.hold = true;
@@ -128,7 +130,7 @@ test('Fresh session, same-session resync, context compatibility, snapshot and di
         expect(() => c.snapshot()).toThrow();
         c.terminate();
     }
-    const p = new Port(), c = new FvgWorkerClient(p);
+    const p = new Port(), c = trackWorker(new FvgWorkerClient(p));
     await c.request({ kind: 'init', input: lifecycle });
     await c.request({ kind: 'dispose' });
     expect(c.state).toBe('disposed');
@@ -147,7 +149,7 @@ test('Dispatcher malformed envelopes never escape as exceptions', () => {
     }
 });
 test('Atomic local reset preflight preserves epoch/sequence/state/consumer and permits append', async () => {
-    const p = new Port(), c = new FvgWorkerClient(p);
+    const p = new Port(), c = trackWorker(new FvgWorkerClient(p));
     await c.request({ kind: 'init', input: { ...lifecycle, bars: lifecycle.bars.slice(0, 3) } });
     const before = c.snapshot(), consumer = (c as any).consumer, epoch = (c as any).epoch, seq = (c as any).seq, last = p.last;
     let rejected: Promise<void> | undefined;
@@ -166,7 +168,7 @@ test('Atomic local reset preflight preserves epoch/sequence/state/consumer and p
     c.terminate();
 });
 test('Invalid init and uncloneable local input reject without changing uninitialized state', async () => {
-    const p = new Port(), c = new FvgWorkerClient(p);
+    const p = new Port(), c = trackWorker(new FvgWorkerClient(p));
     for (const command of [{ kind: 'init', input: lifecycle, displacement: { period: 0, bodyRatio: .5, atrMultiple: 1 } }, { kind: 'init', input: { ...lifecycle, extra: () => 1 } }]) {
         let rejected: Promise<void> | undefined;
         expect(() => { rejected = c.request(command as any); }).not.toThrow();

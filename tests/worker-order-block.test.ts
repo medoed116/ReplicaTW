@@ -1,3 +1,5 @@
+import {workerCleanup} from './helpers/worker-cleanup';
+const trackWorker=workerCleanup();
 import { isDeepStrictEqual } from 'node:util';
 import { SmcWorkerClient } from '../src/trading-intelligence/workers/client';
 import { createWorkerDispatcher } from '../src/trading-intelligence/workers/dispatcher';
@@ -22,7 +24,7 @@ import * as g from './fixtures/order-block/golden';
 import { orderBlockPerformanceInput } from './fixtures/order-block/performance';
 const base: OrderBlockOptions = { structures: [{ pivot: g.obPivot }], displacement: g.obImpulse };
 async function prefixes(input: SmcInput, options: any) {
-    const p = new Port(), c = new SmcWorkerClient(p, 1000, 'order-block');
+    const p = new Port(), c = trackWorker(new SmcWorkerClient(p, 1000, 'order-block'));
     await c.request({ kind: 'init', input: { ...input, bars: [] }, options });
     for (let n = 0; n <= input.bars.length; n++) {
         if (n)
@@ -60,12 +62,12 @@ test('Source selection/pending/expiry/epsilon, gaps, cancelled breakers', async 
     narrow.bars[8].low = 12.8 + 1.5e-10;
     narrow.bars[9].low = 12.8 + .75e-10;
     await prefixes(narrow, base);
-    prefixes(g.obMirror(narrow), base);
+    await prefixes(g.obMirror(narrow), base);
     for (const tickSize of [.1, .2, 1e-8])
-        prefixes({ ...g.obLifecycle, tickSize }, base);
+        await prefixes({ ...g.obLifecycle, tickSize }, base);
     for (const scenario of ['many-candidates', 'sticky-contact'] as const) {
         const x = orderBlockPerformanceInput(45, scenario);
-        prefixes(x.input, x.options);
+        await prefixes(x.input, x.options);
     }
 });
 test('Open/delayed/packet/asOf, reset/revisions/options и immutable snapshots', async () => {

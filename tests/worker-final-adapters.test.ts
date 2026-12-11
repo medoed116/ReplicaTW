@@ -1,3 +1,5 @@
+import {workerCleanup} from './helpers/worker-cleanup';
+const trackWorker=workerCleanup();
 import { test, expect } from 'bun:test';
 import { isDeepStrictEqual } from 'node:util';
 import { SmcWorkerClient } from '../src/trading-intelligence/workers/client';
@@ -22,7 +24,7 @@ test('DR prefixes/frozen: mirrors, asymmetric, custom Fib/OTE, epsilon, exclusio
     for (const data of [input, dr.mirror(input)])
         for (const [left, right] of [[1, 1], [1, 3], [3, 1]])
             for (const fibonacci of [undefined, [1, .5, 0, .5]]) {
-                const options = { left, right, fibonacci }, c = new SmcWorkerClient(new Port(), 1000, 'dealing-range');
+                const options = { left, right, fibonacci }, c = trackWorker(new SmcWorkerClient(new Port(), 1000, 'dealing-range'));
                 await c.request({ kind: 'init', input: { ...data, bars: [] }, options });
                 for (let n = 1; n <= data.bars.length; n++) {
                     const old = c.snapshot(), copy = structuredClone(old);
@@ -40,7 +42,7 @@ test('DR prefixes/frozen: mirrors, asymmetric, custom Fib/OTE, epsilon, exclusio
             } });
 for (const adapter of ['dealing-range', 'order-block'] as const)
     test(`${adapter} atomic failures, open/delayed, budgets and recovery`, async () => {
-        const input = adapter === 'order-block' ? ob.obLifecycle : dr.lifecycle, options: any = adapter === 'order-block' ? { structures: [{ pivot: ob.obPivot }], displacement: ob.obImpulse } : { left: 1, right: 1 }, batch = (i: any) => adapter === 'order-block' ? orderBlocks(i, options) : dealingRanges(i, options), p = new Port(), c = new SmcWorkerClient(p, 1000, adapter);
+        const input = adapter === 'order-block' ? ob.obLifecycle : dr.lifecycle, options: any = adapter === 'order-block' ? { structures: [{ pivot: ob.obPivot }], displacement: ob.obImpulse } : { left: 1, right: 1 }, batch = (i: any) => adapter === 'order-block' ? orderBlocks(i, options) : dealingRanges(i, options), p = new Port(), c = trackWorker(new SmcWorkerClient(p, 1000, adapter));
         await c.request({ kind: 'init', input: { ...input, bars: [] }, options });
         const epoch = (c as any).epoch, seq = (c as any).seq, consumer = (c as any).consumer, last = p.last;
         await expect(c.request({ kind: 'reset', input: { ...input, tickSize: 1e308 }, options: adapter === 'order-block' ? { ...options, minSizeTicks: 2 } : { left: 0 } })).rejects.toThrow();
@@ -82,4 +84,4 @@ for (const adapter of ['dealing-range', 'order-block'] as const)
         expect(p.closed).toBe(true);
         expect((c as any).consumer).toBeUndefined();
     });
-test('Malformed OB registry is refused atomically before publication', async () => { const p = new Port(), c = new SmcWorkerClient(p, 1000, 'order-block'), options = { structures: [{ pivot: ob.obPivot }], displacement: ob.obImpulse }; await c.request({ kind: 'init', input: { ...ob.obLifecycle, bars: [] }, options }); const before = c.snapshot(); p.hold = true; const job = c.request({ kind: 'append', bars: ob.obLifecycle.bars, asOf: ob.obLifecycle.asOf }); p.last.payload.changes[0].value = -1; p.deliver(p.last); await expect(job).rejects.toThrow(); expect((c as any).consumer.snapshot()).toEqual(before); expect(c.state).toBe('faulted'); p.hold = false; await c.request({ kind: 'resync' }); expect(c.snapshot()).toEqual(orderBlocks(ob.obLifecycle, options)); c.terminate(); });
+test('Malformed OB registry is refused atomically before publication', async () => { const p = new Port(), c = trackWorker(new SmcWorkerClient(p, 1000, 'order-block')), options = { structures: [{ pivot: ob.obPivot }], displacement: ob.obImpulse }; await c.request({ kind: 'init', input: { ...ob.obLifecycle, bars: [] }, options }); const before = c.snapshot(); p.hold = true; const job = c.request({ kind: 'append', bars: ob.obLifecycle.bars, asOf: ob.obLifecycle.asOf }); p.last.payload.changes[0].value = -1; p.deliver(p.last); await expect(job).rejects.toThrow(); expect((c as any).consumer.snapshot()).toEqual(before); expect(c.state).toBe('faulted'); p.hold = false; await c.request({ kind: 'resync' }); expect(c.snapshot()).toEqual(orderBlocks(ob.obLifecycle, options)); c.terminate(); });
