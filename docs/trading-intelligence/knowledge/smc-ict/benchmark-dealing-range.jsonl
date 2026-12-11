@@ -1,0 +1,4 @@
+{"runtime":"1.4.5","cpu":"AMD EPYC 9V74 80-Core Processor","scope":"full dealingRanges including pivots","repeats":3,"units":"ms","limit":"cloud process, not smartphone performance or isolated memory"}
+{"count":500,"times":[4.378035000000001,1.1595720000000007,1.0826360000000008],"medianMs":1.1595720000000007,"pivots":124,"ranges":94,"events":188,"observations":294}
+{"count":5000,"times":[13.472899,7.322014000000003,7.790842999999995],"medianMs":7.790842999999995,"pivots":1174,"ranges":857,"events":1713,"observations":2703}
+{"count":50000,"times":[81.37805199999998,82.088945,62.782591],"medianMs":81.37805199999998,"pivots":11701,"ranges":8415,"events":16829,"observations":26648}

@@ -22,3 +22,4 @@ Update these documents when source code or data publication behavior changes. Ke
 
 [Balanced Price Range: строгая модель, API и состояния](knowledge/smc-ict/bpr-engine.md) · [Валидация дисбалансов](knowledge/smc-ict/imbalance-validation.md)
 [Источники и пределы авторской сверки дисбалансов](knowledge/smc-ict/imbalance-sources.md) · [Итоговые проверки этапа8](knowledge/smc-ict/imbalance-validation.md)
+[Dealing Range, Premium/Discount/EQ и OTE](knowledge/smc-ict/dealing-range-engine.md) · [Результаты этапа9](knowledge/smc-ict/dealing-range-validation.md)
