@@ -218,3 +218,11 @@ export class LiquidityWorkerClient extends SmcWorkerClient<'liquidity'> {
 }
 export function createStructureWorkerClient(timeoutMs?: number) { return new StructureWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
 export function createLiquidityWorkerClient(timeoutMs?: number) { return new LiquidityWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
+export class DealingRangeWorkerClient extends SmcWorkerClient<'dealing-range'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'dealing-range'); }
+}
+export class OrderBlockWorkerClient extends SmcWorkerClient<'order-block'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'order-block'); }
+}
+export function createDealingRangeWorkerClient(timeoutMs?: number) { return new DealingRangeWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
+export function createOrderBlockWorkerClient(timeoutMs?: number) { return new OrderBlockWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
