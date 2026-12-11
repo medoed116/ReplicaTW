@@ -1,3 +1,9 @@
+import { IncrementalDisplacementEngine } from '../smc/incremental-displacement';
+import { IncrementalPivotEngine } from '../smc/incremental-pivots';
+import { DisplacementDeltaConsumer } from '../smc/displacement-delta';
+import { PivotDeltaConsumer } from '../smc/pivot-delta';
+import { defaultDisplacement } from '../smc/displacement';
+import { pivotParameters } from '../smc/pivot-core';
 import { IncrementalFvgEngine } from '../smc/incremental-fvg';
 import { IncrementalIfvgEngine } from '../smc/incremental-ifvg';
 import { IncrementalBprEngine } from '../smc/incremental-bpr';
@@ -9,16 +15,22 @@ import { bprParameters } from '../smc/bpr';
 import { displacementParameters } from '../smc/incremental-displacement-core';
 import { nonnegative } from '../smc/contracts';
 import type { SmcInput } from '../smc/contracts';
-export type Adapter = 'fvg' | 'ifvg' | 'bpr';
-export const adapterLimits = { fvg: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, ifvg: { history: 6000, packet: 256, payloadItems: 50000, characters: 8000000 }, bpr: { history: 1000, packet: 128, payloadItems: 20000, characters: 4000000 } } as const;
+export type Adapter = 'fvg' | 'ifvg' | 'bpr' | 'displacement' | 'pivots';
+export const adapterLimits = { displacement: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, pivots: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, fvg: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, ifvg: { history: 6000, packet: 256, payloadItems: 50000, characters: 8000000 }, bpr: { history: 1000, packet: 128, payloadItems: 20000, characters: 4000000 } } as const;
 /** Граница динамического выбора адаптера; публичные команды/результаты типизированы в protocol. */
 export const adapters = {
+    displacement: { create: (i: SmcInput, c: any) => new IncrementalDisplacementEngine(i, displacementParameters(c.options === undefined ? defaultDisplacement : c.options)), consumer: (s: any) => new DisplacementDeltaConsumer(s) },
+    pivots: { create: (i: SmcInput, c: any) => new IncrementalPivotEngine(i, pivotParameters(c.options)), consumer: (s: any) => new PivotDeltaConsumer(s) },
     fvg: { create: (i: SmcInput, c: any) => new IncrementalFvgEngine(i, c.minTicks, c.displacement), consumer: (s: any) => new FvgDeltaConsumer(s) },
     ifvg: { create: (i: SmcInput, c: any) => new IncrementalIfvgEngine(i, { ...ifvgParameters({ ...c.options, fvgDisplacement: c.options?.fvgDisplacement ?? undefined }), fvgDisplacement: c.options?.fvgDisplacement ?? undefined }), consumer: (s: any) => new IfvgDeltaConsumer(s) },
     bpr: { create: (i: SmcInput, c: any) => new IncrementalBprEngine(i, { ...bprParameters({ ...c.options, fvgDisplacement: c.options?.fvgDisplacement ?? undefined }), fvgDisplacement: c.options?.fvgDisplacement ?? undefined }), consumer: (s: any) => new BprDeltaConsumer(s) }
 };
 export function contextFor(adapter: Adapter, input: SmcInput, c: any) {
     const base = { symbol: input.symbol, timeframe: input.timeframe, version: input.version, tickSize: input.tickSize };
+    if (adapter === 'displacement')
+        return { ...base, parameters: displacementParameters(c.options === undefined ? defaultDisplacement : c.options) };
+    if (adapter === 'pivots')
+        return { ...base, parameters: pivotParameters(c.options) };
     if (adapter === 'fvg') {
         nonnegative(c.minTicks ?? 1);
         nonnegative((c.minTicks ?? 1) * input.tickSize);

@@ -74,3 +74,26 @@ contextFor теперь проверяет nonnegative/finite произведе
 Конструктор общего SmcWorkerClient требует явный третий аргумент adapter, согласованный с generic A; скрытый default `'fvg' as A` удалён. Для default FVG используется совместимый FvgWorkerClient(port,timeout?). Некорректный или отсутствующий runtime adapter отклоняется до установки listeners. client.type-test.ts проверяется обычным tsc: отсутствие adapter, несовпадение generic/runtime и ошибочная типизация result должны давать ошибки компиляции. Прямые runtime и prefix тесты подтверждают соответствие result.
 
 Payload budget tests проверяют точное равенство character budget, превышение строк и ключей, вложенные histories на границе object budget и повторные aliases. Проверка character budget теперь выполняется сразу после учёта ключа, даже если значение — число. Dispatcher перед browser postMessage возвращает только structured LIMIT error без oversized payload; восстановление проверено reset с меньшей историей и subsequent append. Все численные лимиты, математические вычислители, roadmap и согласованное назначение проекта сохранены. Новые browser measurements не заявляются.
+
+## Подэтап11.3.2.3 — displacement и pivots
+
+Adapter union расширен на displacement и pivots. DisplacementWorkerClient/createDisplacementWorkerClient и PivotWorkerClient/createPivotWorkerClient используют общий SmcWorkerClient, dispatcher и module Worker entrypoint. Typed options: displacement — DisplacementOptions, defaults только при options===undefined (defaultDisplacement); pivots — обязательные PivotOptions. Context — metadata и нормализованные parameters. WorkerPayload/WorkerResult отражают DisplacementSnapshot {atr,impulses} или Pivot[]. Compile-time regressions требуют согласованный runtime adapter, обязательные pivot options и правильный result. Прежние3 адаптера и их hardening сохранены.
+
+Локальный preflight вызывает существующие displacementParameters/pivotParameters до изменения epoch/seq/state. Математика, previous ATR baseline, SMA seed/Wilder smoothing, warmup, подтверждение pivot/preliminary tail и ID не менялись. Значения/undefined передаются structured clone; preliminary может изменяться/исчезать, confirmed не мутируется без reset/revision. DisplacementDeltaConsumer и PivotDeltaConsumer переиспользуются без альтернативного расчёта.
+
+Оба новых адаптера:6000 history bars,512 packet bars,20000 уникальных payload objects/arrays,8M UTF-16 key/string characters. Бюджет включает вложенные ATR/impulses/options/pivot tail, защищает исходящий payload до postMessage, но не пик памяти внутри Worker. Превышение — explicit LIMIT/resync/reset; fallback/усечение отсутствуют. Другие бюджеты не менялись. Mobile memory/compact/chunked initial-sync gate, включая Liquidity972МБ, обязателен до UI.
+
+worker-displacement-pivots.test.ts: полные небольшие prefix comparisons с batch atr()/displacement()/pivots(), periods1/3/14/default, окна1/1,1/3,3/1,2/3, internal/swing, mirrors, flat/equal/dual, маленькие/большие/отрицательные цены, сессионные разрывы, strict undefined поля, immutable snapshots. Проверены open→closed, delayed/packet, updateSnapshot, invalid reset без отправки/смены epoch/seq/consumer, overflow/resync, cross-adapter отказ и cleanup, прямые бюджеты/восстановление. Это simulated transport; прежние fault/timeout/stale тесты общей инфраструктуры также остаются.
+
+[Реальный Chromium JSONL всех5 адаптеров](benchmark-workers-displacement-pivots.jsonl): отдельный Vite build/preview с /pricesketch/ на4179. Для displacement/pivots500/5000 все прогоны успешны, непустые ATR+impulses/confirmed+preliminary и batch equality. В JSONL поле zones для displacement означает количество impulses, для pivots — полное число pivots; atrPoints/preliminary записаны отдельно. Нагрузочные свечи чередуют направления и создают события на каждом новом баре. Непустота проверена явно.
+
+| adapter | N | init ms | append1 RTT | append10 RTT | apply10 ms | heartbeat max ms |
+|---|---:|---:|---:|---:|---:|---:|
+|displacement|500|16.3|1.9|0.7|0.4|6.7|
+|displacement|5000|56.5|1.7|1.0|0.3|20.4|
+|pivots|500|19.7|1.5|1.0|0|4.8|
+|pivots|5000|68.3|1.0|0.7|0.2|22.5|
+
+Heartbeat активен только во время request и4мс settle; RTT settle не включает. Snapshot/batch/JSON verification вне интервала heartbeat. Одиночные облачные отсчёты и округлённые timer readings, не медианы/RAM/смартфон;0мс означает ограничение разрешения. Smoke прежних адаптеров повторён: FVG500/5000, IFVG500, BPR65 успешны; IFVG5000/BPR500 — character budget skips, BPR5000 — history limit skip. Новые адаптеры пропусков не имеют. CI выполняет isolated smoke build; это не real browser CI. UI и остальные4 адаптера не реализованы.
+
+Приёмка11.3.2.3:353 pass,0 fail,55 файлов; production build, isolated smoke build и git diff --check успешны.47 относительных ссылок обновлённых документов проверены.

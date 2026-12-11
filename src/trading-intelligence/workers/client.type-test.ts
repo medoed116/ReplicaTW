@@ -18,3 +18,15 @@ function adapterTypes(port: WorkerPort) {
     void [a, b, f, i, bad];
 }
 void adapterTypes;
+function newAdapterTypes(port: WorkerPort) {
+    // @ts-expect-error Runtime adapter должен соответствовать generic.
+    new SmcWorkerClient<'displacement'>(port, 1000, 'pivots');
+    const p = new SmcWorkerClient(port, 1000, 'pivots');
+    // @ts-expect-error Pivot options обязательны.
+    p.request({ kind: 'init', input: {} as any });
+    // @ts-expect-error ATR snapshot не является массивом Pivot.
+    const wrong: import('../smc/contracts').Pivot[] = new SmcWorkerClient(port, 1000, 'displacement').snapshot();
+    const correct: import('../smc/incremental-displacement-core').DisplacementSnapshot = new SmcWorkerClient(port, 1000, 'displacement').snapshot();
+    void [wrong, correct];
+}
+void newAdapterTypes;

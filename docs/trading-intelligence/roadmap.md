@@ -213,3 +213,11 @@ pricesketch — персональный mobile-first инструмент те�
 ## Подэтап11.3.2.2 — IFVG/BPR Workers
 
 Общая инфраструктура SmcWorkerClient/dispatcher расширена descriptors IFVG/BPR, FvgWorkerClient совместим. Нормализованные options/context и Delta consumers переиспользуют принятые вычислители. Защитные payload node/character budgets и отдельный BPR history limit1000 исключают большие snapshots; ресурсные пропуски честно отражаются в browser JSONL. Реальный Vite/Chromium smoke и simulated fault/prefix/reference тесты разделены. Остальные6 адаптеров и production UI не подключены. Обязательный CI smoke build и mobile memory/compact/chunked initial-sync gate сохранены.
+
+## Подэтап11.3.2.3 — ATR/Displacement и Pivots Workers
+
+Добавлены два descriptors в общую Worker инфраструктуру: прежние displacementParameters/defaultDisplacement и pivotParameters обеспечивают atomic local preflight; Delta consumers сохраняют ATR baseline/warmup и confirmed/preliminary pivots, включая dual high→low и undefined. Новые бюджеты6000 history/512 packet/20000 payload objects/8M characters. CI smoke build сохранён; реальный Chromium smoke выполнен для всех5 адаптеров с прежними IFVG/BPR budget skips. Остальные4 адаптера и production UI не подключены. Обязательный mobile memory/compact/chunked initial-sync gate сохраняется.
+
+## Приоритетная база знаний: Classic Price Action и Profitunity
+
+Два самостоятельных приоритетных направления: **Classic Price Action Expert** (Pin Bar, Inside Bar, Outside Bar, Railroad Tracks, Reversal Bar, Engulfing, ложные пробои, комбинации в контексте тренда/поддержки/сопротивления/уровней) и **Bill Williams / Profitunity Expert** (Bullish/Bearish Divergent Bar, ангуляция, три мудреца, фрактальные пробои, Alligator, AO, AC, пять измерений рынка). [План исследований](priority-experts.md): отдельные первоисточники/версии, формальные OHLC-условия, причинность, ручные примеры. Авторские определения не смешивать с общими свечными моделями, пороги не выдумывать. Это планирование, не реализация; в deferred.md направления не переносить. Персональное mobile-first назначение и приоритет графика/разметки после11.5 сохраняются.
