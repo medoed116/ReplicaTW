@@ -1,5 +1,7 @@
+import { createLiquidityDeltaJournal } from './liquidity-delta';
+import type { LiquidityDeltaSession } from './liquidity-delta';
 import { validateInput } from './contracts';
-import type { SmcInput, SmcBar } from './contracts';
+import type { SmcInput, SmcBar, Pivot } from './contracts';
 import type { LiquidityOptions, LiquidityStats } from './liquidity-types';
 import { createLiquidityCore } from './liquidity-core';
 import { liquidityParameters } from './liquidity-options';
@@ -8,6 +10,8 @@ import { PivotConfirmationCore } from './pivot-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalLiquidityEngine {
+    private delta?: ReturnType<typeof createLiquidityDeltaJournal>;
+    private knownPivots = new Map<string, Pivot>();
     private input!: SmcInput;
     private bars: SmcBar[] = [];
     private core!: ReturnType<typeof createLiquidityCore>;
@@ -22,7 +26,13 @@ export class IncrementalLiquidityEngine {
     reset(input: SmcInput, supplied: LiquidityOptions = this.options, stats: LiquidityStats | undefined = this.stats): void {
         validateInput(input);
         const parameters = liquidityParameters(supplied), context = { ...input, bars: [] };
-        const core = createLiquidityCore(context, parameters, stats);
+        const core = createLiquidityCore(context, parameters, stats, change => {
+            if (change.kind === 'pivot') this.knownPivots.set(change.value.id, change.value);
+            this.delta?.record(change);
+        });
+        this.delta?.invalidate();
+        this.delta = undefined;
+        this.knownPivots = new Map();
         this.options = parameters;
         this.stats = stats;
         this.bars = input.bars.map(b => ({ ...b }));
@@ -90,6 +100,13 @@ export class IncrementalLiquidityEngine {
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openDeltaSession(capacity = 4096): LiquidityDeltaSession {
+        const context = {symbol:this.input.symbol,timeframe:this.input.timeframe,version:this.input.version,tickSize:this.input.tickSize,parameters:this.core.result.parameters};
+        const journal = createLiquidityDeltaJournal(context, () => ({processedBars:this.cursor,asOf:this.input.asOf}), () => ({pivots:this.knownPivots.values(),result:this.core.result}), capacity);
+        this.delta?.invalidate();
+        this.delta = journal;
+        return journal.session;
     }
     snapshot(): ReturnType<typeof createLiquidityCore>['result'] { return structuredClone(this.core.result); }
 }

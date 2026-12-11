@@ -57,3 +57,6 @@ export type { PivotDeltaContext, PivotDeltaHeader, PivotDeltaChange, PivotDeltaS
 
 export {StructureDeltaConsumer} from './structure-delta';
 export type {StructureDeltaContext,StructureDeltaHeader,StructureDeltaChange,StructureDeltaSnapshot,StructureDeltaUpdate,StructureDeltaSession,StructureLevelData,StructureStateData} from './structure-delta';
+
+export { LiquidityDeltaConsumer } from './liquidity-delta';
+export type { LiquidityDeltaContext, LiquidityDeltaChange, LiquidityDeltaHeader, LiquidityDeltaSnapshot, LiquidityDeltaUpdate, LiquidityDeltaSession, LiquidityGeometryData } from './liquidity-delta';
