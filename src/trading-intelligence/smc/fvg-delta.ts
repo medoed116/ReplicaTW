@@ -1,3 +1,4 @@
+import { identity, epsilon } from './contracts';
 import { createDeltaJournal, DeltaContinuity } from './delta-session';
 import type { DisplacementOptions, FvgZone, FvgTransition } from './contracts';
 import { displacementParameters } from './incremental-displacement-core';
@@ -117,4 +118,32 @@ export class FvgDeltaConsumer {
         this.continuity.commitDelta(nextHeader);
     }
     snapshot(): FvgZone[] { return structuredClone(this.zones); }
+}
+
+/** Действующие snapshot checks, borrowed graph; не создаёт consumer или snapshot clone. */
+export function validateFvgBoundedSnapshot(sync: FvgDeltaSnapshot, clock = () => { }): void {
+    new DeltaContinuity(contextKey).prepareSync(sync);
+    const ids = new Set<string>();
+    for (const z of sync.zones) {
+        clock();
+        if (!z.id || ids.has(z.id) || !Array.isArray(z.transitions) || !z.transitions.length)
+            throw new Error('Invalid snapshot zones');
+        ids.add(z.id);
+        const input = { ...sync.context, bars: [], asOf: sync.asOf }, c = sync.context;
+        if (!['bullish', 'bearish'].includes(z.direction) || ![z.low, z.high, z.midpoint, z.createdAt, z.confirmedAt, z.availableAt].every(Number.isFinite) || z.low >= z.high || z.midpoint !== z.low + (z.high - z.low) / 2 || z.confirmedAt <= z.createdAt || z.availableAt < z.confirmedAt || z.availableAt > sync.asOf || z.high - z.low + epsilon(input, z.low, z.high) < c.minTicks * c.tickSize || z.id !== identity(input, { minTicks: c.minTicks, tickSize: c.tickSize, displacement: c.displacement === null ? null : displacementParameters(c.displacement) }, `fvg/${z.direction}/${z.createdAt}`))
+            throw new Error('Invalid FVG geometry/identity/time');
+        let previous: FvgTransition | undefined;
+        for (const t of z.transitions) {
+            clock();
+            if (!Number.isSafeInteger(t.index) || t.index < 2 || t.index >= sync.processedBars || ![t.confirmedAt, t.availableAt, t.depth].every(Number.isFinite) || t.depth < 0 || t.depth > 1 || t.confirmedAt > t.availableAt || t.availableAt > sync.asOf || typeof t.overlap !== 'boolean' || typeof t.gap !== 'boolean' || t.overlap && t.gap || !['active', 'touched', 'partial', 'filled', 'invalidated'].includes(t.state))
+                throw new Error('Invalid FVG transition');
+            if (!previous) {
+                if (t.state !== 'active' || t.depth !== 0 || t.overlap || t.gap || t.confirmedAt !== z.confirmedAt || t.availableAt !== z.availableAt)
+                    throw new Error('Invalid FVG creation');
+            }
+            else if (t.index <= previous.index || t.confirmedAt <= previous.confirmedAt || t.availableAt < previous.availableAt || t.depth < previous.depth || ['filled', 'invalidated'].includes(previous.state) || t.state === 'active' || t.state === 'filled' && t.depth !== 1 || t.state === 'partial' && !(t.depth > 0 && t.depth < 1))
+                throw new Error('Invalid FVG lifecycle');
+            previous = t;
+        }
+    }
 }
