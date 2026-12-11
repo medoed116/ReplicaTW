@@ -30,3 +30,16 @@ function newAdapterTypes(port: WorkerPort) {
     void [wrong, correct];
 }
 void newAdapterTypes;
+function structureLiquidityTypes(port: WorkerPort) {
+    const s = new SmcWorkerClient(port, 1000, 'structure');
+    // @ts-expect-error Pivot options обязательны для structure.
+    s.request({ kind: 'init', input: {} as any });
+    // @ts-expect-error Runtime adapter и generic не могут различаться.
+    new SmcWorkerClient<'liquidity'>(port, 1000, 'structure');
+    const r: ReturnType<typeof import('../smc/structure').structure> = s.snapshot();
+    const l: import('../smc/liquidity-types').LiquidityResult = new SmcWorkerClient(port, 1000, 'liquidity').snapshot();
+    // @ts-expect-error Liquidity result не является StructureResult.
+    const wrong: ReturnType<typeof import('../smc/structure').structure> = l;
+    void [r, l, wrong];
+}
+void structureLiquidityTypes;

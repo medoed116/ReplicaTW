@@ -97,3 +97,39 @@ worker-displacement-pivots.test.ts: полные небольшие prefix compa
 Heartbeat активен только во время request и4мс settle; RTT settle не включает. Snapshot/batch/JSON verification вне интервала heartbeat. Одиночные облачные отсчёты и округлённые timer readings, не медианы/RAM/смартфон;0мс означает ограничение разрешения. Smoke прежних адаптеров повторён: FVG500/5000, IFVG500, BPR65 успешны; IFVG5000/BPR500 — character budget skips, BPR5000 — history limit skip. Новые адаптеры пропусков не имеют. CI выполняет isolated smoke build; это не real browser CI. UI и остальные4 адаптера не реализованы.
 
 Приёмка11.3.2.3:353 pass,0 fail,55 файлов; production build, isolated smoke build и git diff --check успешны.47 относительных ссылок обновлённых документов проверены.
+
+## Подэтап11.3.2.4 — Market Structure / Liquidity
+
+Добавлены StructureWorkerClient/createStructureWorkerClient и LiquidityWorkerClient/createLiquidityWorkerClient в общую инфраструктуру; прежние5 адаптеров совместимы. Typed options: structure требует `{pivot:PivotOptions,structure?:StructureOptions|number}`, liquidity принимает LiquidityOptions/defaults. Result — ReturnType<typeof structure> или LiquidityResult. Compile-time regressions запрещают отсутствие обязательного pivot, generic/runtime mismatch и неверный result.
+
+Atomic local preflight переиспользует pivotParameters/structureParameters/liquidityParameters до epoch/seq/state. Structure сохраняет legacy numeric semantics: например0 означает strict beyond/last с нулевыми tick-порогами, а не default object. Нормализованный контекст содержит pivotOptions/structureOptions; sameContext отдельно собирает эту форму. Проверки finite/nonnegative tick-products Structure выполнены structureParameters; для Liquidity проверяются penetration/sweepReturn/run/invalidation ×tickSize из начального core contract и ticks-tolerance ×tickSize. Nested pivot streams/ATR period/tolerance/age/group параметры нормализуются прежним liquidityParameters. Data-dependent переполнения percent/ATR tolerance и ценовых полос остаются runtime engine ошибками; main thread не пересчитывает pivots/ATR ради preflight. Принятые engines/cores, математика и ID не менялись.
+
+Delta consumers сохраняют confirmed pivots, structural/protected activations, приоритет CHoCH, BOS, multi-stream liquidity, previous ATR baseline, revision/memberCount, активации, offsets и history/events aliases. Transport — structured clone, без JSON serializer. Полные snapshots являются отделёнными графами. Shared fault/session/epoch/ready-only/backpressure/cleanup/overflow/resync контракты не менялись.
+
+Новые защитные бюджеты:
+
+| adapter | history | packet | distinct payload nodes | UTF-16 key/string characters |
+|---|---:|---:|---:|---:|
+|structure|6000|256|20000|4000000|
+|liquidity|1000|128|20000|4000000|
+
+Лимиты выбраны до benchmark и не повышались ради успешного результата. Nested traversal перед postMessage включает states, registries, geometries, activations и histories/events, учитывает aliases один раз по объекту. Character budget не равен bytes/RAM; Worker мог уже материализовать результат до проверки. При LIMIT нет большого payload в main thread, требуется resync либо reset меньшей историей. Liquidity972МБ на50k из прежнего этапа остаётся обязательным mobile memory/compact/chunked stress gate; нынешний pilot не разрешает такую историю. Прежние бюджеты не менялись.
+
+worker-structure-liquidity.test.ts сравнивает каждый небольшой prefix с batch и неизменёнными referenceStructure/referenceLiquidity; отдельно строгие значения/undefined и взаимно однозначный граф aliases. Матрицы: last/protected/legacy numeric, CHoCH reactivation high14, asymmetric/dual/equal, mirrors, single/group и multi-stream, ticks/percent/ATR1/3/14, expansion/reset/expiry/sweep/run/retest, delayed/open/packet/updateSnapshot, invalid init/reset с неизменными счётчиками/consumer/отсутствием отправки, valid append, overflow/resync, stale/cross-adapter, direct budget refusal/recovery и cleanup. Simulated EventTarget тесты не называются браузерными; прежние shared hardening tests сохраняются.
+
+### Реальный browser smoke и benchmark
+
+[Фактический Chromium JSONL всех7 адаптеров](benchmark-workers-structure-liquidity.jsonl). Отдельный Vite build/preview с /pricesketch/ на4180. Smoke сравнение улучшено до recursive value equality: порядок object keys не является различием, но наличие undefined и порядок массивов сохраняются. Проверки snapshot/batch выполняются вне heartbeat интервала. RTT не включает4мс settle; heartbeat включает request/settle, не verification. В JSONL поле zones для structure означает число structure events, для liquidity — zones.
+
+| adapter | N | init ms | append1 RTT | append10 RTT | apply10 | max heartbeat |
+|---|---:|---:|---:|---:|---:|---:|
+|structure|65|25.4|1.1|0.8|0.2|9.3|
+|structure|500|23.0|0.7|0.8|0.2|10.7|
+|liquidity|65|19.9|1.4|0.8|0.2|4.0|
+|liquidity|500|48.4|1.1|1.5|0.2|12.4|
+
+Все указанные прогоны непустые и равны batch. Structure5000 — character budget skip; Liquidity5000 — history limit skip.65 — самостоятельный меньший smoke, не замена успешного5000 benchmark. У прежних адаптеров сохранены IFVG5000/BPR500 character skips и BPR5000 history skip; реальный smoke всех7 выполнен на безопасных размерах. Непроведённые измерения не объявлены успешными. Одиночные cloud samples, не медианы, не RAM/смартфон. Main-thread initial consumer всё ещё может задерживать event loop. CI сохраняет build-only smoke, real browser CI не добавлен.
+
+Mobile memory/compact/chunked initial-sync gate и приоритетные будущие Price Action/Profitunity направления сохраняются. Production UI, остальные2 Worker adapters и новые торговые методики не реализованы.
+
+Приёмка11.3.2.4:358 pass,0 fail,56 файлов; production build, isolated smoke build и git diff --check успешны.46 относительных ссылок обновлённых документов проверены.

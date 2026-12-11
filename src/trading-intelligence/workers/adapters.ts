@@ -1,3 +1,9 @@
+import { IncrementalStructureEngine } from '../smc/incremental-structure';
+import { IncrementalLiquidityEngine } from '../smc/incremental-liquidity';
+import { StructureDeltaConsumer } from '../smc/structure-delta';
+import { LiquidityDeltaConsumer } from '../smc/liquidity-delta';
+import { structureParameters } from '../smc/structure-core';
+import { liquidityParameters } from '../smc/liquidity-options';
 import { IncrementalDisplacementEngine } from '../smc/incremental-displacement';
 import { IncrementalPivotEngine } from '../smc/incremental-pivots';
 import { DisplacementDeltaConsumer } from '../smc/displacement-delta';
@@ -15,10 +21,12 @@ import { bprParameters } from '../smc/bpr';
 import { displacementParameters } from '../smc/incremental-displacement-core';
 import { nonnegative } from '../smc/contracts';
 import type { SmcInput } from '../smc/contracts';
-export type Adapter = 'fvg' | 'ifvg' | 'bpr' | 'displacement' | 'pivots';
-export const adapterLimits = { displacement: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, pivots: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, fvg: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, ifvg: { history: 6000, packet: 256, payloadItems: 50000, characters: 8000000 }, bpr: { history: 1000, packet: 128, payloadItems: 20000, characters: 4000000 } } as const;
+export type Adapter = 'fvg' | 'ifvg' | 'bpr' | 'displacement' | 'pivots' | 'structure' | 'liquidity';
+export const adapterLimits = { structure: { history: 6000, packet: 256, payloadItems: 20000, characters: 4000000 }, liquidity: { history: 1000, packet: 128, payloadItems: 20000, characters: 4000000 }, displacement: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, pivots: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, fvg: { history: 6000, packet: 512, payloadItems: 20000, characters: 8000000 }, ifvg: { history: 6000, packet: 256, payloadItems: 50000, characters: 8000000 }, bpr: { history: 1000, packet: 128, payloadItems: 20000, characters: 4000000 } } as const;
 /** Граница динамического выбора адаптера; публичные команды/результаты типизированы в protocol. */
 export const adapters = {
+    structure: { create: (i: SmcInput, c: any) => new IncrementalStructureEngine(i, pivotParameters(c.options.pivot), structureParameters(i, c.options.structure)), consumer: (s: any) => new StructureDeltaConsumer(s) },
+    liquidity: { create: (i: SmcInput, c: any) => new IncrementalLiquidityEngine(i, liquidityParameters(c.options)), consumer: (s: any) => new LiquidityDeltaConsumer(s) },
     displacement: { create: (i: SmcInput, c: any) => new IncrementalDisplacementEngine(i, displacementParameters(c.options === undefined ? defaultDisplacement : c.options)), consumer: (s: any) => new DisplacementDeltaConsumer(s) },
     pivots: { create: (i: SmcInput, c: any) => new IncrementalPivotEngine(i, pivotParameters(c.options)), consumer: (s: any) => new PivotDeltaConsumer(s) },
     fvg: { create: (i: SmcInput, c: any) => new IncrementalFvgEngine(i, c.minTicks, c.displacement), consumer: (s: any) => new FvgDeltaConsumer(s) },
@@ -27,6 +35,16 @@ export const adapters = {
 };
 export function contextFor(adapter: Adapter, input: SmcInput, c: any) {
     const base = { symbol: input.symbol, timeframe: input.timeframe, version: input.version, tickSize: input.tickSize };
+    if (adapter === 'structure')
+        return { ...base, pivotOptions: pivotParameters(c.options.pivot), structureOptions: structureParameters(input, c.options.structure) };
+    if (adapter === 'liquidity') {
+        const parameters = liquidityParameters(c.options);
+        for (const value of [parameters.penetrationTicks, parameters.sweepReturnTicks, parameters.runTicks, parameters.invalidationTicks])
+            nonnegative(value * input.tickSize);
+        if (parameters.tolerance.mode === 'ticks')
+            nonnegative(parameters.tolerance.value * input.tickSize);
+        return { ...base, parameters };
+    }
     if (adapter === 'displacement')
         return { ...base, parameters: displacementParameters(c.options === undefined ? defaultDisplacement : c.options) };
     if (adapter === 'pivots')
@@ -48,7 +66,7 @@ export function contextFor(adapter: Adapter, input: SmcInput, c: any) {
 export function sameContext(adapter: Adapter, a: any, b: any) {
     if (!a || !b)
         return false;
-    return JSON.stringify(contextFor(adapter, a, adapter === 'fvg' ? { minTicks: a.minTicks, displacement: a.displacement } : { options: a.parameters })) === JSON.stringify(contextFor(adapter, b, adapter === 'fvg' ? { minTicks: b.minTicks, displacement: b.displacement } : { options: b.parameters }));
+    return JSON.stringify(contextFor(adapter, a, adapter === 'structure' ? { options: { pivot: a.pivotOptions, structure: a.structureOptions } } : adapter === 'fvg' ? { minTicks: a.minTicks, displacement: a.displacement } : { options: a.parameters })) === JSON.stringify(contextFor(adapter, b, adapter === 'structure' ? { options: { pivot: b.pivotOptions, structure: b.structureOptions } } : adapter === 'fvg' ? { minTicks: b.minTicks, displacement: b.displacement } : { options: b.parameters }));
 }
 /** Считаем вложенные histories/events и строки без JSON-сериализации, с ранним отказом. */
 export function checkPayload(adapter: Adapter, value: unknown) {

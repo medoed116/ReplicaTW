@@ -210,3 +210,11 @@ export class PivotWorkerClient extends SmcWorkerClient<'pivots'> {
 }
 export function createDisplacementWorkerClient(timeoutMs?: number) { return new DisplacementWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
 export function createPivotWorkerClient(timeoutMs?: number) { return new PivotWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
+export class StructureWorkerClient extends SmcWorkerClient<'structure'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'structure'); }
+}
+export class LiquidityWorkerClient extends SmcWorkerClient<'liquidity'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'liquidity'); }
+}
+export function createStructureWorkerClient(timeoutMs?: number) { return new StructureWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
+export function createLiquidityWorkerClient(timeoutMs?: number) { return new LiquidityWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
