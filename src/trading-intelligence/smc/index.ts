@@ -19,3 +19,5 @@ export { balancedPriceRanges } from './bpr';
 export type { BprOptions, BprParameters, BprResult, BprZone, BprEvent, BprState, BprEventKind, BprPosition } from './bpr';
 export { dealingRanges, classifyDealingRangePrice } from './dealing-range';
 export type { DealingRangeOptions, DealingRangeParameters, DealingRangeResult, DealingRangeVersion, DealingRangeEvent, DealingRangeObservation, DealingRangeExclusion, DealingRangePosition, DealingRangeEventKind } from './dealing-range';
+export { createMtfTimeline, synchronizeTimeframes } from './multi-timeframe';
+export type { MtfSource, MtfDescriptor, MtfRecord, MtfTimeline, MtfOptions, MtfParameters, MtfDecision, MtfResult } from './multi-timeframe';
