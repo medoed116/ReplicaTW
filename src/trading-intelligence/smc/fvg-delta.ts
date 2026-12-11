@@ -130,7 +130,7 @@ export class FvgDeltaConsumer {
 }
 
 /** Действующие snapshot checks, borrowed graph; не создаёт consumer или snapshot clone. */
-export function validateFvgBoundedSnapshot(sync: FvgDeltaSnapshot, clock = () => { }): void {
+export function validateFvgBoundedSnapshot(sync: FvgDeltaSnapshot, clock = () => { }, prepare = false): FvgDeltaConsumer | undefined {
     new DeltaContinuity(contextKey).prepareSync(sync);
     const ids = new Set<string>();
     for (const z of sync.zones) {
@@ -155,4 +155,5 @@ export function validateFvgBoundedSnapshot(sync: FvgDeltaSnapshot, clock = () =>
             previous = t;
         }
     }
+    return prepare ? FvgDeltaConsumer.adoptBounded(sync) : undefined;
 }

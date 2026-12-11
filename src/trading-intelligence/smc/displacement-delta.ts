@@ -69,10 +69,11 @@ export class DisplacementDeltaConsumer {
         consumer.loadSnapshot(sync, true);
         return consumer;
     }
-    static validateBounded(sync: DisplacementDeltaSnapshot, clock = () => {}): void {
+    static validateBounded(sync: DisplacementDeltaSnapshot, clock = () => {}): DisplacementDeltaConsumer {
         const validator = Object.create(DisplacementDeltaConsumer.prototype) as DisplacementDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);
         validator.loadSnapshot(sync, true, clock);
+        return validator;
     }
     synchronize(sync: DisplacementDeltaSnapshot): void { this.loadSnapshot(sync, false); }
     private loadSnapshot(sync: DisplacementDeltaSnapshot, borrowed: boolean, clock = () => {}): void {

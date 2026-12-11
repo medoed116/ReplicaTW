@@ -135,10 +135,11 @@ export class DealingRangeDeltaConsumer {
         consumer.loadSnapshot(sync, true);
         return consumer;
     }
-    static validateBounded(sync: DealingRangeDeltaSnapshot, clock = () => {}): void {
+    static validateBounded(sync: DealingRangeDeltaSnapshot, clock = () => {}): DealingRangeDeltaConsumer {
         const validator = Object.create(DealingRangeDeltaConsumer.prototype) as DealingRangeDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);
         validator.loadSnapshot(sync, true, clock);
+        return validator;
     }
     synchronize(sync: DealingRangeDeltaSnapshot): void { this.loadSnapshot(sync, false); }
     private loadSnapshot(sync: DealingRangeDeltaSnapshot, borrowed: boolean, clock = () => {}): void {

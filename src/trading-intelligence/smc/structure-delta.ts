@@ -139,10 +139,11 @@ export class StructureDeltaConsumer {
         consumer.loadSnapshot(sync, true);
         return consumer;
     }
-    static validateBounded(sync: StructureDeltaSnapshot, clock = () => {}): void {
+    static validateBounded(sync: StructureDeltaSnapshot, clock = () => {}): StructureDeltaConsumer {
         const validator = Object.create(StructureDeltaConsumer.prototype) as StructureDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);
         validator.loadSnapshot(sync, true, clock);
+        return validator;
     }
     synchronize(sync: StructureDeltaSnapshot): void { this.loadSnapshot(sync, false); }
     private loadSnapshot(sync: StructureDeltaSnapshot, borrowed: boolean, clock = () => {}): void {

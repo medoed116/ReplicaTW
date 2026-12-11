@@ -1,3 +1,4 @@
+import { preflightInputLimits } from './input-preflight';
 import { adapters, adapterLimits, contextFor, sameContext } from './adapters';
 import type { Adapter } from './adapters';
 import type { WorkerResult } from './protocol';
@@ -141,6 +142,7 @@ export class SmcWorkerClient<A extends Adapter> {
         let context: any;
         // Локальный preflight не меняет identity, счётчики, состояние или consumer.
         try {
+            preflightInputLimits(this.adapter,command);
             prepared = structuredClone(command);
             if (('input' in prepared && prepared.input.bars.length > adapterLimits[this.adapter].history) || (prepared.kind === 'append' && prepared.bars.length > adapterLimits[this.adapter].packet))
                 throw new Error('LIMIT: pilot input');

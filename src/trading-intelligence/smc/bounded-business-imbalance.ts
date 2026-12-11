@@ -17,8 +17,8 @@ function sources(r: any, h: any, clock: () => void, stamp: (v: any, o?: boolean)
     }
     return unique<any>(r.sourceFvgs, clock);
 }
-export function validateIfvgBusiness(h: any, clock: () => void): void {
-    IfvgDeltaConsumer.validateBounded(h, clock);
+export function validateIfvgBusiness(h: any, clock: () => void): IfvgDeltaConsumer {
+    const consumer=IfvgDeltaConsumer.validateBounded(h, clock);
     const r = h.result, c = h.context, p = c.parameters;
     resultContext(r, c);
     const stamp = stampRegistry(h, clock), ss = sources(r, h, clock, stamp), obs = unique<any>(r.observations, clock), candidates = unique<any>(r.candidates, clock), zones = unique<any>(r.zones, clock);
@@ -107,9 +107,10 @@ export function validateIfvgBusiness(h: any, clock: () => void): void {
     }
     check(byCandidate.size === confirmed.size, 'IFVG zone coverage');
     function geometry(v: any, s: any) { check(v.low === s.low && v.high === s.high && v.ce === s.midpoint && v.direction === (s.direction === 'bullish' ? 'bearish' : 'bullish'), 'IFVG geometry/direction'); }
+    return consumer;
 }
-export function validateBprBusiness(h: any, clock: () => void): void {
-    BprDeltaConsumer.validateBounded(h, clock);
+export function validateBprBusiness(h: any, clock: () => void): BprDeltaConsumer {
+    const consumer=BprDeltaConsumer.validateBounded(h, clock);
     const r = h.result, c = h.context, p = c.parameters;
     resultContext(r, c);
     const stamp = stampRegistry(h, clock), ss = sources(r, h, clock, stamp), key = identity({ ...c, bars: [], asOf: 0 }, { ...p, tickSize: c.tickSize }, 'bpr');
@@ -165,4 +166,5 @@ export function validateBprBusiness(h: any, clock: () => void): void {
         if (prev.state !== 'expired')
             check(p.maxAgeBars === undefined || h.processedBars - 1 <= z.index + p.maxAgeBars, 'BPR missing expiry');
     }
+    return consumer;
 }

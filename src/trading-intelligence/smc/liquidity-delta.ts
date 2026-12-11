@@ -90,6 +90,13 @@ export class LiquidityDeltaConsumer {
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: LiquidityDeltaSnapshot) { this.synchronize(sync); }
     get metadata(): LiquidityDeltaHeader { return this.continuity.metadata; }
+    static adoptValidated(sync: LiquidityDeltaSnapshot, state: LiquidityDeltaConsumerState): LiquidityDeltaConsumer {
+        const consumer=Object.create(LiquidityDeltaConsumer.prototype) as LiquidityDeltaConsumer;
+        consumer.continuity=new DeltaContinuity(contextKey);
+        const h=consumer.continuity.prepareSync(sync);
+        consumer.result=state.result;consumer.pivots=state.pivots;consumer.zones=state.zones;consumer.geometries=state.geometries;consumer.activations=state.activations;consumer.eventIds=state.eventIds;
+        consumer.continuity.commitSync(h);return consumer;
+    }
     static adoptBounded(sync: LiquidityDeltaSnapshot): LiquidityDeltaConsumer {
         const consumer=Object.create(LiquidityDeltaConsumer.prototype) as LiquidityDeltaConsumer;
         consumer.continuity=new DeltaContinuity(contextKey);
@@ -294,7 +301,7 @@ function buildLiquiditySnapshot(sync: LiquidityDeltaSnapshot, h: LiquidityDeltaH
     empty.apply(iterator(), h);
     return empty;
 }
-export function validateLiquidityBoundedSnapshot(sync: LiquidityDeltaSnapshot, clock = () => { }): void {
+export function validateLiquidityBoundedSnapshot(sync: LiquidityDeltaSnapshot, clock = () => { }, prepare = false): LiquidityDeltaConsumer | undefined {
     const dense = (values: unknown): void => {
         if (!Array.isArray(values)) throw new Error('Invalid liquidity collection');
         let count = 0;
@@ -311,5 +318,6 @@ export function validateLiquidityBoundedSnapshot(sync: LiquidityDeltaSnapshot, c
         for (const geometry of zone.geometries) dense(geometry.addedPivotIds);
     }
     const h = new DeltaContinuity(contextKey).prepareSync(sync);
-    buildLiquiditySnapshot(sync, h, false, clock);
+    const state=buildLiquiditySnapshot(sync, h, false, clock);
+    return prepare ? LiquidityDeltaConsumer.adoptValidated(sync,state) : undefined;
 }

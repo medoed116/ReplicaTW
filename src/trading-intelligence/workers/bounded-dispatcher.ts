@@ -13,7 +13,7 @@ export function createBoundedWorkerDispatcher() {
     const start = () => {
         closeSync();
         closeSession();
-        producer = engine.openBoundedSync();
+        producer = engine.openBoundedSync({chunkNodes:64,chunkEdges:256,chunkBytes:65536,chunkUtf8:32768});
         // Новая bounded lineage не переносит накопленные retired sessions.
         timer = setTimeout(() => { closeSync(); closeSession(); }, producer.budgets.elapsedMs);
         return { kind: 'checkpoint' as const, checkpoint: producer.checkpoint };
