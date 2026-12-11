@@ -34,3 +34,4 @@
 - [Этап9: ручные тесты и простой benchmark](dealing-range-validation.md)
 - [Multi-Timeframe: время решений, timeline и API](multi-timeframe-engine.md)
 - [Этап10: независимая синхронизация и замеры](multi-timeframe-validation.md)
+- [Compact History v1: обратимый словарь ID и объектный граф](compact-history.md)
