@@ -1,3 +1,5 @@
+import { createBprDeltaJournal } from './bpr-delta';
+import type { BprDeltaSession } from './bpr-delta';
 import { nonnegative, validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
 import type { BprOptions, BprResult } from './bpr';
@@ -9,6 +11,7 @@ import { DisplacementCore } from './incremental-displacement-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalBprEngine {
+    private delta?: ReturnType<typeof createBprDeltaJournal>;
     private input!: SmcInput;
     private bars: SmcBar[] = [];
     private sources!: FvgCore;
@@ -28,13 +31,15 @@ export class IncrementalBprEngine {
             nonnegative(n * input.tickSize);
         const normalized: BprOptions = { ...p, fvgDisplacement: p.fvgDisplacement ?? undefined };
         const displacement = normalized.fvgDisplacement ? new DisplacementCore({ ...input, bars: [] }, normalized.fvgDisplacement) : undefined;
+        this.delta?.invalidate();
+        this.delta = undefined;
         this.options = normalized;
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.sources = new FvgCore({ ...this.input, bars: [] }, p.minFvgTicks, p.fvgDisplacement ?? undefined);
         this.displacement = displacement;
         this.previousImpulse = false;
-        this.core = createBprCore({ ...this.input, bars: [] }, p, this.sources.zones);
+        this.core = createBprCore({ ...this.input, bars: [] }, p, this.sources.zones, change => this.delta?.record(change));
         this.cursor = 0;
         this.received = -Infinity;
         this.drain();
@@ -56,7 +61,7 @@ export class IncrementalBprEngine {
                 this.displacement.push(b, this.received);
                 this.previousImpulse = this.displacement.result.impulses.length !== before;
             }
-            this.sources.push(b, this.received, canCreate, change => changes.push(change));
+            this.sources.push(b, this.received, canCreate, change => { changes.push(change); this.delta?.source(change); });
             this.core.push(b, this.received, changes);
             this.cursor++;
         }
@@ -99,6 +104,12 @@ export class IncrementalBprEngine {
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openDeltaSession(maxChanges = 4096): BprDeltaSession {
+        const next = createBprDeltaJournal({ symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, parameters: this.core.result.parameters }, () => ({ processedBars: this.cursor, asOf: this.input.asOf }), () => this.snapshot(), maxChanges);
+        this.delta?.invalidate();
+        this.delta = next;
+        return next.session;
     }
     snapshot(): BprResult { return structuredClone(this.core.result); }
 }

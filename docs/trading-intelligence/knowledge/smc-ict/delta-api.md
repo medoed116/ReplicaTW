@@ -1,6 +1,6 @@
-# Delta API v1 — FVG и IFVG (11.3.1.1–11.3.1.2)
+# Delta API v1 — FVG, IFVG и BPR
 
-Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG и IFVG; BPR, Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для обоих адаптеров.
+Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG, IFVG и BPR; Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для трёх адаптеров.
 
 ## Session и сообщения
 
@@ -84,3 +84,36 @@ Typed `IfvgDeltaChange`:
 |constant-contact|50000|578.522|598.075|164089386|0.232|0.051|0.098|489.998|393|164088993|
 
 Ordinary append10 дал29/24/9 операций на500/5000/50000. Ordinary append1 на50000 был пустым. Constant-contact имеет >30% числа свечей подтверждённых IFVG, но steady-state append1/10 не создали новых событий: payload только header. Это проверка отсутствия лишних операций при постоянном контакте, а не benchmark массовых изменений. Начальная синхронизация остаётся дорогой и большой (около150–164МБ JSON на50000); delta не снижает память самого ядра/полной истории. Один облачный прогон Bun1.4.5 с влиянием GC/JIT; RAM и смартфон не измерены.
+
+## BPR — 11.3.1.3
+
+`IncrementalBprEngine.openDeltaSession(maxChanges=4096)` и `BprDeltaConsumer` переиспользуют createDeltaJournal/DeltaContinuity без изменения контракта FVG/IFVG. Сохраняются initial sync/read/close, session/generation/sequence/processedBars/asOf, canonical same-session context, bounded unread journal, explicit reset/resync, faulted consumer и retirement. Context: symbol/timeframe/version/tickSize и нормализованные BprParameters, включая displacement. Snapshot: `{...header,kind:'snapshot',result:BprResult}`.
+
+Typed `BprDeltaChange`:
+
+- `{kind:'source-create',value:FvgZone}` — новый источник с первым active transition.
+- `{kind:'source-append',id,from,transition}` — один новый transition источника.
+- `{kind:'zone',value:Omit<BprZone,'history'>}` — новая нейтральная зона, только геометрия/ID/метаданные.
+- `{kind:'event',from,historyFrom,event:BprEvent}` — одно новое событие; from — прежняя длина result.events, historyFrom — прежняя длина history целевой зоны.
+
+Zone callback вызывается после добавления зоны, до emit created. Event callback вызывается после добавления одного объекта в events и zone.history. Пакет передаёт event ровно один раз; create-зона не дублирует его в history. Consumer при успешном apply помещает одну detached копию event в оба массива, включая created event. Source callback текущего бара предшествует BPR callbacks; порядок событий и операций совпадает с ядром. Новые пары и existing neutral lifecycle не меняются, terminal родители исключаются прежним порядком до поиска новых пар.
+
+Consumer использует ID-индексы source/zone и Set event IDs. Preflight работает только с новым payload и временными индексами новых источников/зон/длин. Проверяются duplicate create/event ID, source offsets, глобальный event offset и zone history offset. Для каждой новой зоны проверяются существование/разнотипность родителей, first/last parent IDs и их последовательность подтверждения, parentConfirmationIndices, pairId по прежнему каноническому context/parent IDs, zoneId и activationId. Для событий проверяются zoneId/pairId/activationId/event ID и единственный created event первым на индексе создания зоны. Создание зоны без created event в том же пакете отклоняется. Consumer не пересчитывает торговую математику, пригодность или геометрию исходных FVG.
+
+Любой отказ apply происходит до мутации result/metadata и требует resync. synchronize проверяет context и связи полного snapshot до commit, отклоняет duplicate/missing/inconsistent event history. Initial sync остаётся полным BprResult с прежним форматом; после JSON-сериализации потерянные object aliases восстанавливаются: consumer индексирует result.events, сверяет полные значения history в том же порядке и ссылается на канонические объекты events. Необязательные параметры нормализуются, восстанавливая прежние undefined поля после JSON. Это разрешённый полный проход initial sync; обычные append/read/apply старую историю не обходят и не копируют. snapshot() сохраняет alias graph через structuredClone; payload, ядро и опубликованные снимки изолированы друг от друга.
+
+При resync/initial snapshot полная история по-прежнему сериализуется в исходной форме (history и events могут дублировать значения в JSON). Однократная передача относится к typed delta event операциям; компактный snapshot-формат не вводится. Память полного ядра, consumer history/ID indexes и большие initial payload не устраняются. Ограничение maxChanges считает операции всех видов, в том числе zone и created event отдельно; overflow между ними приводит к resync, а не публикации частично восстановленной зоны.
+
+Тесты `tests/bpr-delta.test.ts` сравнивают каждый небольшой префикс с snapshot/batch/неизменённым referenceBpr, отдельно проверяют alias identity всех событий и JSON initial/delta transport. Покрыты multi-parent, terminal parents, expiry, gap/touch/range-span, mirrors, displacement с реально непустым BPR результатом, delayed/open/packet/updateSnapshot, continuity/overflow/reset/context, неверные parent/pair/activation/event links и offsets, duplicate/missing created, атомарный отказ и mutation isolation. Прежние FVG/IFVG API и тесты не менялись.
+
+Воспроизведение: `bun scripts/benchmark-bpr-delta.ts`. [Фактический BPR JSONL](benchmark-bpr-delta.jsonl). Ordinary500/5000/50000 и many-bpr500/5000 выполнены в отдельных процессах, проверяется непустая many-bpr нагрузка. Все10 результатов append полностью совпали со snapshot и batch; alias identity проверена отдельно по ID-индексу events. Initial sync/apply и steady-state разделены, callback copying учтено в append. После initial payload measurement вызывается GC. UTF-8 JSON bytes не являются оценкой RAM.
+
+| Сценарий | N | Initial sync мс | Initial apply мс | Initial байт | Append10 | Extract10 | Apply10 | Snapshot10 | Delta10 байт | Snapshot10 байт | Events10 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|ordinary|500|1.288|3.011|718674|0.291|0.013|0.083|0.747|3322|720224|0|
+|ordinary|5000|14.207|31.062|8057216|0.348|0.018|0.323|9.389|22338|8097899|6|
+|ordinary|50000|292.852|585.893|72377645|0.572|0.05|1.191|92.493|1448|72377869|0|
+|many-bpr|500|15.282|45.835|17096692|2.3|0.02|0.306|9.526|67748|17228129|26|
+|many-bpr|5000|195.73|587.115|174689015|1.902|0.022|1.473|106.805|57772|174800866|22|
+
+Все запрошенные размеры завершились без ресурсных пропусков. Many-bpr50000 не запускался (не входит в объём). Ordinary append10 на500/50000 не содержит новых BPR events, но содержит source изменения; ordinary5000 передал6 событий. Many-bpr append10 передал26/22 события на500/5000. Это фактическая нагрузка, не универсальный коэффициент ускорения. Initial payload many-bpr5000 около175МБ, ordinary50000 около72МБ. Один облачный прогон Bun1.4.5 с влиянием GC/JIT; RAM и смартфон не измерены. BPR delta не означает уменьшения памяти самого расчёта.

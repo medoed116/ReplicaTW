@@ -1,3 +1,4 @@
+import type { BprCoreChange } from './bpr-changes';
 import { epsilon, identity } from './contracts';
 import type { SmcInput, SmcBar, FvgZone } from './contracts';
 import type { BprParameters, BprResult, BprZone, BprEvent, BprState, BprEventKind, BprPosition } from './bpr';
@@ -13,7 +14,7 @@ interface Runtime {
     coversRange: boolean;
 }
 /** Единое ядро batch/incremental; changes содержат только текущий FVG-шаг. */
-export function createBprCore(input: SmcInput, p: BprParameters, sourceFvgs: FvgZone[]) {
+export function createBprCore(input: SmcInput, p: BprParameters, sourceFvgs: FvgZone[], notify?: (change: BprCoreChange) => void) {
     let current: SmcBar, arrival = 0, count = 0;
     const key = identity(input, { ...p, tickSize: input.tickSize }, 'bpr');
     const result: BprResult = { symbol: input.symbol, timeframe: input.timeframe, version: input.version, tickSize: input.tickSize, parameters: p, sourceFvgs, zones: [], events: [] };
@@ -36,6 +37,7 @@ export function createBprCore(input: SmcInput, p: BprParameters, sourceFvgs: Fvg
             simultaneousId: `${key}/bar/${i}`, intrabarOrder: 'unknown' };
         z.history.push(e);
         result.events.push(e);
+        notify?.({ kind: 'event', from: result.events.length - 1, historyFrom: z.history.length - 1, event: e });
     };
     const removeParent = (id: string) => { parents.delete(id); bulls.delete(id); bears.delete(id); };
     const watch = (r: Runtime, pos: BprPosition) => {
@@ -135,6 +137,10 @@ export function createBprCore(input: SmcInput, p: BprParameters, sourceFvgs: Fvg
                         low, high, width, ce: low + width / 2, history: [] };
                     const r: Runtime = { zone: z, position: null, contact: false, touchesLow: false, touchesHigh: false, coversRange: false };
                     result.zones.push(z);
+                    if (notify) {
+                        const { history, ...value } = z;
+                        notify({ kind: 'zone', value });
+                    }
                     live.set(id, r);
                     emit(r, i, 'created', 'fresh', null);
                     const e = epsilon(input, low, high);
