@@ -39,3 +39,6 @@ export { IncrementalLiquidityEngine } from './incremental-liquidity';
 export { IncrementalDealingRangeEngine } from './incremental-dealing-range';
 
 export { IncrementalOrderBlockEngine } from './incremental-order-block';
+
+export { FvgDeltaConsumer } from './fvg-delta';
+export type { FvgDeltaContext, FvgDeltaHeader, FvgDeltaChange, FvgDeltaSnapshot, FvgDeltaUpdate, FvgDeltaSession } from './fvg-delta';

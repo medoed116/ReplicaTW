@@ -49,3 +49,5 @@
 - [Incremental Dealing Range](incremental-dealing-range.md) — общее ядро, новые confirmed pivots и история версий.
 
 - [Incremental Order Blocks & Breakers](incremental-order-blocks.md) — общее replay ядро и поток зависимостей текущего бара.
+
+- [Delta API v1 / FVG](delta-api.md) — opt-in session, ограниченный журнал, resync и consumer.
