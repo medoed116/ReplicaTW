@@ -82,10 +82,11 @@ export class PivotDeltaConsumer {
         consumer.loadSnapshot(sync, true);
         return consumer;
     }
-    static validateBounded(sync: PivotDeltaSnapshot, clock = () => {}): void {
+    static validateBounded(sync: PivotDeltaSnapshot, clock = () => {}): PivotDeltaConsumer {
         const validator = Object.create(PivotDeltaConsumer.prototype) as PivotDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);
         validator.loadSnapshot(sync, true, clock);
+        return validator;
     }
     synchronize(sync: PivotDeltaSnapshot): void { this.loadSnapshot(sync, false); }
     private loadSnapshot(sync: PivotDeltaSnapshot, borrowed: boolean, clock = () => {}): void {

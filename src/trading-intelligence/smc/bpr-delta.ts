@@ -81,10 +81,11 @@ export class BprDeltaConsumer {
         consumer.loadSnapshot(sync, true);
         return consumer;
     }
-    static validateBounded(sync: BprDeltaSnapshot, clock = () => {}): void {
+    static validateBounded(sync: BprDeltaSnapshot, clock = () => {}): BprDeltaConsumer {
         const validator = Object.create(BprDeltaConsumer.prototype) as BprDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);
         validator.loadSnapshot(sync, true, clock);
+        return validator;
     }
     synchronize(sync: BprDeltaSnapshot): void { this.loadSnapshot(sync, false); }
     private loadSnapshot(sync: BprDeltaSnapshot, borrowed: boolean, clock = () => {}): void {

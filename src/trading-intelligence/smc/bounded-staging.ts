@@ -42,6 +42,7 @@ const encoder = new TextEncoder();
 export class BoundedStagingConsumer<A extends BoundedAdapter> {
     readonly budgets: Readonly<SyncBudgets>;
     private stage?: Stage;
+    private prepared:any;
     private validationMs = 0;
     get metrics() { return { validationMs: this.validationMs }; }
     private published?: Readonly<StagingPublication<A>>;
@@ -49,14 +50,14 @@ export class BoundedStagingConsumer<A extends BoundedAdapter> {
     private generation = 0;
     private sessions = new Set<string>();
     private status: 'uninitialized' | 'staging' | 'validated' | 'ready' | 'faulted' | 'cancelled' | 'disposed' = 'uninitialized';
-    constructor(readonly adapter: A, options?: SyncOptions) {
+    constructor(readonly adapter: A, options?: SyncOptions, private prepareLive = false) {
         if (!['fvg', 'ifvg', 'bpr', 'displacement', 'pivots', 'structure', 'liquidity', 'dealing-range', 'order-block'].includes(adapter))
             fail('adapter');
         this.budgets = Object.freeze(syncOptions(options));
     }
     get state() { return this.status; }
     get diagnostics() { return { stagingNodes: this.stage?.nodes.length ?? 0, stagingSlots: this.stage?.slots ?? 0, timerActive: !!this.stage?.timer, retiredSessionMetadata: this.sessions.size }; }
-    private clear() { if (this.stage) {
+    private clear() { this.prepared=undefined; if (this.stage) {
         clearTimeout(this.stage.timer);
         this.stage.timer = undefined;
         this.stage.nodes.length = 0;
@@ -349,18 +350,19 @@ export class BoundedStagingConsumer<A extends BoundedAdapter> {
         if (extras.includes('result') && (this.adapter === 'pivots' ? !Array.isArray(r.result) : !r.result || typeof r.result !== 'object' || Array.isArray(r.result)))
             fail('result shape');
         if (this.adapter === 'fvg')
-            validateFvgBoundedSnapshot(r as any, () => this.clock());
+            this.prepared=validateFvgBoundedSnapshot(r as any, () => this.clock(),this.prepareLive);
         if (this.adapter === 'liquidity')
-            validateLiquidityBoundedSnapshot(r as any, () => this.clock());
+            this.prepared=validateLiquidityBoundedSnapshot(r as any, () => this.clock(),this.prepareLive);
         if (this.adapter !== 'fvg' && this.adapter !== 'liquidity')
-            validateBoundedBusiness(this.adapter, r, () => this.clock());
+            this.prepared=validateBoundedBusiness(this.adapter, r, () => this.clock(),this.prepareLive);
+        if(!this.prepareLive)this.prepared=undefined;
     }
     /** Исключительная передача владения: staging-граф не публикуется, получатель принимает его атомарно. */
-    handoff<T>(accept: (payload: BoundedPayload<A>) => T): T {
+    handoff<T>(accept: (payload: BoundedPayload<A>, prepared?: any) => T): T {
         try {
             if (this.status !== 'validated' || !this.stage) fail('not validated');
             this.clock();
-            const result=accept(this.stage.root);
+            const result=accept(this.stage.root,this.prepared);
             this.clock();
             this.clear();
             this.status='uninitialized';

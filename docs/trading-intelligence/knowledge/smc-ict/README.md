@@ -61,3 +61,5 @@
 - [Все9 bounded business validators](bounded-all-business.md) — borrowed Delta checks, atomic refusal и OB continuity boundary.
 
 - [Bounded Worker Integration всех9](worker-bounded-sync.md) — chunk/ACK, staging handoff, OB registry identity bridge и live Delta.
+
+- [11.4.5 — Итоговая приёмка](final-acceptance.md) — pre-clone limits, last-Delta watermark, raw/compact/bounded Chromium и on-demand mobile diagnostics.

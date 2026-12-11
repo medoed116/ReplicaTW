@@ -10,34 +10,36 @@ import { denseBusinessGraph, resultContext, requireBusiness as check, unique, st
 import { epsilon, identity } from './contracts';
 import { canonicalEqual } from './bounded-staging-validation';
 import type { BoundedAdapter } from './bounded-sync-contracts';
-export function validateBoundedBusiness(adapter: BoundedAdapter, h: any, clock: () => void): void {
+export function validateBoundedBusiness(adapter: BoundedAdapter, h: any, clock: () => void, prepare = false): any {
     denseBusinessGraph(h, clock);
+    let consumer:any;
     if (adapter === 'ifvg')
-        validateIfvgBusiness(h, clock);
+        consumer=validateIfvgBusiness(h, clock);
     else if (adapter === 'bpr')
-        validateBprBusiness(h, clock);
+        consumer=validateBprBusiness(h, clock);
     else if (adapter === 'displacement') {
-        DisplacementDeltaConsumer.validateBounded(h, clock);
+        consumer=DisplacementDeltaConsumer.validateBounded(h, clock);
     }
     else if (adapter === 'pivots') {
-        PivotDeltaConsumer.validateBounded(h, clock);
+        consumer=PivotDeltaConsumer.validateBounded(h, clock);
         for (const p of h.result) {
             clock();
             check(canonicalEqual(p.options, h.context.parameters), 'pivot options');
         }
     }
     else if (adapter === 'structure') {
-        StructureDeltaConsumer.validateBounded(h, clock);
+        consumer=StructureDeltaConsumer.validateBounded(h, clock);
         structureMetadata(h, clock);
     }
     else if (adapter === 'dealing-range')
-        DealingRangeDeltaConsumer.validateBounded(h, clock);
+        consumer=DealingRangeDeltaConsumer.validateBounded(h, clock);
     else if (adapter === 'order-block') {
         resultContext(h.result, h.context);
-        validateOrderBlockBoundedResult(h.result, h, clock);
+        consumer=validateOrderBlockBoundedResult(h.result, h, clock, prepare);
         orderBlockMetadata(h, clock);
     }
     clock();
+    return consumer;
 }
 function structureMetadata(h: any, clock: () => void): void {
     const p = h.context.pivotOptions, o = h.context.structureOptions, input = { ...h.context, bars: [], asOf: 0 };

@@ -205,12 +205,12 @@ export class OrderBlockDeltaConsumer {
     private s!: State;
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: OrderBlockDeltaSnapshot) { this.synchronize(sync); }
-    static adoptBounded(sync: import('./bounded-sync-contracts').OrderBlockGraphBootstrap): OrderBlockDeltaConsumer {
+    static adoptBounded(sync: import('./bounded-sync-contracts').OrderBlockGraphBootstrap, clock=()=>{}): OrderBlockDeltaConsumer {
         const consumer=Object.create(OrderBlockDeltaConsumer.prototype) as OrderBlockDeltaConsumer;
         consumer.continuity=new DeltaContinuity(contextKey);
         const h=consumer.continuity.prepareSync(sync);
         const bridge=orderBlockBootstrapBridge(sync.result);
-        consumer.s=validateOrderBlockResult(sync.result,h,bridge.registry);
+        consumer.s=validateOrderBlockResult(sync.result,h,bridge.registry,clock);
         consumer.continuity.commitSync(h);
         return consumer;
     }
@@ -352,6 +352,8 @@ function validateOrderBlockResult(result: OrderBlockResult, h: DeltaHeader<Order
 
 return s;
 }
-export function validateOrderBlockBoundedResult(result: OrderBlockResult, h: DeltaHeader<OrderBlockDeltaContext>, clock = () => {}): void {
+export function validateOrderBlockBoundedResult(result: OrderBlockResult, h: DeltaHeader<OrderBlockDeltaContext>, clock = () => {}, prepare=false): OrderBlockDeltaConsumer | undefined {
+ if(prepare)return OrderBlockDeltaConsumer.adoptBounded({...h,kind:'snapshot',projection:'order-block-graph-v1',result},clock);
  const header = new DeltaContinuity(contextKey).prepareSync({...h,kind:'snapshot'}); validateOrderBlockResult(result,header,new Map(),clock);
+ return undefined;
 }

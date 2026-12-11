@@ -74,10 +74,11 @@ export class IfvgDeltaConsumer {
         consumer.loadSnapshot(sync, true);
         return consumer;
     }
-    static validateBounded(sync: IfvgDeltaSnapshot, clock = () => {}): void {
+    static validateBounded(sync: IfvgDeltaSnapshot, clock = () => {}): IfvgDeltaConsumer {
         const validator = Object.create(IfvgDeltaConsumer.prototype) as IfvgDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);
         validator.loadSnapshot(sync, true, clock);
+        return validator;
     }
     synchronize(sync: IfvgDeltaSnapshot): void { this.loadSnapshot(sync, false); }
     private loadSnapshot(sync: IfvgDeltaSnapshot, borrowed: boolean, clock = () => {}): void {

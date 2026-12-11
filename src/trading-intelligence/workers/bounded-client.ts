@@ -1,3 +1,4 @@
+import { preflightInputLimits } from './input-preflight';
 import { adapters, adapterLimits, contextFor, sameContext, checkPayload } from './adapters';
 import type { Adapter } from './adapters';
 import type { WorkerPort } from './client';
@@ -5,7 +6,6 @@ import type { WorkerCommand, WorkerResult } from './protocol';
 import type { BoundedWorkerCommand, BoundedWorkerRequest, BoundedWorkerResponse } from './bounded-protocol';
 import type { SyncCheckpoint } from '../smc/bounded-sync';
 import { BoundedStagingConsumer } from '../smc/bounded-staging';
-import { adoptBounded } from './bounded-adapters';
 import { validateInput } from '../smc/contracts';
 /** Opt-in bounded transport. Один публичный запрос и один chunk in-flight; очереди нет. */
 export class BoundedSmcWorkerClient<A extends Adapter> {
@@ -14,6 +14,7 @@ export class BoundedSmcWorkerClient<A extends Adapter> {
     private seq = 0;
     private operation = 0;
     private consumer: any;
+    private accepted?: {processedBars:number;asOf:number};
     private checkpoint?: Readonly<SyncCheckpoint>;
     private staging?: BoundedStagingConsumer<A>;
     private pending?: {
@@ -117,6 +118,7 @@ export class BoundedSmcWorkerClient<A extends Adapter> {
         if (this.status === 'faulted' && !['init', 'reset', 'resync', 'dispose'].includes(command.kind))
             throw new Error('Worker resync required');
         // Весь локальный preflight до epoch/sequence/state mutation.
+        preflightInputLimits(this.adapter,command);
         const c = structuredClone(command), fresh = c.kind === 'init' || c.kind === 'reset';
         let expectedContext: any = this.consumer?.metadata.context ?? this.checkpoint?.context;
         if ('input' in c && c.input.bars.length > adapterLimits[this.adapter].history || c.kind === 'append' && c.bars.length > adapterLimits[this.adapter].packet)
@@ -150,11 +152,11 @@ export class BoundedSmcWorkerClient<A extends Adapter> {
                 checkPayload(this.adapter, cp);
                 if (!cp || cp.adapter !== this.adapter || !sameContext(this.adapter, cp.context, expectedContext))
                     throw new Error('Incompatible bounded checkpoint');
-                if (!fresh && (!this.checkpoint || cp.engineId !== this.checkpoint.engineId || cp.generation <= this.checkpoint.generation || cp.sessionId === this.checkpoint.sessionId || cp.processedBars < this.checkpoint.processedBars || cp.asOf < this.checkpoint.asOf))
+                if (!fresh && (!this.checkpoint || cp.engineId !== this.checkpoint.engineId || cp.generation <= this.checkpoint.generation || cp.sessionId === this.checkpoint.sessionId || cp.processedBars < (this.accepted?.processedBars ?? this.checkpoint.processedBars) || cp.asOf < (this.accepted?.asOf ?? this.checkpoint.asOf)))
                     throw new Error('Stale bounded checkpoint');
                 if (fresh && this.checkpoint && (this.checkpoint.sessionId === cp.sessionId || this.checkpoint.engineId === cp.engineId))
                     throw new Error('Fresh session required');
-                const stage = new BoundedStagingConsumer(this.adapter);
+                const stage = new BoundedStagingConsumer(this.adapter,undefined,true);
                 this.staging = stage;
                 stage.begin(cp);
                 let next: any, stats = { chunks: 0, estimatedBytes: 0, utf8: 0, nodes: 0, validationMs: 0 };
@@ -165,7 +167,7 @@ export class BoundedSmcWorkerClient<A extends Adapter> {
                     stage.apply(chunk);
                     stats = { chunks: chunk.totals.chunks, estimatedBytes: chunk.totals.estimatedBytes, utf8: chunk.totals.utf8, nodes: chunk.totals.nodes, validationMs: stage.metrics.validationMs };
                     if (chunk.final)
-                        next = stage.handoff(payload => { checkPayload(this.adapter, payload); return adoptBounded(this.adapter, payload); });
+                        next = stage.handoff((payload,prepared) => { checkPayload(this.adapter, payload); if(!prepared)throw new Error('Validated consumer required'); return prepared; });
                     this.lastApplyMs = performance.now() - started;
                     const ack = await this.exchange({ kind: 'ack', sequence: chunk.sequence, integrity: chunk.integrity }, chunk.final ? 'committed' : 'null');
                     alive();
@@ -177,6 +179,7 @@ export class BoundedSmcWorkerClient<A extends Adapter> {
                             throw new Error('Cancelled bounded operation');
                         this.consumer = next;
                         this.checkpoint = structuredClone(cp);
+                        this.accepted={processedBars:m.processedBars,asOf:m.asOf};
                         this.lastSync = stats;
                         break;
                     }
@@ -191,6 +194,8 @@ export class BoundedSmcWorkerClient<A extends Adapter> {
                     throw new Error('Cancelled bounded operation');
                 const start = performance.now();
                 this.consumer.apply(delta);
+                const accepted=this.consumer.metadata;
+                this.accepted={processedBars:accepted.processedBars,asOf:accepted.asOf};
                 this.lastApplyMs = performance.now() - start;
             }
             if (op === this.operation && this.status === 'in-flight')
@@ -235,6 +240,7 @@ export class BoundedSmcWorkerClient<A extends Adapter> {
             this.port.removeEventListener(type, type === 'message' ? this.message : this.error);
         this.consumer = undefined;
         this.checkpoint = undefined;
+        this.accepted=undefined;
         this.port.terminate();
     }
 }
