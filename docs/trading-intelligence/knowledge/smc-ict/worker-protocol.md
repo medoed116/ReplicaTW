@@ -38,3 +38,39 @@ Hardening приёмка:339 pass,0 fail,53 файла; production build, isolat
 ### Atomic local request preflight
 
 До изменения epoch/sequence/status выполняются detached structuredClone команды, pilot input limits, валидация fresh input/minTicks и displacementParameters. Локальный отказ возвращает rejected Promise, не отправляет сообщение Worker и сохраняет прежние state/epoch/sequence/consumer/pending. Это исключение из правила transport/consumer fault: корректный ready-снимок остаётся актуальным, поскольку запрос не был начат. Invalid init оставляет uninitialized и допускает последующий valid init; invalid reset оставляет ready и допускает обычный append без resync. Регрессии проверяют period=0, отсутствие синхронного throw, identity consumer, отсутствие отправки/таймера и batch equality после восстановления. Торговые вычисления и лимиты не менялись.
+
+## Подэтап11.3.2.2 — общие IFVG/BPR adapters
+
+`SmcWorkerClient<A>` параметризуется adapter=fvg|ifvg|bpr; совместимый `FvgWorkerClient` сохраняет constructor(port,timeout?), request и snapshot. Добавлены IfvgWorkerClient/BprWorkerClient и browser factories. Общие client/dispatcher используют descriptors, не копируют торговую математику. На внутренней границе динамического выбора consumer используется type erasure; публичные WorkerCommand/Request/Response/Payload/Result зависят от adapter. Init/reset IFVG/BPR принимают options соответствующего вычислителя, FVG — прежние minTicks/displacement. После создания dispatcher фиксирует adapter и отвергает cross-adapter команды; client проверяет response.adapter до consumer mutation.
+
+Нормализация ifvgParameters/bprParameters и displacementParameters переиспользуется и локальным atomic preflight, и engine. fvgDisplacement:null нормализованного контекста переводится обратно в undefined options при создании engine; result optional/undefined и aliases остаются контрактом Delta consumers. Semantic context comparison использует канонический нормализованный context; JSON здесь служит только ключом сравнения, не транспортной сериализацией. В штатном postMessage передаются объекты через structured clone.
+
+Защитные бюджеты:
+
+| adapter | history bars | packet bars | distinct payload objects/arrays | sum UTF-16 key/string characters |
+|---|---:|---:|---:|---:|
+| FVG |6000|512|20000|8000000|
+| IFVG |6000|256|50000|8000000|
+| BPR |1000|128|20000|4000000|
+
+История/packet проверяются до отправки клиентом и до изменения engine dispatcher-ом. Перед postMessage bounded traversal считает вложенные histories/events, metadata, arrays и строки; aliases учитываются один раз через Set. Переполнение возвращает LIMIT без отправки большого snapshot. Это не точный byte/RAM лимит: UTF-8/structured clone/JS overhead различаются. Worker уже мог вычислить/материализовать результат до этой проверки; бюджет не решает пик RAM внутри Worker. BPR ограничен отдельно из-за количества пар. После ошибки — explicit resync или reset с меньшей историей; никакого fallback/тихого усечения результата. Main-thread consumer также требует памяти. Все прежние epoch/session/expected-payload/ready-only/backpressure/timeout/cleanup проверки сохранены; malformed и cross-adapter ответы проверяются до публикации.
+
+### Валидация и фактические browser measurements
+
+worker-imbalance.test.ts: каждый небольшой prefix сравнен с batch и неизменёнными referenceIfvg/referenceBpr, полная проверка графа aliases/undefined, structured clone, local atomic refusal, cross-adapter response, delayed/open/packet, reset/updateSnapshot, overflow/resync и cleanup. Общая инфраструктура также проходит неизменённые FVG hardening-тесты. Это simulated EventTarget transport, а не browser tests.
+
+Реальный Chromium module Worker проверен отдельно в Vite build/preview с /pricesketch/ (порт4178); [новый JSONL](benchmark-workers-imbalance.jsonl). FVG500/5000, IFVG500 и BPR65 завершены с непустыми результатами и batch equality. IFVG5000 и BPR500 превысили character budget; BPR5000 исключён history limit. Это **resource skips, не успешные benchmark**. BPR65 — отдельный безопасный smoke, не замена замера500. Лимиты не ослаблялись ради красивых результатов.
+
+IFVG500 init43.9мс, append10 RTT0.7мс/apply0.1мс,168 зон. BPR65 init47.4мс, append10 RTT4.3мс/apply1мс,71 зона. FVG500/5000 init28.3/92.6мс, append10 RTT0.9/1.8мс. Интервал heartbeat активен только во время request и4мс settle, snapshot/batch/JSON verification выполняются после остановки интервала. RTT сам settle не включает. Max heartbeat: FVG5.5/36.6мс, IFVG9.8мс, BPR11.4мс. Единичные облачные наблюдения, не медианы, не smartphone/RAM measurements. 0мс возможно из-за разрешения таймера. Прежний FVG JSONL оставлен историческим; его heartbeat включал verification и напрямую не сравним.
+
+CI сохраняет isolated smoke build; real browser CI не добавлен. Наличие3 Worker adapters не означает готовности UI. Остальные6 адаптеров не подключены. Обязательный mobile memory/compact/chunked initial-sync gate, включая Liquidity JSON972МБ, остаётся без изменений.
+
+Приёмка11.3.2.2:344 pass,0 fail,54 файла; production build, isolated smoke build и git diff --check успешны.44 относительные ссылки обновлённых правил/документов проверены.
+
+### PR109 shared hardening
+
+contextFor теперь проверяет nonnegative/finite произведения tickSize на IFVG minFvgTicks/breakTicks/retestDepthTicks и BPR minFvgTicks/minWidthTicks ровно по engine contracts. Переполнение отклоняется локальным preflight без отправки Worker и без изменения epoch/seq/state/consumer; valid append после invalid reset сохраняет batch equality.
+
+Конструктор общего SmcWorkerClient требует явный третий аргумент adapter, согласованный с generic A; скрытый default `'fvg' as A` удалён. Для default FVG используется совместимый FvgWorkerClient(port,timeout?). Некорректный или отсутствующий runtime adapter отклоняется до установки listeners. client.type-test.ts проверяется обычным tsc: отсутствие adapter, несовпадение generic/runtime и ошибочная типизация result должны давать ошибки компиляции. Прямые runtime и prefix тесты подтверждают соответствие result.
+
+Payload budget tests проверяют точное равенство character budget, превышение строк и ключей, вложенные histories на границе object budget и повторные aliases. Проверка character budget теперь выполняется сразу после учёта ключа, даже если значение — число. Dispatcher перед browser postMessage возвращает только structured LIMIT error без oversized payload; восстановление проверено reset с меньшей историей и subsequent append. Все численные лимиты, математические вычислители, roadmap и согласованное назначение проекта сохранены. Новые browser measurements не заявляются.
