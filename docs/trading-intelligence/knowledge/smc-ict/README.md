@@ -47,3 +47,5 @@
 - [Incremental Liquidity](incremental-liquidity.md) — общее ядро, текущие confirmed pivots и previous ATR.
 
 - [Incremental Dealing Range](incremental-dealing-range.md) — общее ядро, новые confirmed pivots и история версий.
+
+- [Incremental Order Blocks & Breakers](incremental-order-blocks.md) — общее replay ядро и поток зависимостей текущего бара.
