@@ -32,3 +32,5 @@
 - [Воспроизводимые измерения этапа8.4](benchmark-imbalance.jsonl)
 - [Dealing Range: пара pivot, версии, EQ/Fibonacci/OTE](dealing-range-engine.md)
 - [Этап9: ручные тесты и простой benchmark](dealing-range-validation.md)
+- [Multi-Timeframe: время решений, timeline и API](multi-timeframe-engine.md)
+- [Этап10: независимая синхронизация и замеры](multi-timeframe-validation.md)

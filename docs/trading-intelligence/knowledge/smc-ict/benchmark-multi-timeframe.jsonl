@@ -1,0 +1,4 @@
+{"runtime":"1.4.5","cpu":"AMD EPYC 9V74 80-Core Processor","scope":"synchronizeTimeframes including validation, precomputed HTF timeline","units":"ms","repeats":3,"limits":"cloud, no isolated memory, not smartphone"}
+{"count":500,"htfBars":50,"times":[2.0410329999999988,0.6911439999999995,0.534637],"medianMs":0.6911439999999995,"known":491,"updates":49,"reference":"full objects equal"}
+{"count":5000,"htfBars":500,"times":[3.9653910000000003,8.65345400000001,2.8863309999999984],"medianMs":3.9653910000000003,"known":4991,"updates":499,"reference":"full objects equal"}
+{"count":50000,"htfBars":5000,"times":[19.836498000000006,15.147593999999998,12.892291999999998],"medianMs":15.147593999999998,"known":49991,"updates":4999,"reference":"not run at 50000 (resource policy)"}
