@@ -125,3 +125,7 @@ Mitigation обычного OB реализуется как геометрич�
 ## Подэтап11.2.3 — Incremental BPR
 
 Добавлены [IncrementalBprEngine и общее BPR-ядро](knowledge/smc-ict/incremental-bpr.md). FvgCore имеет минимальный внутренний callback текущих переходов/новых источников без сканирования истории; математика и прежний FVG API сохранены. Порядок expiry→terminal parents→old BPR→new pairs, snapshots/aliases и explicit reset сохранены. Малые500/5000 benchmark/reference-prefix проверки выполнены;50000 не запускались. Delta API, Workers, UI и дополнительные оптимизации не добавлены. PR без слияния для независимого аудита.
+
+## Подэтап11.2.4 — Incremental ATR/Displacement
+
+Добавлены отдельные [stateful ATR/Displacement Core](knowledge/smc-ict/incremental-displacement.md) и incremental wrapper с O(1) арифметическим обновлением. Displacement использует previous ATR до обновления текущим TR; seed/Wilder операции совпадают с batch. Existing batch API и FVG/IFVG/BPR не изменены, их displacement fallback пока остаётся. Масштабные замеры, UI, Workers и дополнительные рефакторинги не выполнялись. Отдельный PR без слияния.
