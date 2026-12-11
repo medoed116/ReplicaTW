@@ -113,3 +113,7 @@ Mitigation обычного OB реализуется как геометрич�
 ## Подэтап11.1 — Compact History
 
 Добавлен отдельный [storage/transport codec](knowledge/smc-ict/compact-history.md): словарь точных ID-строк, локальные числовые ссылки, таблица объектов/массивов, восстановление alias/undefined/порядка историй. Identity, публичные контракты прежних вычислителей и их математика не изменены. Полный round-trip проверен для FVG/IFVG/BPR/Liquidity/OB/Dealing Range. Малый benchmark500/5000 сохранён в JSONL: compact JSON около24% исходного BPR JSON. Это не доказательство снижения RAM; изолированная RAM не измерена. UI, глобальная замена ID, Workers и инкрементальность не реализованы; PR оставляется для аудита без слияния.
+
+## Подэтап11.2.1 — Incremental FVG
+
+Добавлен [stateful FVG Engine](knowledge/smc-ict/incremental-fvg.md) с общим FvgCore для прежнего batch API и append-only обработки. Сохраняются PriceQueue/фронты/истории/последние обработанные свечи/received prefix. Snapshot копируется отдельно и не меняется последующими update. Безопасный полный snapshot валидируется O(N); revisions/context требуют явного reset. Displacement использует объявленный batch fallback, не инкрементальную ATR-оптимизацию. Полные prefix-сравнения с независимым reference и малые500/5000/50000 замеры сохранены. Другие incremental-вычислители, Workers, UI и persistent cache остаются вне подэтапа. PR передаётся на аудит без слияния.
