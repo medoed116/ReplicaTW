@@ -24,3 +24,6 @@
 - [Order Block Engine и отдельная модель Breaker](order-block-engine.md)
 - [Независимые тесты и измерения этапа 7](order-block-validation.md)
 - [Исследованные источники и пределы авторской сверки OB](order-block-sources.md)
+
+- [IFVG: модель, API и состояния подэтапа 8.2](ifvg-engine.md)
+- [Этап 8: выполненные проверки и оставшаяся область](imbalance-validation.md)

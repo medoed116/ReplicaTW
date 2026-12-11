@@ -13,3 +13,5 @@ export { orderBlocks, prepareOrderBlocks, replayOrderBlocks } from './order-bloc
 export type { OrderBlockOptions, OrderBlockParameters, PreparedOrderBlocks, OrderBlockResult, OrderBlockZone,
   OrderBlockCandidate, BreakerCandidate, OrderBlockEvent, OrderBlockStats, ObState, ObDirection,
   ObSource, ObSweepLink, ObFvgLink, ObCandidateEvent, BreakerCandidateEvent, ObRejection } from './order-block-types';
+export { inverseFairValueGaps } from './ifvg';
+export type { IfvgOptions, IfvgParameters, IfvgResult, IfvgZone, IfvgCandidate, IfvgObservation, IfvgEvent, IfvgState, IfvgDirection } from './ifvg';

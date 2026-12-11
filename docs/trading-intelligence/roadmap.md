@@ -78,3 +78,7 @@ A better backtest does not make the underlying method profitable; a profitable s
 Mitigation обычного OB реализуется как геометрическая глубина; самостоятельные Mitigation Block, Rejection Block и Propulsion Block остаются [исследованными отложенными контрактами](knowledge/smc-ict/order-blocks.md). Их неоднозначные определения не подменяются эвристикой без отдельной спецификации/приёмки. Авторская эквивалентность по [прочитанным источникам](knowledge/smc-ict/order-block-sources.md) не установлена.
 
 Перед будущим UI-подключением по-прежнему обязательны инкрементальная проверка, Web Workers, память и реальные смартфоны из предыдущего раздела. Этот этап не реализует их, Dealing Range/MTF, IFVG/BPR и торговые модели ICT.
+
+## Подэтап 8.2 — IFVG
+
+Реализован [отдельный наблюдатель и IFVG](knowledge/smc-ict/ifvg-engine.md), включая инверсию после filled, последующий ретест и независимые префиксные тесты. BPR, расширенные источники и комплексные бенчмарки/изолированная память оставлены следующим подэтапам по указанию пользователя. UI, Workers и persistent incremental engine не подключены. [Фактические результаты](knowledge/smc-ict/imbalance-validation.md); draft PR84 не является приёмкой всего этапа8.
