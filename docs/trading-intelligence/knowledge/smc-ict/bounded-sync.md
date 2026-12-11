@@ -1,6 +1,6 @@
 # 11.4.2.1 — Bounded Initial Sync Producer v1
 
-Отдельный opt-in слой initial-sync для IncrementalFvgEngine и IncrementalLiquidityEngine. Основан на [memory audit](memory-audit.md), [Delta API v1](delta-api.md) и [Worker Protocol v1](worker-protocol.md). Математика, market IDs, прежние Delta/Worker payloads и защитные limits не меняются. Production transport и staging consumer пока отсутствуют.
+Отдельный opt-in слой initial-sync: первоначальный pilot FVG/Liquidity расширен на все9 engines в11.4.2.2 (сводка ниже). Основан на [memory audit](memory-audit.md), [Delta API v1](delta-api.md) и [Worker Protocol v1](worker-protocol.md). Математика, market IDs, прежние Delta/Worker payloads и защитные limits не меняются. Production transport и staging consumer пока отсутствуют.
 
 ## API и checkpoint
 
@@ -106,3 +106,49 @@ Sticky/formation Liquidity5000 оба достигли64MiB estimated total limi
 Перед публикацией каждого array node проверяется safe integer length ≥0. Максимальная длина и сумма длин всех объявленных массивов ограничены totalEdges (pilot500000); holes резервируют slots так же, как заполненные элементы. Это отдельный allocation counter, не фактическое количество edge records. SyncArrayView подчиняется тому же правилу. Test assembler независимо проверяет safe length и cumulative500000 slots перед new Array. Sparse arrays не обходят allocation cap.
 
 Canonical checkpoint seed теперь содержит structural container tags, canonical sorted keys, отдельные key/value и scalar tags, references и явный end-container. Поэтому вложенность не теряется: contexts {a:{b:1},c:2} и {a:{b:1,c:2}} различны. Special number tags и ссылки сохраняются. Это уточнение pilot encoding до production transport; прежние JSONL оставлены неизменными, новые замеры сохранены отдельно в benchmark-bounded-sync-hardening.jsonl.
+
+## 11.4.2.2 — все девять адаптеров
+
+Все engines имеют opt-in `openBoundedSync`, общий BoundedSyncLifetime/ACK/hash и неизменённые PR114 budgets, включая cumulative array slots. Все paths append/advance/updateOpen/updateSnapshot/reset инвалидируют checkpoint до изменения source; invalid preflight оставляет его пригодным. Typed `BoundedPayloadMap`, `BoundedContext<A>` и `BoundedPayload<A>` описывают context/payload каждого адаптера отдельно от lazy внутренних views.
+
+| Adapter | Bootstrap projection | Источник без snapshot/concat |
+|---|---|---|
+| FVG | прежний Delta snapshot | core.zones/transitions |
+| IFVG | прежний Delta snapshot/result | core.result: sourceFvgs, observations, candidates, zones/histories |
+| BPR | прежний Delta snapshot/result | core.result: sourceFvgs/zones/events, общие history aliases |
+| Displacement | прежний Delta snapshot/result | core.result ATR/impulses, включая warmup |
+| Pivots | прежний Delta snapshot/result | SyncArrayView двух последовательных iterables confirmed/preliminary без concat |
+| Structure | прежняя Delta ID-проекция | knownPivots/knownLevels Maps, events, lazy states с pivot/level ID refs, включая transient levels |
+| Liquidity | прежняя Delta ID-проекция | прежние views geometry/activations/registry |
+| Dealing Range | прежняя Delta ID-проекция | ranges без history через view, confirmed pivots/events/observations/exclusions; Fibonacci/OTE не копируются заранее |
+| Order Blocks | **order-block-graph-v1** | core.result напрямую как bounded object registry: candidate/source/evidence/zones/breakers/history/event graph |
+
+### OB: отдельная версия bootstrap
+
+Старый OB Delta registry имеет postorder numeric IDs и `fields[]` у каждого узла; для большого массива fields является полным промежуточным массивом. Поэтому bootstrap НЕ материализует этот registry и НЕ объявляется прежним OrderBlockDeltaSnapshot. Новый `OrderBlockGraphBootstrap` содержит projection=`order-block-graph-v1`, result=полный OrderBlockResult и прежний normalized context/header. Он кодируется обычными bounded node/edge records: nodes предварительно объявлены, child subtree завершается до публикации parent edge (postorder references для штатного OB DAG). Числовые IDs локальны bootstrap и не обязаны совпадать с постфиксными номерами старого registry. Это явное версионированное изменение **только нового bootstrap projection**, не Delta API/Worker Protocol.
+
+WeakMap использует object identity, а не market ID: различные evidence/source objects с равными id остаются разными, фактически общие ссылки остаются общими. Ни полный registry, ни fields всего массива не создаются. Сравнение совместимости выполняет test assembler: восстановленный result сравнивается с result прежнего OrderBlockDeltaConsumer по полной биекции aliases, а не по номерам registry. Старый consumer не принимает новый bootstrap напрямую; будущий staging consumer обязан выбрать decoder по projection. Торговые правила и рыночные ID не меняются.
+
+### Проверки и измерения
+
+`tests/bounded-sync-all.test.ts` проверяет все9 адаптеров на каждом небольшом префиксе: прежний Delta snapshot (для OB его декодированный result), snapshot/batch/reference, delayed/open/packet, transient references и aliases. Общие numeric/sparse/undefined/canonical hash/budget regressions PR114 сохранены. Дополнены all-adapter malformed budgets, cancel/reset/advance/updateOpen/updateSnapshot/deadline/cleanup. Тест OB отдельно различает объекты с одинаковым market ID. Reference helpers не изменялись.
+
+Новый benchmark: `bun scripts/benchmark-bounded-sync-all.ts`, [отдельный JSONL](benchmark-bounded-sync-all.jsonl). Семь новых адаптеров500/5000, raw/producer-only/test assembler в отдельных процессах; IFVG/BPR/OB дополнительно sticky/formation. Штатный old raw sync остаётся только в raw процессе и явно отдельной oracle/equality фазе assembler процесса. Process-level512MiB/60s guard и прежние pilot limits не повышаются. Refusal не является full round-trip, ошибки/ресурсные skips сохраняются. Старые JSONL не переписываются.
+
+Mobile memory gate (Liquidity972МБ, DR255МБ, OB285МБ), персональное назначение pricesketch, приоритеты Classic Price Action/Profitunity остаются. Production staging consumer, Worker transport и UI не добавлены; мобильная готовность не заявляется.
+
+Фактическая серия новых7: **78 процессов**, raw/producer/assembler500/5000; все процессы завершились без RSS/time kill. **16 drain budget-refusals**: IFVG5000 ordinary/sticky, BPR5000 formation, Structure5000 ordinary, DR5000 ordinary, OB5000 ordinary/sticky/formation (каждый producer и assembler).18/18 завершённых assembler случаев совпали по полному графу/aliases. Partial/refused случаи не заявлены прошедшими. BPR sticky — отрицательный контроль без BPR, нагрузка реальных BPR представлена formation.50k в этом подэтапе не запускались.
+
+| Ordinary5000 | Raw sync мс / process peak MiB | Producer pull+ACK мс / process peak MiB | Статус producer | Max chunk bytes |
+|---|---:|---:|---|---:|
+| IFVG |59.42 /116.3|1209.18 /91.4|refusal|104591|
+| BPR |12.65 /77.5|420.09 /75.4|complete|110616|
+| Displacement |9.54 /57.7|170.78 /72.3|complete|84719|
+| Pivots |9.22 /57.8|254.94 /67.6|complete|71719|
+| Structure |58.82 /118.3|1039.37 /93.2|refusal|108193|
+| Dealing Range |56.54 /111.6|1056.54 /82.1|refusal|108367|
+| Order Blocks |292.66 /264.4|1112.75 /160.5|refusal|121110|
+
+Refused peak/time нельзя выдавать за выигрыш полного sync. Producer record traversal значительно медленнее raw; полные phase heap/RSS/time, bytes/totals и traversal metadata приведены в JSONL. Test assembler/equality вынесены в отдельные процессы/фазы. Cloud Bun не измеряет browser/phone memory, GC не гарантирует освобождение RSS. Бюджеты сохранены, нет автоматического fallback или обрезания истории.
+
+Приёмка11.4.2.2:398 tests pass,0 fail,61 файл; production build и isolated smoke build успешны, git diff --check без ошибок;284 относительные ссылки базы без отсутствующих целей. CI актуального HEAD проверяется отдельно после push.

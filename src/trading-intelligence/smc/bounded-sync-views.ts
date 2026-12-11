@@ -21,3 +21,14 @@ export function liquiditySyncView(c: Readonly<SyncCheckpoint>, pivots: ReadonlyM
     });
     return { ...boundedDeltaHeader(c), pivots: new SyncArrayView(pivots.size, () => pivots.values()), zones, events: result.events };
 }
+
+import type { StructureLevel, StructureState } from './contracts';
+import type { DealingRangeResult } from './dealing-range';
+export function structureSyncView(c: Readonly<SyncCheckpoint>, pivots: ReadonlyMap<string, Pivot>, levels: ReadonlyMap<string, StructureLevel>, events: unknown[], states: StructureState[]) {
+    return { ...boundedDeltaHeader(c), pivots: new SyncArrayView(pivots.size, () => pivots.values()),
+        levels: new SyncArrayView(levels.size, function* () { for (const l of levels.values()) yield new SyncObjectView(function* () { for (const key in l) if (Object.hasOwn(l, key) && key !== 'pivot') yield [key, (l as any)[key]]; yield ['pivotId', l.pivot.id]; }); }),
+        events, states: new SyncArrayView(states.length, function* () { for (const s of states) yield { index: s.index, confirmedAt: s.confirmedAt, availableAt: s.availableAt, trend: s.trend, high: s.high?.id, low: s.low?.id, protectedHigh: s.protectedHigh?.id, protectedLow: s.protectedLow?.id, highLevel: s.highLevel?.id, lowLevel: s.lowLevel?.id, protectedHighLevel: s.protectedHighLevel?.id, protectedLowLevel: s.protectedLowLevel?.id }; }) };
+}
+export function dealingRangeSyncView(c: Readonly<SyncCheckpoint>, r: DealingRangeResult) {
+    return { ...boundedDeltaHeader(c), confirmedPivots: r.confirmedPivots, ranges: new SyncArrayView(r.ranges.length, function* () { for (const range of r.ranges) yield new SyncObjectView(function* () { for (const key in range) if (Object.hasOwn(range, key) && key !== 'history') yield [key, (range as any)[key]]; }); }), events: r.events, observations: r.observations, exclusions: r.exclusions };
+}

@@ -11,7 +11,7 @@ export const pilotSyncBudgets: Readonly<SyncBudgets> = Object.freeze({
 });
 export type SyncOptions = Partial<SyncBudgets>;
 export interface SyncCheckpoint<C = unknown> {
-    schema: 'pricesketch-bounded-sync'; version: 1; adapter: 'fvg' | 'liquidity';
+    schema: 'pricesketch-bounded-sync'; version: 1; adapter: 'fvg' | 'liquidity' | 'ifvg' | 'bpr' | 'displacement' | 'pivots' | 'structure' | 'dealing-range' | 'order-block';
     context: C; engineId: string; sessionId: string; generation: number; sequence: 0;
     processedBars: number; asOf: number;
 }
@@ -107,7 +107,7 @@ export class BoundedSyncProducer<C = unknown> {
     private state: 'open' | 'done' | 'cancelled' | 'invalidated' | 'refused' = 'open';
     constructor(checkpoint: SyncCheckpoint<C>, factory: () => unknown, options: SyncOptions = {}, release?: () => void) {
         this.budgets = Object.freeze(syncOptions(options));
-        if (checkpoint.schema !== 'pricesketch-bounded-sync' || checkpoint.version !== 1 || !['fvg', 'liquidity'].includes(checkpoint.adapter) || typeof checkpoint.engineId !== 'string' || !checkpoint.engineId || typeof checkpoint.sessionId !== 'string' || !checkpoint.sessionId || !Number.isSafeInteger(checkpoint.generation) || checkpoint.generation < 1 || checkpoint.sequence !== 0 || !Number.isSafeInteger(checkpoint.processedBars) || checkpoint.processedBars < 0 || !Number.isFinite(checkpoint.asOf)) throw new RangeError('Invalid checkpoint');
+        if (checkpoint.schema !== 'pricesketch-bounded-sync' || checkpoint.version !== 1 || !['fvg', 'liquidity', 'ifvg', 'bpr', 'displacement', 'pivots', 'structure', 'dealing-range', 'order-block'].includes(checkpoint.adapter) || typeof checkpoint.engineId !== 'string' || !checkpoint.engineId || typeof checkpoint.sessionId !== 'string' || !checkpoint.sessionId || !Number.isSafeInteger(checkpoint.generation) || checkpoint.generation < 1 || checkpoint.sequence !== 0 || !Number.isSafeInteger(checkpoint.processedBars) || checkpoint.processedBars < 0 || !Number.isFinite(checkpoint.asOf)) throw new RangeError('Invalid checkpoint');
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(checkpoint.engineId) || !/^[A-Za-z0-9_-]{1,64}$/.test(checkpoint.sessionId)) throw new RangeError('Invalid bounded checkpoint identity');
         stringBytes(checkpoint.engineId, this.budgets.maxValueUtf8); stringBytes(checkpoint.sessionId, this.budgets.maxValueUtf8);
         this.checkpoint = Object.freeze({ ...checkpoint, context: contextCopy(checkpoint.context, this.budgets.maxValueUtf8) });
