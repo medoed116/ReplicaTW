@@ -59,3 +59,5 @@
 - [Bounded Staging Consumer](bounded-staging.md) — structural assembly всех9, атомарная publication, FVG/Liquidity business pilot и fault matrix.
 
 - [Все9 bounded business validators](bounded-all-business.md) — borrowed Delta checks, atomic refusal и OB continuity boundary.
+
+- [Bounded Worker Integration всех9](worker-bounded-sync.md) — chunk/ACK, staging handoff, OB registry identity bridge и live Delta.

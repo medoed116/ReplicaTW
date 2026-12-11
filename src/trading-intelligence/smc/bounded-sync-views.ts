@@ -3,7 +3,7 @@ import type { SyncCheckpoint } from './bounded-sync';
 import type { Pivot } from './contracts';
 import type { LiquidityResult, LiquidityGeometry } from './liquidity-types';
 export function boundedDeltaHeader(c: Readonly<SyncCheckpoint>) {
-    return { apiVersion: 1, sessionId: c.sessionId, generation: c.generation, sequence: c.sequence, context: c.context, processedBars: c.processedBars, asOf: c.asOf, kind: 'snapshot' };
+    return { apiVersion: 1 as const, sessionId: c.sessionId, generation: c.generation, sequence: c.sequence, context: c.context, processedBars: c.processedBars, asOf: c.asOf, kind: 'snapshot' as const };
 }
 /** Точная прежняя Liquidity Delta-проекция, но по одной зоне/геометрии/ссылке. */
 export function liquiditySyncView(c: Readonly<SyncCheckpoint>, pivots: ReadonlyMap<string, Pivot>, result: LiquidityResult) {

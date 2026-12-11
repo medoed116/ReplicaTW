@@ -69,6 +69,15 @@ export class FvgDeltaConsumer {
     private index = new Map<string, FvgZone>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: FvgDeltaSnapshot) { this.synchronize(sync); }
+    static adoptBounded(sync: FvgDeltaSnapshot): FvgDeltaConsumer {
+        const consumer = Object.create(FvgDeltaConsumer.prototype) as FvgDeltaConsumer;
+        consumer.continuity = new DeltaContinuity(contextKey);
+        const h=consumer.continuity.prepareSync(sync);
+        consumer.zones=sync.zones;
+        consumer.index=new Map(sync.zones.map(z=>[z.id,z]));
+        consumer.continuity.commitSync(h);
+        return consumer;
+    }
     synchronize(sync: FvgDeltaSnapshot): void {
         const nextHeader = this.continuity.prepareSync(sync);
         const zones = structuredClone(sync.zones), index = new Map<string, FvgZone>();

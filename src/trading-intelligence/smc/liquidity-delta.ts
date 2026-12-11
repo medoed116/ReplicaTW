@@ -90,8 +90,15 @@ export class LiquidityDeltaConsumer {
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: LiquidityDeltaSnapshot) { this.synchronize(sync); }
     get metadata(): LiquidityDeltaHeader { return this.continuity.metadata; }
-    synchronize(sync: LiquidityDeltaSnapshot): void {
-        const h = this.continuity.prepareSync(sync), empty = buildLiquiditySnapshot(sync, h, true);
+    static adoptBounded(sync: LiquidityDeltaSnapshot): LiquidityDeltaConsumer {
+        const consumer=Object.create(LiquidityDeltaConsumer.prototype) as LiquidityDeltaConsumer;
+        consumer.continuity=new DeltaContinuity(contextKey);
+        consumer.loadSnapshot(sync,false);
+        return consumer;
+    }
+    synchronize(sync: LiquidityDeltaSnapshot): void { this.loadSnapshot(sync,true); }
+    private loadSnapshot(sync: LiquidityDeltaSnapshot, copy: boolean): void {
+        const h = this.continuity.prepareSync(sync), empty = buildLiquiditySnapshot(sync, h, copy);
         this.result = empty.result;
         this.pivots = empty.pivots;
         this.zones = empty.zones;

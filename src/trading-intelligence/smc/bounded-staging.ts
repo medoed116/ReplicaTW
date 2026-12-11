@@ -355,6 +355,18 @@ export class BoundedStagingConsumer<A extends BoundedAdapter> {
         if (this.adapter !== 'fvg' && this.adapter !== 'liquidity')
             validateBoundedBusiness(this.adapter, r, () => this.clock());
     }
+    /** Исключительная передача владения: staging-граф не публикуется, получатель принимает его атомарно. */
+    handoff<T>(accept: (payload: BoundedPayload<A>) => T): T {
+        try {
+            if (this.status !== 'validated' || !this.stage) fail('not validated');
+            this.clock();
+            const result=accept(this.stage.root);
+            this.clock();
+            this.clear();
+            this.status='uninitialized';
+            return result;
+        } catch(e) { return this.fault(e); }
+    }
     commit(): Readonly<StagingPublication<A>> {
         try {
             if (this.status !== 'validated' || !this.stage)

@@ -18,10 +18,6 @@ export function validateBoundedBusiness(adapter: BoundedAdapter, h: any, clock: 
         validateBprBusiness(h, clock);
     else if (adapter === 'displacement') {
         DisplacementDeltaConsumer.validateBounded(h, clock);
-        for (const point of h.result.atr) {
-            clock();
-            check(Number.isFinite(point.value), 'ATR finite value');
-        }
     }
     else if (adapter === 'pivots') {
         PivotDeltaConsumer.validateBounded(h, clock);

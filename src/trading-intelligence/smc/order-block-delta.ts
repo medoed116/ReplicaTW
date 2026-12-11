@@ -1,3 +1,5 @@
+import { orderBlockBootstrapBridge } from './order-block-bootstrap-bridge';
+import { beforeDeltaBootstrap } from './delta-session';
 import { createDeltaJournal, DeltaContinuity } from './delta-session';
 import type { DeltaHeader, DeltaSnapshot, DeltaUpdate, DeltaSession } from './delta-session';
 import { identity, epsilon } from './contracts';
@@ -59,13 +61,14 @@ function encoder() {
             throw new Error('Object required');
         return { registry, registryFrom, value: ref.ref };
     };
-    return { cost, encode, reset() { ids = new WeakMap(); count = 0; } };
+    return { cost, encode, seed(root: object) { const bridge=orderBlockBootstrapBridge(root); ids=bridge.ids; count=bridge.registry.size; }, reset() { ids = new WeakMap(); count = 0; } };
 }
 export function createOrderBlockDeltaJournal(context: OrderBlockDeltaContext, metadata: () => {
     processedBars: number;
     asOf: number;
 }, snapshot: () => OrderBlockResult, capacity: number) {
     const graph = encoder(), j = createDeltaJournal<OrderBlockDeltaContext, Payload, OrderBlockDeltaUpdate['changes'][number]>(context, metadata, () => { graph.reset(); const e = graph.encode(snapshot()); return { registry: structuredClone(e.registry), root: e.value }; }, capacity);
+    beforeDeltaBootstrap(j.session, () => graph.seed(snapshot()));
     return { session: j.session, invalidate: j.invalidate, record(c: OrderBlockChange) { j.record(() => { const e = graph.encode(c.value); return structuredClone({ ...c, ...e }); }, graph.cost(c.value)); } };
 }
 function normalized(c: OrderBlockDeltaContext): OrderBlockDeltaContext {
@@ -202,6 +205,15 @@ export class OrderBlockDeltaConsumer {
     private s!: State;
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: OrderBlockDeltaSnapshot) { this.synchronize(sync); }
+    static adoptBounded(sync: import('./bounded-sync-contracts').OrderBlockGraphBootstrap): OrderBlockDeltaConsumer {
+        const consumer=Object.create(OrderBlockDeltaConsumer.prototype) as OrderBlockDeltaConsumer;
+        consumer.continuity=new DeltaContinuity(contextKey);
+        const h=consumer.continuity.prepareSync(sync);
+        const bridge=orderBlockBootstrapBridge(sync.result);
+        consumer.s=validateOrderBlockResult(sync.result,h,bridge.registry);
+        consumer.continuity.commitSync(h);
+        return consumer;
+    }
     get metadata() { return this.continuity.metadata; }
     snapshot(): OrderBlockResult { return structuredClone(this.s.result); }
     synchronize(sync: OrderBlockDeltaSnapshot) {

@@ -74,6 +74,13 @@ export class BprDeltaConsumer {
     private eventIds = new Set<string>();
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: BprDeltaSnapshot) { this.synchronize(sync); }
+    /** Передача исключительного владения уже проверенным staging payload. */
+    static adoptBounded(sync: BprDeltaSnapshot): BprDeltaConsumer {
+        const consumer = Object.create(BprDeltaConsumer.prototype) as BprDeltaConsumer;
+        consumer.continuity = new DeltaContinuity(contextKey);
+        consumer.loadSnapshot(sync, true);
+        return consumer;
+    }
     static validateBounded(sync: BprDeltaSnapshot, clock = () => {}): void {
         const validator = Object.create(BprDeltaConsumer.prototype) as BprDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);

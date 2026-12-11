@@ -1,3 +1,5 @@
+Текущее opt-in расширение11.4.4: [bounded transport всех9 адаптеров](worker-bounded-sync.md). Ниже сохранены исторические результаты этапов legacy Worker v1.
+
 # Worker Protocol v1 — Foundation & FVG pilot
 
 Отдельный транспорт поверх принятых IncrementalFvgEngine/FvgDeltaConsumer; торговая математика и прежние API не менялись. Применены проектные Trading Intelligence/SMC навыки. Production UI ничего не импортирует. Остальные8 адаптеров не подключены.

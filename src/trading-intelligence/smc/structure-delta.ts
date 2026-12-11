@@ -132,6 +132,13 @@ export class StructureDeltaConsumer {
     private lastPivot?: Pivot;
     private continuity = new DeltaContinuity(contextKey);
     constructor(sync: StructureDeltaSnapshot) { this.synchronize(sync); }
+    /** Передача исключительного владения уже проверенным staging payload. */
+    static adoptBounded(sync: StructureDeltaSnapshot): StructureDeltaConsumer {
+        const consumer = Object.create(StructureDeltaConsumer.prototype) as StructureDeltaConsumer;
+        consumer.continuity = new DeltaContinuity(contextKey);
+        consumer.loadSnapshot(sync, true);
+        return consumer;
+    }
     static validateBounded(sync: StructureDeltaSnapshot, clock = () => {}): void {
         const validator = Object.create(StructureDeltaConsumer.prototype) as StructureDeltaConsumer;
         validator.continuity = new DeltaContinuity(contextKey);
