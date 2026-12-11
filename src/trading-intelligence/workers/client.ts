@@ -202,3 +202,11 @@ export class BprWorkerClient extends SmcWorkerClient<'bpr'> {
 export function createIfvgWorkerClient(timeoutMs?: number) { return new IfvgWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
 export function createBprWorkerClient(timeoutMs?: number) { return new BprWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
 export function createFvgWorkerClient(timeoutMs?: number) { return new FvgWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
+export class DisplacementWorkerClient extends SmcWorkerClient<'displacement'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'displacement'); }
+}
+export class PivotWorkerClient extends SmcWorkerClient<'pivots'> {
+    constructor(port: WorkerPort, timeoutMs?: number) { super(port, timeoutMs, 'pivots'); }
+}
+export function createDisplacementWorkerClient(timeoutMs?: number) { return new DisplacementWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }
+export function createPivotWorkerClient(timeoutMs?: number) { return new PivotWorkerClient(new Worker(new URL('./fvg.worker.ts', import.meta.url), { type: 'module' }), timeoutMs); }

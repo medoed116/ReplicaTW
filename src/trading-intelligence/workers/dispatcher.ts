@@ -7,7 +7,7 @@ export function createWorkerDispatcher() {
     return (r: WorkerRequest<Adapter>): WorkerResponse<Adapter> => {
         const header = { protocol: 1 as const, adapter: r?.adapter ?? 'fvg', engineId: r?.engineId ?? '', epoch: r?.epoch ?? 0, requestId: r?.requestId ?? 0 };
         try {
-            if (!r || typeof r !== 'object' || Array.isArray(r) || disposed || r.protocol !== 1 || !['fvg', 'ifvg', 'bpr'].includes(r.adapter) || typeof r.engineId !== 'string' || !r.engineId.trim() || !Number.isSafeInteger(r.requestId) || r.requestId <= last || !Number.isSafeInteger(r.epoch) || r.epoch < 1)
+            if (!r || typeof r !== 'object' || Array.isArray(r) || disposed || r.protocol !== 1 || !Object.hasOwn(adapters,r.adapter) || typeof r.engineId !== 'string' || !r.engineId.trim() || !Number.isSafeInteger(r.requestId) || r.requestId <= last || !Number.isSafeInteger(r.epoch) || r.epoch < 1)
                 throw new Error('PROTOCOL: invalid request');
             const c = r.command;
             if (!c || typeof c !== 'object' || Array.isArray(c) || !['init', 'reset', 'append', 'updateOpen', 'advance', 'updateSnapshot', 'resync', 'dispose'].includes(c.kind))
