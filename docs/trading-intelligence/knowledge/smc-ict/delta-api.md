@@ -1,6 +1,6 @@
-# Delta API v1 — первый адаптер FVG (11.3.1.1)
+# Delta API v1 — FVG и IFVG (11.3.1.1–11.3.1.2)
 
-Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован только для FVG; другие вычислители, Workers и UI не подключены.
+Это отдельный opt-in слой передачи истории. Математика, identity, порядок FvgCore, batch fairValueGaps и существующий IncrementalFvgEngine.snapshot не изменены. Протокол v1 реализован для FVG и IFVG; BPR, Workers и UI не подключены. Разделы до IFVG описывают исходный FVG payload; правила session/journal/continuity общие для обоих адаптеров.
 
 ## Session и сообщения
 
@@ -50,3 +50,37 @@ synchronize стоит O(полной истории), apply — O(числа н
 |50000|37.607|185.276|12916998|0.262|0.015|0.161|11.040|1279|12917378|
 
 На50000 append1 не дал новых FVG-переходов: delta284 байта — только header; append10 дал3 операции. На500/5000 append1 содержит1/2 операции. Эти числа фиксируют реальную нагрузку, не универсальный коэффициент ускорения. Все6 больших результатов совпали с batch. Один облачный прогон Bun1.4.5, влияние JIT/GC возможно; телефон и RAM не измерялись.
+
+## IFVG — 11.3.1.2
+
+Общая внутренняя инфраструктура `delta-session.ts` содержит generic createDeltaJournal и DeltaContinuity: capacity/overflow, lazy payload factory, UUID/generation/sequence, initial sync, close/reset, атомарный preflight header, неизменность same-session context, retirement и faulted consumer до resync. FVG адаптер переиспользует её; его публичные типы/методы/payload и прежние тесты сохранены. Нет общего динамического обхода результатов в поиске изменений.
+
+`IncrementalIfvgEngine.openDeltaSession(maxChanges=4096)` возвращает IfvgDeltaSession с synchronize/read/close. Initial sync: `{...header,kind:'snapshot',result:IfvgResult}`. Context содержит symbol/timeframe/version/tickSize и все нормализованные IfvgParameters, включая параметры displacement либо null. Сравнение через канонизацию ifvgParameters/displacementParameters, независимо от порядка свойств. Результат snapshot должен соответствовать context header. Смена context внутри sessionId запрещена при любом generation; для другого контекста требуется новая сессия после reset.
+
+Typed `IfvgDeltaChange`:
+
+- create sourceFvgs: `{kind:'create',collection:'sourceFvgs',value:FvgZone}` с первым active transition.
+- create остальных коллекций: `{kind:'create',collection:'observations'|'candidates'|'zones',value:соответствующий объект}` с первой записью history.
+- append sourceFvgs: `{kind:'append',collection:'sourceFvgs',id,from,transition}`.
+- append остальных коллекций: `{kind:'append',collection:'observations'|'candidates'|'zones',id,from,event}`.
+
+`from` — прежняя длина transitions/history. Один пакет сохраняет callback order и может содержать создание и несколько последующих append одного объекта. Сначала source FVG callbacks текущей свечи, затем IFVG callbacks в прежнем порядке фаз. Создание IFVG объекта уведомляет после помещения объекта в соответствующий массив; первый emit уже входит в create. Все последующие emit уведомляют append с одним новым event. WeakMap связывает зарегистрированного owner с коллекцией; он не сканирует объекты и не меняет математику. История исходного FVG после filled терминальна, а независимое IFVG observation продолжает отслеживать инверсию как прежде.
+
+В IncrementalIfvgEngine callback использует текущий opt-in journal, поэтому сессию можно открыть после накопления истории: initial sync охватывает прежние объекты, дальнейшие emit поступают как append. Batch IFVG по умолчанию не включает callback. Lazy record не клонирует payload до synchronize, после overflow или закрытия сессии. На обычном append/read нет полного snapshot, копирования прежней истории или обхода всех коллекций. Capacity ограничивает число операций в общем журнале всех четырёх коллекций, а не число объектов/байтов.
+
+`IfvgDeltaConsumer(sync)` предоставляет apply(delta), synchronize(newSync), snapshot(), metadata. Отдельные Map ID→object для каждой коллекции и временные карты длин только затронутых ID обеспечивают проверку и применение новых операций. Preflight клонирует новый header/payload, проверяет коллекцию, дубликаты/неизвестные ID, offset и ownerId нового IFVG event до изменения результата. При отказе result/metadata сохраняются; apply блокируется до valid resync. Same-session context mismatch при synchronize не меняет consumer. Consumer сохраняет все исходные ID-связи sourceFvgId/sourceInvalidationId/candidateId/activationId/ownerId. Полные snapshots consumer-а отделены от его mutable состояния, которое также отделено от payload/ядра.
+
+Тесты `tests/ifvg-delta.test.ts`: полные результаты каждого небольшого префикса против snapshot/batch/неизменённого referenceIfvg; filled inversion, candidate/retest, source/zone expiry, mitigation/full, mirrors, displacement on/off, constant-contact, open/delayed/packet/asOf и все update API. Проверены continuity/missing/duplicate/stale, context mismatch/property-order equivalence, атомарный отказ на конце пакета, offsets/unknown ID, overflow/resync, reset/revisions/new session и mutation isolation. Прежние FVG API и тесты не менялись.
+
+Воспроизведение: `bun scripts/benchmark-ifvg-delta.ts`. [Фактический IFVG JSONL](benchmark-ifvg-delta.jsonl). Ordinary/constant-contact500/5000/50000 запущены в отдельных процессах. Initial snapshot/apply измерены отдельно; после измерения initial JSON освобождается и вызывается GC перед steady-state. Callback copying включён в append, extract — передача уже отделённого журнала. UTF-8 bytes — сериализованный JSON, не оценка RAM. Все12 результатов полностью сравнены со snapshot и batch; reference проверялся на небольших префиксах.
+
+| Сценарий | N | Initial sync мс | Initial apply мс | Initial байт | Append10 мс | Extract10 | Apply10 | Snapshot10 | Delta10 байт | Snapshot10 байт |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|ordinary|500|17.817|14.340|1226464|0.987|0.018|0.271|7.838|36760|1256762|
+|ordinary|5000|116.522|116.152|15019416|1.469|0.044|0.267|95.242|24169|15044020|
+|ordinary|50000|1277.175|606.888|149773031|1.846|0.021|0.473|525.395|10967|149781173|
+|constant-contact|500|4.771|3.884|1625790|0.275|0.045|0.096|5.161|389|1625401|
+|constant-contact|5000|45.740|45.238|16266595|1.022|0.043|0.085|39.828|391|16266204|
+|constant-contact|50000|578.522|598.075|164089386|0.232|0.051|0.098|489.998|393|164088993|
+
+Ordinary append10 дал29/24/9 операций на500/5000/50000. Ordinary append1 на50000 был пустым. Constant-contact имеет >30% числа свечей подтверждённых IFVG, но steady-state append1/10 не создали новых событий: payload только header. Это проверка отсутствия лишних операций при постоянном контакте, а не benchmark массовых изменений. Начальная синхронизация остаётся дорогой и большой (около150–164МБ JSON на50000); delta не снижает память самого ядра/полной истории. Один облачный прогон Bun1.4.5 с влиянием GC/JIT; RAM и смартфон не измерены.

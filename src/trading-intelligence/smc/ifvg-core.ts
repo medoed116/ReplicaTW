@@ -1,10 +1,11 @@
+import type { IfvgCoreChange, IfvgHistoryCollection } from './ifvg-changes';
 import { epsilon, identity } from './contracts';
 import type { SmcInput, SmcBar, FvgZone } from './contracts';
 import type { IfvgParameters, IfvgResult, IfvgObservation, IfvgCandidate, IfvgZone, IfvgState, IfvgEvent, IfvgDirection } from './ifvg';
 import { LiquidityIndex } from './liquidity-index';
 import { PriceQueue } from './price-queue';
 /** Одно stateful ядро batch/incremental: неизменённый порядок и predicates IFVG. */
-export function createIfvgCore(input: SmcInput, p: IfvgParameters, sources: FvgZone[]) {
+export function createIfvgCore(input: SmcInput, p: IfvgParameters, sources: FvgZone[], notify?: (change: IfvgCoreChange) => void) {
     let current: SmcBar, previous: SmcBar | undefined, arrival = 0, count = 0;
     const key = identity(input, { ...p, tickSize: input.tickSize }, 'ifvg');
     const result: IfvgResult = { symbol: input.symbol, timeframe: input.timeframe, version: input.version,
@@ -32,6 +33,7 @@ export function createIfvgCore(input: SmcInput, p: IfvgParameters, sources: FvgZ
         id: string;
         kind: 'source' | 'zone';
     }>((a, b) => a.at < b.at || a.at === b.at && a.id.localeCompare(b.id, 'en') < 0);
+    const owners = notify ? new WeakMap<object, IfvgHistoryCollection>() : undefined;
     const stamp = (i: number) => ({ index: i, confirmedAt: current.closeTime, availableAt: arrival });
     const emit = (owner: {
         id: string;
@@ -40,6 +42,9 @@ export function createIfvgCore(input: SmcInput, p: IfvgParameters, sources: FvgZ
         const e: IfvgEvent = { id: `${owner.id}/${kind}/${i}`, ownerId: owner.id, ...stamp(i), occurredAt: current.time,
             state, kind, depth, barDepth, overlap, gap, simultaneousId: `${key}/bar/${i}`, intrabarOrder: 'unknown' };
         owner.history.push(e);
+        const collection = owners?.get(owner);
+        if (collection)
+            notify!({ kind: 'append', collection, id: owner.id, from: owner.history.length - 1, event: e });
         return e;
     };
     const crossed = (direction: IfvgDirection, low: number, high: number, i: number) => {
@@ -117,6 +122,10 @@ export function createIfvgCore(input: SmcInput, p: IfvgParameters, sources: FvgZ
                     direction: s.direction === 'bullish' ? 'bearish' : 'bullish', low: s.low, high: s.high, ce: s.midpoint, createdIndex: i, history: [] };
                 emit(c, 'candidate', i);
                 result.candidates.push(c);
+                if (notify) {
+                    owners!.set(c, 'candidates');
+                    notify({ kind: 'create', collection: 'candidates', value: c });
+                }
                 pending.set(c.id, c);
                 removeSource(w);
             }
@@ -184,6 +193,10 @@ export function createIfvgCore(input: SmcInput, p: IfvgParameters, sources: FvgZ
                 emit(c, 'confirmed', i);
                 emit(z, 'fresh', i);
                 result.zones.push(z);
+                if (notify) {
+                    owners!.set(z, 'zones');
+                    notify({ kind: 'create', collection: 'zones', value: z });
+                }
                 pending.delete(c.id);
                 const r: Live = { zone: z, depth: 0, state: 'fresh', contact: false };
                 live.set(id, r);
@@ -198,6 +211,10 @@ export function createIfvgCore(input: SmcInput, p: IfvgParameters, sources: FvgZ
                 const s = sources[cursor++], o: IfvgObservation = { id: `${key}/source/${s.id}`, sourceFvgId: s.id, confirmationIndex: i, history: [] };
                 emit(o, 'active', i);
                 result.observations.push(o);
+                if (notify) {
+                    owners!.set(o, 'observations');
+                    notify({ kind: 'create', collection: 'observations', value: o });
+                }
                 const w = { source: s, observation: o };
                 watched.set(o.id, w);
                 const tol = epsilon(input, s.low, s.high), point = s.direction === 'bullish' ? s.low - p.breakTicks * input.tickSize + tol : s.high + p.breakTicks * input.tickSize - tol;

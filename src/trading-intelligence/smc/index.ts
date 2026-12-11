@@ -42,3 +42,6 @@ export { IncrementalOrderBlockEngine } from './incremental-order-block';
 
 export { FvgDeltaConsumer } from './fvg-delta';
 export type { FvgDeltaContext, FvgDeltaHeader, FvgDeltaChange, FvgDeltaSnapshot, FvgDeltaUpdate, FvgDeltaSession } from './fvg-delta';
+
+export { IfvgDeltaConsumer } from './ifvg-delta';
+export type { IfvgDeltaContext, IfvgDeltaHeader, IfvgDeltaChange, IfvgDeltaSnapshot, IfvgDeltaUpdate, IfvgDeltaSession } from './ifvg-delta';
