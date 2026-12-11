@@ -15,3 +15,5 @@ export type { OrderBlockOptions, OrderBlockParameters, PreparedOrderBlocks, Orde
   ObSource, ObSweepLink, ObFvgLink, ObCandidateEvent, BreakerCandidateEvent, ObRejection } from './order-block-types';
 export { inverseFairValueGaps } from './ifvg';
 export type { IfvgOptions, IfvgParameters, IfvgResult, IfvgZone, IfvgCandidate, IfvgObservation, IfvgEvent, IfvgState, IfvgDirection } from './ifvg';
+export { balancedPriceRanges } from './bpr';
+export type { BprOptions, BprParameters, BprResult, BprZone, BprEvent, BprState, BprEventKind, BprPosition } from './bpr';
