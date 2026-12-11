@@ -121,3 +121,13 @@ test('Header identity is bounded before allocation; context isolation and declin
     const { input } = workload('fvg', 10, 'ordinary'), e = new IncrementalFvgEngine(input), q = e.openBoundedSync(tiny);
     const c = q.pull(); expect(() => e.append([{ ...input.bars[0], high: -Infinity }], input.asOf)).toThrow(); expect(q.status).toBe('open'); q.acknowledge(c.sequence); while (q.status === 'open') { const next = q.pull(); q.acknowledge(next.sequence); } clean(q);
 });
+test('Array allocation limits and canonical container boundaries', async () => {
+    const { SyncArrayView, SyncIntegrity } = await import('../src/trading-intelligence/smc/bounded-sync');
+    for (const value of [new Array(500001), [new Array(300000), new Array(300000)], ...[-1, NaN, Infinity, 1.5, Number.MAX_SAFE_INTEGER + 1].map(n => new SyncArrayView(n, function* () {}))]) {
+        const p = new BoundedSyncProducer(checkpoint, () => value);
+        expect(() => assembleSync(p)).toThrow('array allocation'); clean(p);
+    }
+    const a = new SyncIntegrity({ ...checkpoint, context: { a: { b: 1 }, c: 2 } });
+    const b = new SyncIntegrity({ ...checkpoint, context: { a: { b: 1, c: 2 } } });
+    expect(a.value).not.toBe(b.value);
+});

@@ -78,8 +78,9 @@ export class SyncIntegrity {
                 if (seen.has(v)) { this.add({ kind: 'root', value: ['ref', seen.get(v)!] }); return; }
                 seen.set(v, seen.size);
                 this.add({ kind: 'root', value: Array.isArray(v) ? `array:${v.length}` : 'object' });
-                for (const key of Object.keys(v).sort()) { this.add({ kind: 'root', value: key }); seed(v[key]); }
-            } else this.add({ kind: 'root', value: v === undefined ? ['undefined'] : typeof v === 'number' && Object.is(v, -0) ? ['number', '-0'] : typeof v === 'number' && !Number.isFinite(v) ? ['number', Number.isNaN(v) ? 'NaN' : v > 0 ? '+Infinity' : '-Infinity'] : v });
+                for (const key of Object.keys(v).sort()) { this.add({ kind: 'root', value: 'key' }); this.add({ kind: 'root', value: key }); this.add({ kind: 'root', value: 'value' }); seed(v[key]); }
+                this.add({ kind: 'root', value: 'end-container' });
+            } else { this.add({ kind: 'root', value: 'scalar' }); this.add({ kind: 'root', value: v === undefined ? ['undefined'] : typeof v === 'number' && Object.is(v, -0) ? ['number', '-0'] : typeof v === 'number' && !Number.isFinite(v) ? ['number', Number.isNaN(v) ? 'NaN' : v > 0 ? '+Infinity' : '-Infinity'] : v }); }
         };
         seed(checkpoint);
     }
@@ -96,6 +97,7 @@ export class BoundedSyncProducer<C = unknown> {
     private iterator?: Generator<SyncRecord>;
     private seen?: WeakMap<object, number> = new WeakMap();
     private assigned = 0;
+    private arraySlots = 0;
     private pending?: SyncRecord;
     private waiting?: number;
     private deadline: number;
@@ -144,6 +146,11 @@ export class BoundedSyncProducer<C = unknown> {
         if (this.assigned >= this.budgets.totalNodes) throw new RangeError('SYNC_BUDGET: traversal nodes');
         const id = this.assigned++; this.seen!.set(value, id);
         const array = Array.isArray(value) || value instanceof SyncArrayView;
+        if (array) {
+            const length = (value as any).length;
+            if (!Number.isSafeInteger(length) || length < 0 || length > this.budgets.totalEdges || length > this.budgets.totalEdges - this.arraySlots) throw new RangeError('SYNC_BUDGET: array allocation');
+            this.arraySlots += length;
+        }
         if (!array && !(value instanceof SyncObjectView) && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) throw new TypeError('Unsupported sync object');
         yield array ? { kind: 'node', id, type: 'array', length: (value as any).length } : { kind: 'node', id, type: Object.getPrototypeOf(value) === null ? 'null-object' : 'object' };
         if (value instanceof SyncArrayView) {

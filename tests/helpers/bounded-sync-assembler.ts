@@ -2,6 +2,7 @@ import type { SyncAtom, SyncCheckpoint, SyncChunk, SyncRecord } from '../../src/
 /** Только тестовый oracle/benchmark. Нет production publication или transport integration. */
 export class TestSyncAssembler {
     private nodes: any[] = [];
+    private slots = 0;
     private sequence = 0; private offset = 0; private a = 2166136261; private b = 5381;
     private rooted = false; private root: any; private finished = false;
     constructor(readonly checkpoint: Readonly<SyncCheckpoint>) {
@@ -10,8 +11,9 @@ export class TestSyncAssembler {
             if (v && typeof v === 'object') {
                 if (seen.has(v)) { this.hash({ kind: 'root', value: ['ref', seen.get(v)!] }); return; }
                 seen.set(v, seen.size); this.hash({ kind: 'root', value: Array.isArray(v) ? `array:${v.length}` : 'object' });
-                for (const key of Object.keys(v).sort()) { this.hash({ kind: 'root', value: key }); seed(v[key]); }
-            } else this.hash({ kind: 'root', value: v === undefined ? ['undefined'] : Object.is(v, -0) ? ['number', '-0'] : typeof v === 'number' && !Number.isFinite(v) ? ['number', Number.isNaN(v) ? 'NaN' : v > 0 ? '+Infinity' : '-Infinity'] : v });
+                for (const key of Object.keys(v).sort()) { this.hash({ kind: 'root', value: 'key' }); this.hash({ kind: 'root', value: key }); this.hash({ kind: 'root', value: 'value' }); seed(v[key]); }
+                this.hash({ kind: 'root', value: 'end-container' });
+            } else { this.hash({ kind: 'root', value: 'scalar' }); this.hash({ kind: 'root', value: v === undefined ? ['undefined'] : Object.is(v, -0) ? ['number', '-0'] : typeof v === 'number' && !Number.isFinite(v) ? ['number', Number.isNaN(v) ? 'NaN' : v > 0 ? '+Infinity' : '-Infinity'] : v }); }
         }; seed(checkpoint);
     }
     private hash(r: SyncRecord) { for (const c of Buffer.from(JSON.stringify(r))) { this.a = Math.imul(this.a ^ c, 16777619) >>> 0; this.b = (this.b * 33 ^ c) >>> 0; } }
@@ -27,6 +29,7 @@ export class TestSyncAssembler {
             this.hash(r);
             if (r.kind === 'node') {
                 if (r.id !== this.nodes.length) throw new Error('Node offset');
+                if (r.type === 'array') { if (!Number.isSafeInteger(r.length) || r.length! < 0 || r.length! > 500000 - this.slots) throw new Error('Array allocation'); this.slots += r.length!; }
                 this.nodes.push(r.type === 'array' ? new Array(r.length!) : r.type === 'null-object' ? Object.create(null) : {});
             } else if (r.kind === 'edge') {
                 const node = this.nodes[r.id]; if (!node || Object.hasOwn(node, r.key)) throw new Error('Duplicate/unknown edge');
