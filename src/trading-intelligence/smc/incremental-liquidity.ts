@@ -1,3 +1,6 @@
+import { BoundedSyncLifetime } from './bounded-sync';
+import type { SyncOptions } from './bounded-sync';
+import { liquiditySyncView } from './bounded-sync-views';
 import { createLiquidityDeltaJournal } from './liquidity-delta';
 import type { LiquidityDeltaSession } from './liquidity-delta';
 import { validateInput } from './contracts';
@@ -10,6 +13,7 @@ import { PivotConfirmationCore } from './pivot-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalLiquidityEngine {
+    private boundedSync?: BoundedSyncLifetime;
     private delta?: ReturnType<typeof createLiquidityDeltaJournal>;
     private knownPivots = new Map<string, Pivot>();
     private input!: SmcInput;
@@ -30,6 +34,7 @@ export class IncrementalLiquidityEngine {
             if (change.kind === 'pivot') this.knownPivots.set(change.value.id, change.value);
             this.delta?.record(change);
         });
+        this.boundedSync?.invalidate();
         this.delta?.invalidate();
         this.delta = undefined;
         this.knownPivots = new Map();
@@ -67,12 +72,14 @@ export class IncrementalLiquidityEngine {
         this.clock(asOf);
         if (asOf === this.input.asOf)
             return;
+        this.boundedSync?.invalidate();
         this.input.asOf = asOf;
         this.refresh();
     }
     append(bars: readonly SmcBar[], asOf: number): void {
         this.clock(asOf);
         validateInput({ ...this.input, asOf, bars: [...this.bars.slice(-1), ...bars] });
+        this.boundedSync?.invalidate();
         for (const bar of bars)
             this.bars.push({ ...bar });
         this.input.asOf = asOf;
@@ -85,6 +92,7 @@ export class IncrementalLiquidityEngine {
         const neighbors = this.bars.slice(Math.max(0, index - 1), index + 2);
         neighbors[index === 0 ? 0 : 1] = bar;
         validateInput({ ...this.input, asOf, bars: neighbors });
+        this.boundedSync?.invalidate();
         this.bars[index] = { ...bar };
         this.input.asOf = asOf;
         this.refresh();
@@ -97,9 +105,14 @@ export class IncrementalLiquidityEngine {
         for (let i = 0; i < this.cursor; i++)
             if (!sameBar(this.bars[i], input.bars[i]))
                 throw new RangeError('Processed history revision requires explicit reset');
+        this.boundedSync?.invalidate();
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openBoundedSync(options?: SyncOptions) {
+        const context = { symbol: this.input.symbol, timeframe: this.input.timeframe, version: this.input.version, tickSize: this.input.tickSize, parameters: this.core.result.parameters };
+        return (this.boundedSync ??= new BoundedSyncLifetime()).open('liquidity', context, { processedBars: this.cursor, asOf: this.input.asOf }, c => liquiditySyncView(c, this.knownPivots, this.core.result), options);
     }
     openDeltaSession(capacity = 4096): LiquidityDeltaSession {
         const context = {symbol:this.input.symbol,timeframe:this.input.timeframe,version:this.input.version,tickSize:this.input.tickSize,parameters:this.core.result.parameters};
