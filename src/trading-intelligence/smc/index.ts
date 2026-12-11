@@ -64,3 +64,6 @@ export {DealingRangeDeltaConsumer} from './dealing-range-delta';
 export type {DealingRangeDeltaContext,DealingRangeDeltaHeader,DealingRangeDeltaSnapshot,DealingRangeDeltaUpdate,DealingRangeDeltaSession,DealingRangeChange,DealingRangeData} from './dealing-range-delta';
 export {OrderBlockDeltaConsumer} from './order-block-delta';
 export type {OrderBlockDeltaContext,OrderBlockDeltaSnapshot,OrderBlockDeltaUpdate,OrderBlockDeltaSession,OrderBlockDeltaChange,ObRegistryNode} from './order-block-delta';
+
+export { BoundedSyncProducer, pilotSyncBudgets } from './bounded-sync';
+export type { SyncOptions, SyncBudgets, SyncCheckpoint, SyncChunk, SyncRecord, SyncAtom, SyncTotals } from './bounded-sync';

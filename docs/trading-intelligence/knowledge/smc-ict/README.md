@@ -53,3 +53,5 @@
 - [Delta API v1 / FVG](delta-api.md) — opt-in session, ограниченный журнал, resync и consumer.
 
 - [Memory & Initial Sync Audit11.4.1](memory-audit.md) — владение, isolated RSS/heap, compact/raw, ресурсные ограничения и план bounded chunked sync.
+
+- [Bounded Initial Sync Producer v1](bounded-sync.md) — FVG/Liquidity pilot, checkpoint, lazy chunks, budgets, integrity и test-only round-trip.
