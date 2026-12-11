@@ -34,7 +34,7 @@ export function fairValueGaps(input: SmcInput, minTicks = 1, impulseOptions?: Di
         let depth = Math.max(previous.depth, Math.min(1, Math.max(0,
           sign === 1 ? (zone.high - frontier) / (zone.high - zone.low) : (-frontier - zone.low) / (zone.high - zone.low))));
         if (Math.abs(probe - (sign === 1 ? zone.low : -zone.high)) <= tol) depth = 1;
-        if (depth * (zone.high - zone.low) <= tol) depth = 0;
+        if (depth < 1 && depth * (zone.high - zone.low) <= tol) depth = 0;
         if (depth < 1 && (depth - previous.depth) * (zone.high - zone.low) <= tol) depth = previous.depth;
         const invalid = sign === 1 ? bar.close < zone.low - tol : bar.close > zone.high + tol;
         const state = invalid ? 'invalidated' : depth === 1 ? 'filled' : depth > 0 ? 'partial' : overlap ? 'touched' : previous.state;
@@ -45,7 +45,7 @@ export function fairValueGaps(input: SmcInput, minTicks = 1, impulseOptions?: Di
         else {
           // После первого касания повтор того же экстремума не требует проверки зоны.
           const nextFrontier = depth > previous.depth ? frontier : item.price;
-          pending.push({ zone, price: nextFrontier, threshold: nextFrontier - epsilon(input, zone.low, zone.high, nextFrontier) });
+          pending.push({ zone, price: nextFrontier, threshold: Math.max(nextFrontier - epsilon(input, zone.low, zone.high, nextFrontier), (sign === 1 ? zone.low : -zone.high) + tol) });
         }
       }
       for (const item of pending) queue.push(item);
