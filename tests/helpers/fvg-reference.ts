@@ -34,7 +34,7 @@ export function referenceFvg(input: SmcInput, minTicks=1, impulse?: Displacement
       const extent=bull?zone.high-bar.low:bar.high-zone.low;
       let depth=Math.max(before.depth,Math.min(1,Math.max(0,extent/(zone.high-zone.low))));
       if(Math.abs((bull?bar.low:bar.high)-(bull?zone.low:zone.high))<=tol)depth=1;
-      if(depth*(zone.high-zone.low)<=tol)depth=0;
+      if(depth<1&&depth*(zone.high-zone.low)<=tol)depth=0;
       if(depth<1&&(depth-before.depth)*(zone.high-zone.low)<=tol)depth=before.depth;
       const invalid=bull?bar.close<zone.low-tol:bar.close>zone.high+tol;
       const state=invalid?'invalidated':depth===1?'filled':depth>0?'partial':overlap?'touched':before.state;
