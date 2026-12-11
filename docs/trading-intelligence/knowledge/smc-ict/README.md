@@ -39,3 +39,5 @@
 - [Incremental IFVG: общее ядро и сохранённые источники/истории](incremental-ifvg.md)
 - [Incremental BPR: порядок фаз и малые замеры](incremental-bpr.md)
 - [Incremental ATR/Displacement: арифметика и временной контракт](incremental-displacement.md)
+
+- [Incremental Pivots](incremental-pivots.md) — сохранение подтверждений и изменяемый preliminary tail.

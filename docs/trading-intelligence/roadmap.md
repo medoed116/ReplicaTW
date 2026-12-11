@@ -133,3 +133,7 @@ Mitigation обычного OB реализуется как геометрич�
 ## Подэтап11.2.5 — Stateful Displacement для FVG/IFVG/BPR
 
 FVG/IFVG/BPR используют единый DisplacementCore в последовательном append. FVG на i зависит от impulse i−1; текущее событие сохраняется для следующей свечи. Включённый фильтр не запускает полный batch расчёт; прежние batch API, source phase, параметры identity и снимки сохраняются. Prefix/reference проверки для period1/3/14; PR отдельный, без автоматического слияния.
+
+## Подэтап11.2.6.1 — Incremental Pivots
+
+Добавлен [IncrementalPivotEngine](knowledge/smc-ict/incremental-pivots.md): подтверждённые pivots сохраняются, пересчитывается окно нового подтверждения и preliminary tail. Batch pivots и ID сохранены; preliminary видит максимум один доступный бар за closedPrefix. Полные prefix-сравнения, asymmetric/equal/dual/open/delayed/reset проверки. Market Structure/Liquidity/OB, UI, Workers и масштабные бенчмарки не входят.
