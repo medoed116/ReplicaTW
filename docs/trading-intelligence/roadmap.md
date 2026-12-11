@@ -116,16 +116,20 @@ Mitigation обычного OB реализуется как геометрич�
 
 ## Подэтап11.2.1 — Incremental FVG
 
-Добавлен [stateful FVG Engine](knowledge/smc-ict/incremental-fvg.md) с общим FvgCore для прежнего batch API и append-only обработки. Сохраняются PriceQueue/фронты/истории/последние обработанные свечи/received prefix. Snapshot копируется отдельно и не меняется последующими update. Безопасный полный snapshot валидируется O(N); revisions/context требуют явного reset. Displacement использует объявленный batch fallback, не инкрементальную ATR-оптимизацию. Полные prefix-сравнения с независимым reference и малые500/5000/50000 замеры сохранены. Другие incremental-вычислители, Workers, UI и persistent cache остаются вне подэтапа. PR передаётся на аудит без слияния.
+Добавлен [stateful FVG Engine](knowledge/smc-ict/incremental-fvg.md) с общим FvgCore для batch и append-only обработки. Displacement filter подключён в подэтапе11.2.5 через stateful ядро; batch fallback удалён. Очереди/истории/received prefix, immutable snapshots и reset при revision/context сохранены.
 
 ## Подэтап11.2.2 — Incremental IFVG
 
-Добавлен [IncrementalIfvgEngine](knowledge/smc-ict/incremental-ifvg.md), общее stateful ядро batch/incremental и последовательный FvgCore. Регистрация новых источников — после обработки существующих IFVG текущего бара; наблюдение source FVG после filled сохранено. Append не делает full FVG/IFVG пересчёт или snapshot без явно обозначенного displacement fallback. Полная материализация результата и safe snapshot-update остаются O(истории)/O(N). Малые ordinary/constant-contact500/5000/50000 и many-bpr5000 замеры/полные проверки сохранены; тяжёлый many-bpr50000 не повторялся. Другие incremental-ядра, Workers, UI и persistent cache не реализованы. PR без слияния, для независимого аудита.
+Добавлен [IncrementalIfvgEngine](knowledge/smc-ict/incremental-ifvg.md), общее stateful ядро batch/incremental и последовательный FvgCore. Регистрация новых источников остаётся после обработки текущих IFVG; source observer после filled сохранён. Displacement подключён incremental ядром, batch fallback удалён. Полная материализация результата и safe snapshot-update остаются O(истории)/O(N).
 
 ## Подэтап11.2.3 — Incremental BPR
 
-Добавлены [IncrementalBprEngine и общее BPR-ядро](knowledge/smc-ict/incremental-bpr.md). FvgCore имеет минимальный внутренний callback текущих переходов/новых источников без сканирования истории; математика и прежний FVG API сохранены. Порядок expiry→terminal parents→old BPR→new pairs, snapshots/aliases и explicit reset сохранены. Малые500/5000 benchmark/reference-prefix проверки выполнены;50000 не запускались. Delta API, Workers, UI и дополнительные оптимизации не добавлены. PR без слияния для независимого аудита.
+Добавлены [IncrementalBprEngine и общее BPR-ядро](knowledge/smc-ict/incremental-bpr.md). FvgCore сообщает только текущие переходы; displacement подключён incremental ядром без полного пересчёта. Порядок expiry→terminal parents→old BPR→new pairs, snapshots/aliases и explicit reset сохранены.
 
 ## Подэтап11.2.4 — Incremental ATR/Displacement
 
-Добавлены отдельные [stateful ATR/Displacement Core](knowledge/smc-ict/incremental-displacement.md) и incremental wrapper с O(1) арифметическим обновлением. Displacement использует previous ATR до обновления текущим TR; seed/Wilder операции совпадают с batch. Existing batch API и FVG/IFVG/BPR не изменены, их displacement fallback пока остаётся. Масштабные замеры, UI, Workers и дополнительные рефакторинги не выполнялись. Отдельный PR без слияния.
+Добавлены отдельные [stateful ATR/Displacement Core](knowledge/smc-ict/incremental-displacement.md) и incremental wrapper с O(1) арифметическим обновлением. Displacement использует previous ATR до обновления текущим TR; seed/Wilder операции совпадают с batch. Ядро подключено к FVG/IFVG/BPR в подэтапе11.2.5. Масштабные замеры, UI и Workers не выполнялись.
+
+## Подэтап11.2.5 — Stateful Displacement для FVG/IFVG/BPR
+
+FVG/IFVG/BPR используют единый DisplacementCore в последовательном append. FVG на i зависит от impulse i−1; текущее событие сохраняется для следующей свечи. Включённый фильтр не запускает полный batch расчёт; прежние batch API, source phase, параметры identity и снимки сохраняются. Prefix/reference проверки для period1/3/14; PR отдельный, без автоматического слияния.

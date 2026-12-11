@@ -8,7 +8,7 @@ IncrementalIfvgEngine(input,options?) использует FvgCore.push для �
 
 snapshot() отдельно делает полный structuredClone результата, включая sourceFvgs и историю/параметры. Прежние опубликованные snapshots не мутируют, общие ссылки внутри снимка сохраняются. append не вызывает materialization и не возвращает полный результат. Нет fairValueGaps/inverseFairValueGaps/snapshot всей истории на fast append без displacement. Raw bars сохраняются для безопасного snapshot-update/rebuild, история растёт; постоянная память не обещается.
 
-Displacement пока явно batch-displacement-fallback: при обновлениях вызывается существующий inverseFairValueGaps с проверенными FVG/displacement/ATR. Это не инкрементальная оптимизация фильтра. Core математика всё равно единая. Время полного snapshot и fallback нельзя выдавать за fast append. Сложность append зависит от новых баров, реально затронутых индексов и pending; большие сроки/реальные повторные контакты могут оставаться дорогими.
+Displacement включён: IncrementalIfvgEngine обновляет DisplacementCore ровно один раз на каждой известной закрытой свече и передаёт FvgCore разрешение создания source FVG по impulse предыдущего бара. Затем IFVG обрабатывает текущие изменения источников в прежнем порядке. Полный inverseFairValueGaps fallback удалён; параметры фильтра включены в конфигурацию исходных FVG и их identity. Сложность append зависит от новых баров и реально затронутых индексов; snapshot остаётся полной материализацией.
 
 Вне этапа: incremental BPR/OB/Liquidity, UI, Workers, persistent cache. Источники времени и валидация — существующие SmcInput/closedPrefix cumulative availableAt; cutoff/revision правила предыдущего подэтапа сохраняются. Новых внешних методик/формул не добавлено.
 
@@ -16,7 +16,7 @@ Displacement пока явно batch-displacement-fallback: при обновл�
 
 Каждый исторический prefix lifecycle/мирроров/expiry/invalidation/re-entry сравнивается полными объектами с batch и независимым referenceIfvg (эталон не менялся). Проверены инверсия после source filled, отдельный последующий ретест, full и повторный контакт, source/candidate/zone сроки, breakTicks/beyond, narrow zone и1.5epsilon→0.75epsilon, tiny/large/negative цены. Реальные OHLC ordinary/mass-inversion/constant-contact проверены по каждому префиксу небольшого ряда; ранее опубликованные snapshots повторно сравниваются с сохранённым JSON.
 
-Отдельные тесты: open→close, пакет append, задержки/одинаковый availableAt, advance, повторные updateSnapshot, контекст/tickSize/параметры/reset, ревизии обработанной истории, защита от caller mutations, displacement period1/3 и отключение reset({}). Все прежние IFVG/SMC тесты также запускаются. Рефакторинг переносит одну математику в общее ядро; совпадение двух API само по себе не независимо, поэтому reference-проверки сохранены.
+Отдельные тесты: open→close, пакет append, задержки/одинаковый availableAt, advance, повторные updateSnapshot, контекст/tickSize/параметры/reset, ревизии обработанной истории, защита от caller mutations, displacement period1/3/14 и отключение reset({}). Все прежние IFVG/SMC тесты также запускаются. Референсный вычислитель не менялся.
 
 ## Малые воспроизводимые замеры
 

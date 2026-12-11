@@ -1,10 +1,11 @@
 import { nonnegative, validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
 import type { BprOptions, BprResult } from './bpr';
-import { balancedPriceRanges, bprParameters } from './bpr';
+import { bprParameters } from './bpr';
 import { createBprCore } from './bpr-core';
 import type { FvgChange } from './fvg-core';
 import { FvgCore } from './fvg-core';
+import { DisplacementCore } from './incremental-displacement-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalBprEngine {
@@ -15,25 +16,27 @@ export class IncrementalBprEngine {
     private cursor = 0;
     private received = -Infinity;
     private options: BprOptions = {};
-    private fallback?: BprResult;
+    private displacement?: DisplacementCore;
+    private previousImpulse = false;
     constructor(input: SmcInput, options: BprOptions = {}) { this.reset(input, options); }
     get processedBars(): number { return this.cursor; }
-    get mode(): 'incremental' | 'batch-displacement-fallback' { return this.options.fvgDisplacement ? 'batch-displacement-fallback' : 'incremental'; }
+    get mode(): 'incremental' { return 'incremental'; }
     reset(input: SmcInput, options: BprOptions = this.options): void {
         validateInput(input);
         const p = bprParameters(options);
         for (const n of [p.minWidthTicks, p.minFvgTicks])
             nonnegative(n * input.tickSize);
         const normalized: BprOptions = { ...p, fvgDisplacement: p.fvgDisplacement ?? undefined };
-        const fallback = normalized.fvgDisplacement ? balancedPriceRanges(input, normalized) : undefined;
+        const displacement = normalized.fvgDisplacement ? new DisplacementCore({ ...input, bars: [] }, normalized.fvgDisplacement) : undefined;
         this.options = normalized;
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
-        this.sources = new FvgCore({ ...this.input, bars: [] }, p.minFvgTicks);
+        this.sources = new FvgCore({ ...this.input, bars: [] }, p.minFvgTicks, p.fvgDisplacement ?? undefined);
+        this.displacement = displacement;
+        this.previousImpulse = false;
         this.core = createBprCore({ ...this.input, bars: [] }, p, this.sources.zones);
         this.cursor = 0;
         this.received = -Infinity;
-        this.fallback = fallback;
         this.drain();
     }
     private clock(asOf: number): void {
@@ -46,19 +49,19 @@ export class IncrementalBprEngine {
             if (!b.closed || b.closeTime > this.input.asOf || b.availableAt > this.input.asOf)
                 break;
             this.received = Math.max(this.received, b.availableAt);
-            if (!this.options.fvgDisplacement) {
-                const changes: FvgChange[] = [];
-                this.sources.push(b, this.received, true, change => changes.push(change));
-                this.core.push(b, this.received, changes);
+            const changes: FvgChange[] = [];
+            const canCreate = !this.displacement || this.previousImpulse;
+            if (this.displacement) {
+                const before = this.displacement.result.impulses.length;
+                this.displacement.push(b, this.received);
+                this.previousImpulse = this.displacement.result.impulses.length !== before;
             }
+            this.sources.push(b, this.received, canCreate, change => changes.push(change));
+            this.core.push(b, this.received, changes);
             this.cursor++;
         }
     }
-    private refresh(): void {
-        if (this.options.fvgDisplacement)
-            this.fallback = balancedPriceRanges(this.input, this.options);
-        this.drain();
-    }
+    private refresh(): void { this.drain(); }
     advance(asOf: number): void {
         this.clock(asOf);
         if (asOf === this.input.asOf)
@@ -97,5 +100,5 @@ export class IncrementalBprEngine {
         this.input = { ...input, bars: this.bars };
         this.refresh();
     }
-    snapshot(): BprResult { return structuredClone(this.options.fvgDisplacement ? this.fallback! : this.core.result); }
+    snapshot(): BprResult { return structuredClone(this.core.result); }
 }

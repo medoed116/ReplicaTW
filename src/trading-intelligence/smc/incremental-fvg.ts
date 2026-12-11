@@ -1,7 +1,7 @@
 import { nonnegative, validateInput } from './contracts';
 import type { SmcInput, SmcBar, FvgZone, DisplacementOptions } from './contracts';
-import { fairValueGaps } from './fvg';
 import { FvgCore } from './fvg-core';
+import { DisplacementCore, displacementParameters } from './incremental-displacement-core';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalFvgEngine {
@@ -12,25 +12,26 @@ export class IncrementalFvgEngine {
     private received = -Infinity;
     private minTicks = 1;
     private impulse?: DisplacementOptions;
-    private fallback: FvgZone[] = [];
+    private displacement?: DisplacementCore;
+    private previousImpulse = false;
     constructor(input: SmcInput, minTicks = 1, impulseOptions?: DisplacementOptions) { this.reset(input, minTicks, impulseOptions); }
     get processedBars(): number { return this.cursor; }
-    get mode(): 'incremental' | 'batch-displacement-fallback' { return this.impulse ? 'batch-displacement-fallback' : 'incremental'; }
+    get mode(): 'incremental' { return 'incremental'; }
     reset(input: SmcInput, minTicks = this.minTicks, impulseOptions: DisplacementOptions | null | undefined = this.impulse): void {
         validateInput(input);
         nonnegative(minTicks);
         nonnegative(minTicks * input.tickSize);
-        const impulse = impulseOptions ? { period: impulseOptions.period, bodyRatio: impulseOptions.bodyRatio, atrMultiple: impulseOptions.atrMultiple } : undefined;
-        // Fallback также валидирует параметры displacement до изменения состояния.
-        const fallback = impulse ? fairValueGaps(input, minTicks, impulse) : [];
+        const impulse = impulseOptions ? displacementParameters(impulseOptions) : undefined;
+        const displacement = impulse ? new DisplacementCore({ ...input, bars: [] }, impulse) : undefined;
         this.minTicks = minTicks;
         this.impulse = impulse;
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.core = new FvgCore({ ...this.input, bars: [] }, minTicks, impulse);
+        this.displacement = displacement;
+        this.previousImpulse = false;
         this.cursor = 0;
         this.received = -Infinity;
-        this.fallback = fallback;
         this.drain();
     }
     private clock(asOf: number): void { if (!Number.isFinite(asOf) || asOf < this.input.asOf)
@@ -41,13 +42,17 @@ export class IncrementalFvgEngine {
             if (!b.closed || b.closeTime > this.input.asOf || b.availableAt > this.input.asOf)
                 break;
             this.received = Math.max(this.received, b.availableAt);
-            if (!this.impulse)
-                this.core.push(b, this.received);
+            const canCreate = !this.impulse || this.previousImpulse;
+            if (this.displacement) {
+                const before = this.displacement.result.impulses.length;
+                this.displacement.push(b, this.received);
+                this.previousImpulse = this.displacement.result.impulses.length !== before;
+            }
+            this.core.push(b, this.received, canCreate);
             this.cursor++;
         }
     }
-    private refresh(): void { if (this.impulse)
-        this.fallback = fairValueGaps(this.input, this.minTicks, this.impulse); this.drain(); }
+    private refresh(): void { this.drain(); }
     advance(asOf: number): void { this.clock(asOf); if (asOf === this.input.asOf)
         return; this.input.asOf = asOf; this.refresh(); }
     append(bars: readonly SmcBar[], asOf: number): void {
@@ -81,5 +86,5 @@ export class IncrementalFvgEngine {
         this.input = { ...input, bars: this.bars };
         this.refresh();
     }
-    snapshot(): FvgZone[] { return (this.impulse ? this.fallback : this.core.zones).map(z => ({ ...z, transitions: z.transitions.map(t => ({ ...t })) })); }
+    snapshot(): FvgZone[] { return this.core.zones.map(z => ({ ...z, transitions: z.transitions.map(t => ({ ...t })) })); }
 }

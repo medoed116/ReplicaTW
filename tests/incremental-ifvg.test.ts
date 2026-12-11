@@ -87,12 +87,17 @@ test('Явные reset/revisions, параметры, tickSize, валидаци
     changed.bars[0].high = 11;
     expect(copy.snapshot()).toEqual(referenceIfvg(lifecycle));
 });
-test('Displacement — явный batch fallback, сохранение snapshot и отключение reset({})', () => {
+test('Stateful displacement на каждом prefix: периоды 1/3/14, зеркала и reset без фильтра', () => {
+    const ordinary = imbalanceInput(40, 'ordinary').input;
+    for (const period of [1, 3, 14]) {
+        const options = { fvgDisplacement: { period, bodyRatio: .1, atrMultiple: .1 } };
+        prefixes(ordinary, options);
+        prefixes(mirror(ordinary), options);
+        prefixes(lifecycle, options);
+    }
     const options = { fvgDisplacement: { period: 3, bodyRatio: .1, atrMultiple: .1 } };
-    prefixes(imbalanceInput(35, 'ordinary').input, options);
-    prefixes(lifecycle, { fvgDisplacement: { period: 1, bodyRatio: .1, atrMultiple: .1 } });
     const e = new IncrementalIfvgEngine(lifecycle, options);
-    expect(e.mode).toBe('batch-displacement-fallback');
+    expect(e.mode).toBe('incremental');
     e.reset(lifecycle, {});
     expect(e.mode).toBe('incremental');
     expect(e.snapshot()).toEqual(referenceIfvg(lifecycle));
