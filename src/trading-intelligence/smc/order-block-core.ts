@@ -1,3 +1,4 @@
+import type {OrderBlockChange} from './order-block-changes';
 import { epsilon, identity } from './contracts';
 import type { SmcInput, SmcBar, StructureEvent, FvgZone, Impulse } from './contracts';
 import { LiquidityIndex } from './liquidity-index';
@@ -44,7 +45,7 @@ function lastKnown<T extends {
     return items[lo - 1];
 }
 /** Общее stateful replay ядро; зависимости подаются только текущим шагом. */
-export function createOrderBlockCore(input: SmcInput, p: OrderBlockParameters, stats?: OrderBlockStats) {
+export function createOrderBlockCore(input: SmcInput, p: OrderBlockParameters, stats?: OrderBlockStats, notify?: (c:OrderBlockChange)=>void) {
     const bars: SmcBar[] = [], arrivals: number[] = [];
     const key = identity(input, { ...p, tickSize: input.tickSize }, 'order-block');
     const output: OrderBlockResult = { symbol: input.symbol, timeframe: input.timeframe, version: input.version, tickSize: input.tickSize, parameters: p, candidates: [], zones: [], breakerCandidates: [], events: [] };
@@ -72,12 +73,14 @@ export function createOrderBlockCore(input: SmcInput, p: OrderBlockParameters, s
     };
     const candidateEvent = (c: OrderBlockCandidate, state: ObCandidateEvent['state'], i: number, reason?: ObRejection, zoneId?: string) => {
         c.history.push({ id: `${c.id}/${state}/${i}`, ...stamp(i), state, reason, zoneId });
+        notify?.({kind:'candidate-event',id:c.id,from:c.history.length-1,value:c.history.at(-1)!});
     };
     const zoneEvent = (r: LiveZone, kind: OrderBlockEvent['kind'], i: number, barDepth = 0, overlap = false, gap = false): OrderBlockEvent => {
         const event: OrderBlockEvent = { id: `${r.zone.activation.id}/${kind}/${i}`, zoneId: r.zone.id, activationId: r.zone.activation.id,
             ...stamp(i), kind, state: r.state, depth: r.depth, barDepth, overlap, gap, simultaneousId: `${key}/bar/${i}`, intrabarOrder: 'unknown' };
         r.zone.history.push(event);
         output.events.push(event);
+        notify?.({kind:'event',from:output.events.length-1,historyFrom:r.zone.history.length-1,value:event});
         return event;
     };
     const watchDepth = (r: LiveZone): void => {
@@ -101,6 +104,7 @@ export function createOrderBlockCore(input: SmcInput, p: OrderBlockParameters, s
         const r: LiveZone = { zone, state: 'fresh', depth: 0, contact: false, frontier: c.direction === 'bullish' ? high : low };
         live.set(id, r);
         output.zones.push(zone);
+        if(notify){const {history,...value}=zone;notify({kind:'zone',from:output.zones.length-1,value});}
         const tol = epsilon(input, low, high);
         entries.set(id, low - tol, high + tol, r);
         const minimum = p.invalidation.ticks * input.tickSize;
@@ -126,6 +130,7 @@ export function createOrderBlockCore(input: SmcInput, p: OrderBlockParameters, s
     };
     const breakerEvent = (c: BreakerCandidate, state: 'candidate' | 'confirmed' | 'invalidated' | 'expired', i: number, zoneId?: string) => {
         c.history.push({ id: `${c.id}/${state}/${i}`, ...stamp(i), state, zoneId });
+        notify?.({kind:'breaker-event',id:c.id,from:c.history.length-1,value:c.history.at(-1)!});
     };
     const newBreaker = (r: LiveZone, event: OrderBlockEvent, i: number) => {
         if (!p.breaker.enabled || r.zone.kind !== 'order-block')
@@ -133,6 +138,7 @@ export function createOrderBlockCore(input: SmcInput, p: OrderBlockParameters, s
         const c: BreakerCandidate = { id: `${r.zone.id}/breaker-candidate/${i}`, parentBlockId: r.zone.id,
             direction: r.zone.direction === 'bullish' ? 'bearish' : 'bullish', low: r.zone.low, high: r.zone.high,
             createdIndex: i, invalidationEventId: event.id, history: [] };
+        if(notify){const {history,...value}=c;notify({kind:'breaker',from:output.breakerCandidates.length,value});}
         breakerEvent(c, 'candidate', i);
         output.breakerCandidates.push(c);
         awaitingBreakers.set(c.id, c);
@@ -210,6 +216,7 @@ export function createOrderBlockCore(input: SmcInput, p: OrderBlockParameters, s
             }
         const c: OrderBlockCandidate = { id: `${key}/candidate/${event.id}`, direction, structureEvent: event, impulse, source, low, high, createdIndex: i, history: [] };
         output.candidates.push(c);
+        if(notify){const {history,...value}=c;notify({kind:'candidate',from:output.candidates.length-1,value});}
         candidateEvent(c, 'candidate', i);
         if (stats)
             stats.candidates++;

@@ -1,3 +1,5 @@
+import {createOrderBlockDeltaJournal} from './order-block-delta';
+import type {OrderBlockDeltaSession} from './order-block-delta';
 import { validateInput } from './contracts';
 import type { SmcInput, SmcBar } from './contracts';
 import type { OrderBlockOptions, OrderBlockStats } from './order-block-types';
@@ -8,6 +10,7 @@ import { validateOrderBlockContext } from './order-block-dependencies';
 const keys = ['time', 'closeTime', 'availableAt', 'open', 'high', 'low', 'close', 'volume', 'closed'] as const;
 const sameBar = (a: SmcBar, b: SmcBar) => keys.every(k => Object.is(a[k], b[k]));
 export class IncrementalOrderBlockEngine {
+    private delta?:ReturnType<typeof createOrderBlockDeltaJournal>;
     private input!: SmcInput;
     private bars: SmcBar[] = [];
     private core!: ReturnType<typeof createOrderBlockCore>;
@@ -22,7 +25,8 @@ export class IncrementalOrderBlockEngine {
         validateInput(input);
         const p = normalizeOrderBlockOptions(supplied), context = { ...input, bars: [] };
         validateOrderBlockContext(input, p);
-        const streams = createOrderBlockStreams(context, p), core = createOrderBlockCore(context, p, stats);
+        const streams = createOrderBlockStreams(context, p), core = createOrderBlockCore(context, p, stats, c=>this.delta?.record(c));
+        this.delta?.invalidate();this.delta=undefined;
         this.options = structuredClone(supplied);
         this.stats = stats;
         this.bars = input.bars.map(b => ({ ...b }));
@@ -85,6 +89,11 @@ export class IncrementalOrderBlockEngine {
         this.bars = input.bars.map(b => ({ ...b }));
         this.input = { ...input, bars: this.bars };
         this.refresh();
+    }
+    openDeltaSession(capacity=4096):OrderBlockDeltaSession {
+        const {symbol,timeframe,version,tickSize,parameters}=this.core.result;
+        const j=createOrderBlockDeltaJournal({symbol,timeframe,version,tickSize,parameters},()=>({processedBars:this.cursor,asOf:this.input.asOf}),()=>this.core.result,capacity);
+        this.delta?.invalidate();this.delta=j;return j.session;
     }
     snapshot(): ReturnType<typeof createOrderBlockCore>['result'] { return structuredClone(this.core.result); }
 }
