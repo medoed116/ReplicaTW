@@ -117,3 +117,7 @@ Mitigation обычного OB реализуется как геометрич�
 ## Подэтап11.2.1 — Incremental FVG
 
 Добавлен [stateful FVG Engine](knowledge/smc-ict/incremental-fvg.md) с общим FvgCore для прежнего batch API и append-only обработки. Сохраняются PriceQueue/фронты/истории/последние обработанные свечи/received prefix. Snapshot копируется отдельно и не меняется последующими update. Безопасный полный snapshot валидируется O(N); revisions/context требуют явного reset. Displacement использует объявленный batch fallback, не инкрементальную ATR-оптимизацию. Полные prefix-сравнения с независимым reference и малые500/5000/50000 замеры сохранены. Другие incremental-вычислители, Workers, UI и persistent cache остаются вне подэтапа. PR передаётся на аудит без слияния.
+
+## Подэтап11.2.2 — Incremental IFVG
+
+Добавлен [IncrementalIfvgEngine](knowledge/smc-ict/incremental-ifvg.md), общее stateful ядро batch/incremental и последовательный FvgCore. Регистрация новых источников — после обработки существующих IFVG текущего бара; наблюдение source FVG после filled сохранено. Append не делает full FVG/IFVG пересчёт или snapshot без явно обозначенного displacement fallback. Полная материализация результата и safe snapshot-update остаются O(истории)/O(N). Малые ordinary/constant-contact500/5000/50000 и many-bpr5000 замеры/полные проверки сохранены; тяжёлый many-bpr50000 не повторялся. Другие incremental-ядра, Workers, UI и persistent cache не реализованы. PR без слияния, для независимого аудита.
