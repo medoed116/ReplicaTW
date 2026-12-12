@@ -1,3 +1,4 @@
+import { mountSmc } from './smc-integration';
 import type { GerchikSetup } from './gerchik-scanner';
 import type { Level } from './level-engine';
 import { harmonicOverlay } from './harmonic-overlay';
@@ -99,6 +100,7 @@ export function mountChart(container: HTMLElement) {
       chart.panes()[1].setStretchFactor(1);
     }
   }
+  const smc = mountSmc(chart, candles);
   const indicators = mountIndicators(chart, candles, setVolume, () => priceStep(currentTicker) ?? 0);
 
   const levels: ISeriesApi<'Line'>[] = [];
@@ -205,6 +207,7 @@ export function mountChart(container: HTMLElement) {
       currentTicker = ticker;
       drawings.setMarket(data, timeframe, ticker);
       indicators.setData(data);
+      smc.setData(data, currentTicker, currentTimeframe, priceStep(currentTicker) ?? 0);
       notifyMarketState();
     },
     updateTail(previous: MoexCandle[], data: MoexCandle[], start: number): void {
@@ -232,6 +235,7 @@ export function mountChart(container: HTMLElement) {
       types.updateTail(data, start, rewrite ? removed : 0);
       drawings.updateData(data);
       indicators.setData(data);
+      smc.setData(data, currentTicker, currentTimeframe, priceStep(currentTicker) ?? 0);
       notifyMarketState();
     },
     onNearStart(load: () => void): void {
