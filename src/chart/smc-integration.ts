@@ -1,3 +1,4 @@
+import {smcDefaultParameters} from './smc-defaults';
 import { parameterFields } from './smc-parameter-fields';
 import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import type { MoexCandle } from '../data/moex';
@@ -5,11 +6,10 @@ import { createBoundedWorkerClient } from '../trading-intelligence/workers/bound
 import { adapterLimits, contextFor } from '../trading-intelligence/workers/adapters';
 import type { Adapter } from '../trading-intelligence/workers/adapters';
 import { isHidden, onLayerChange } from '../drawings/visibility';
-import { smcChartInput, smcShapes } from './smc-view';
+import { smcChartInput, smcShapes, smcHorizontalEnd } from './smc-view';
 import type { SmcShape } from './smc-view';
 const names: Record<Adapter, string> = { fvg: 'FVG', ifvg: 'IFVG', bpr: 'BPR', displacement: 'ATR / Displacement', pivots: 'Swing Pivots', structure: 'Market Structure', liquidity: 'Liquidity', 'dealing-range': 'Dealing Range / OTE', 'order-block': 'Order Blocks / Breakers' };
-const pivot = { left: 2, right: 2, scale: 'swing', equalPolicy: 'reject' };
-const defaults = (a: Adapter) => a === 'pivots' ? pivot : a === 'structure' ? { pivot } : a === 'displacement' ? { period: 14, bodyRatio: .6, atrMultiple: 1 } : a === 'fvg' ? { minTicks: 1 } : {};
+
 type Config = {
     enabled: boolean;
     color: string;
@@ -63,7 +63,9 @@ export function mountSmc(chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
                                         g.globalAlpha = Math.max(.5, s.config.opacity);
                                         g.beginPath();
                                         g.moveTo(x, y);
-                                        g.lineTo(Math.min(size.width, x + 70), y);
+                                        const right=smcHorizontalEnd(z,x,size.width,t=>chart.timeScale().timeToCoordinate(t as UTCTimestamp));
+                                        if(right===null){g.restore();continue;}
+                                        g.lineTo(right, y);
                                         g.stroke();
                                     }
                                     if (s.config.labels && Math.abs(y - lastLabel) > 14) {
@@ -152,7 +154,7 @@ export function mountSmc(chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
         });
     }
     for (const a of Object.keys(names) as Adapter[]) {
-        let config: Config = { enabled: false, color: ({ fvg: '#69cfa9', ifvg: '#e99d89', bpr: '#b2a0e5', displacement: '#e9c371', pivots: '#acbbc9', structure: '#78b8ed', liquidity: '#d8b65c', 'dealing-range': '#7fa9b7', 'order-block': '#cc9cbf' }[a]), opacity: .12, active: true, history: false, labels: true, parameters: defaults(a) };
+        let config: Config = { enabled: false, color: ({ fvg: '#69cfa9', ifvg: '#e99d89', bpr: '#b2a0e5', displacement: '#e9c371', pivots: '#acbbc9', structure: '#78b8ed', liquidity: '#d8b65c', 'dealing-range': '#7fa9b7', 'order-block': '#cc9cbf' }[a]), opacity: .12, active: true, history: false, labels: true, parameters: smcDefaultParameters(a) };
         try {
             const p = JSON.parse(localStorage.getItem('pricesketch.smc.' + a) ?? 'null');
             if (p)
