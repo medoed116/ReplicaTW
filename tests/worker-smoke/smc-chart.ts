@@ -1,0 +1,12 @@
+import {obLifecycle,obPivot,obImpulse} from '../fixtures/order-block/golden';
+import {createChart,CandlestickSeries} from 'lightweight-charts';
+import {mountSmc} from '../../src/chart/smc-integration';
+import {workload} from '../../scripts/helpers/memory-workloads';
+import '../../src/ui/drawings.css';
+import '../../src/ui/theme.css';
+import '../../src/ui/indicator-menu.css';
+const root=document.createElement('div');root.id='indicator-group-smc';document.body.append(root);
+const el=document.createElement('div');el.style.cssText='height:400px;width:100%';document.body.append(el);
+const chart=createChart(el,{autoSize:true}),series=chart.addSeries(CandlestickSeries),ui=mountSmc(chart,series),w=workload('fvg',70,'ordinary');
+series.setData(w.input.bars as any);ui.setData(w.input.bars,'TEST','1h',.1);chart.timeScale().fitContent();
+(window as any).smcTest={large:()=>{const bars=Array.from({length:1002},(_,i)=>({...w.input.bars[0],time:i*60}));ui.setData(bars,'LIMIT-TEST','1h',.1);},use:(a:any)=>{let v:any=workload(a,90,a==='ifvg'?'sticky':'ordinary');if(a==='order-block'){const last=obLifecycle.bars.at(-1)!;v={input:{...obLifecycle,bars:[...obLifecycle.bars,{...last,time:last.time+100,closeTime:last.closeTime+100,availableAt:last.availableAt+100}]},command:{options:{structures:[{pivot:obPivot}],displacement:obImpulse,allowChoch:true}}};}series.setData(v.input.bars as any);ui.setData(v.input.bars,'TEST-'+a,'1h',v.input.tickSize);chart.timeScale().fitContent();return v.command;},change:(symbol:string,n:number=70)=>ui.setData(w.input.bars.slice(0,n),symbol,'1h',.1)};

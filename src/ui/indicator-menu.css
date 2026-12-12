@@ -152,3 +152,15 @@ dialog.menu-sheet {
 }
 
 .method-open svg { flex: none; width: 21px; height: 21px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+
+.smc-status { grid-column: 1 / -1; font-size: 11px; color: #bbb; overflow-wrap: anywhere; }
+.smc-status:empty { display: none; }
+.indicator-options textarea { width: 100%; min-height: 140px; font-size: 16px; }
+
+.indicator-options label:has(textarea) { display: block; }
+.indicator-options input[type=color] { min-width: 64px; min-height: 44px; }
+
+.smc-parameter-fields fieldset { min-width: 0; margin: 6px 0; border: 1px solid #444; padding: 6px; }
+.smc-parameter-fields label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
+.smc-parameter-fields input:not([type=checkbox]) { max-width: 45%; min-height: 44px; font-size: 16px; }
+.indicator-options summary { min-height: 44px; cursor: pointer; }
