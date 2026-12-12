@@ -1,3 +1,4 @@
+import { installIndicatorMenu } from './ui/indicator-menu';
 import { fitStandaloneViewport } from "./ui/standalone-viewport";
 import { moscowTimeZone } from './data/moscow-time';
 import { clearCandleCache } from './data/market-storage';
@@ -66,6 +67,9 @@ buildTime.textContent = new Intl.DateTimeFormat('ru-RU', {
 
 void import('./chart/candlesticks').then(({ mountChart }) => {
   installMarketScreen(mountChart(document.querySelector<HTMLElement>('#chart')!));
+  installIndicatorMenu();
 });
 
 import './ui/theme.css';
+
+import './ui/indicator-menu.css';
