@@ -1,0 +1,2 @@
+{"size":500,"coreMs":13.104799000000002,"signals":184,"boundedMs":34.840818,"boundedOk":true,"transportedSignals":184,"scope":"cloud batch core; not Worker RTT or phone RAM"}
+{"size":5000,"coreMs":71.481777,"signals":1874,"boundedMs":112.89433299999999,"boundedOk":false,"refusal":"RangeError: Price Action: отказ по бюджету результата; уменьшите историю или число паттернов","scope":"cloud batch core; not Worker RTT or phone RAM"}

@@ -164,3 +164,19 @@ dialog.menu-sheet {
 .smc-parameter-fields label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
 .smc-parameter-fields input:not([type=checkbox]) { max-width: 45%; min-height: 44px; font-size: 16px; }
 .indicator-options summary { min-height: 44px; cursor: pointer; }
+
+/* Только новые настройки Price Action: самостоятельные 44px touch targets. */
+.indicator-options .pa-fields { display: grid; gap: 8px; min-width: 0; }
+.indicator-options .pa-fields > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 2px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.indicator-options .pa-fields input[type=color] { flex: none; width: 60px; min-height: 44px; }
